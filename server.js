@@ -24,11 +24,13 @@ const BOMB_MS = 35000;     // 설치 후 폭발까지
 const OVER_MS = 5000;      // 라운드 결과 표시
 const PLANT_S = 3, DEFUSE_S = 5;
 const BOT_PRIMS = [13, 12, 10, 11, 16, 7, 6]; // 봇이 쓰는 주무기 (비싼 순)
-const TEAM_MIN = process.env.NO_BOTS ? 0 : 5; // 사람이 부족하면 봇으로 채우는 팀 인원
+// 봇(AI): 코드는 그대로 두고 지금 게임에서는 끔 → 사람끼리만 경기 (다시 켜려면 아래를 true 로 바꾸거나 Cloud Run 환경변수 BOTS=1)
+const BOTS_ON = process.env.BOTS === '1' && !process.env.NO_BOTS;
+const TEAM_MIN = BOTS_ON ? 5 : 0; // 사람이 부족하면 봇으로 채우는 팀 인원
 const TEAM_MAX = 6; // 팀당 최대 사람 수
 // 생존전(배틀로얄)
 const BR = {
-  total: process.env.NO_BOTS ? 0 : Number(process.env.BR_TOTAL) || 24, // 사람이 모자라면 봇으로 채우는 전체 인원
+  total: BOTS_ON ? Number(process.env.BR_TOTAL) || 24 : 0, // 사람이 모자라면 봇으로 채우는 전체 인원
   max: 20,           // 한 방 최대 사람 수
   wait: Number(process.env.BR_WAIT) || 12000, // 시작 전 대기
   dropH: 130,        // 낙하 시작 높이
@@ -155,7 +157,7 @@ const server = http.createServer((req, res) => {
   }
   if (url === '/api/rooms') { // 방 목록: 사람이 있는 방만 (많은 순)
     const list = [];
-    for (const r of rooms.values()) { const n = r.humans(); if (n > 0) { const max = r.mode === 'br' ? BR.max : TEAM_MAX * 2; list.push({ code: r.code, pub: r.isPublic, mode: r.mode, map: MAPS[r.map] ? MAPS[r.map].name : '', n, max, bot: r.botLv }); } }
+    for (const r of rooms.values()) { const n = r.humans(); if (n > 0) { const max = r.mode === 'br' ? BR.max : TEAM_MAX * 2; list.push({ code: r.code, pub: r.isPublic, mode: r.mode, map: MAPS[r.map] ? MAPS[r.map].name : '', n, max, bot: BOTS_ON ? r.botLv : undefined }); } }
     list.sort((a, b) => b.n - a.n);
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(JSON.stringify({ rooms: list.slice(0, 30) }));
@@ -267,6 +269,8 @@ class Room {
   }
   humans(team) { let n = 0; for (const p of this.players.values()) if (!p.bot && (team === undefined || p.team === team)) n++; return n; }
   bots(team) { const a = []; for (const p of this.players.values()) if (p.bot && p.team === team) a.push(p); return a; }
+  // 경기를 시작할 수 있는 인원: 팀전은 양 팀에 사람이 한 명 이상, 생존전은 사람 2명 이상 (봇을 켜면 늘 가능)
+  ready() { return BOTS_ON || (this.mode === 'br' ? this.humans() >= 2 : this.humans(0) > 0 && this.humans(1) > 0); }
   send(p, msg) { if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg)); }
   broadcast(msg, except) {
     const s = JSON.stringify(msg);
@@ -281,7 +285,7 @@ class Room {
   }
   balanceBots() {
     if (this.mode === 'br') return; // 생존전은 경기 시작 때만 봇을 채움
-    const target = process.env.NO_BOTS ? 0 : Math.max(TEAM_MIN, this.humans(0), this.humans(1)); // NO_BOTS=1 은 테스트용
+    const target = BOTS_ON ? Math.max(TEAM_MIN, this.humans(0), this.humans(1)) : 0;
     for (const team of [0, 1]) {
       const bots = this.bots(team);
       let want = Math.max(0, target - this.humans(team));
@@ -462,7 +466,15 @@ class Room {
     this.rosterDirty = true;
     this.broadcast({ t: 'round', ev: 'end', win, why, sc: this.score });
   }
+  holdBomb(now) { // 상대를 기다리는 동안: 라운드 없이 자기 진영에서 돌아다님
+    this.phase = 'hold'; this.phaseEnd = 0; this.roundNo = 0; this.score = [0, 0]; this.actor = 0; this.actProg = 0;
+    this.bomb = { state: 'none', carrier: 0, x: 0, z: 0, explodeAt: 0 }; this.nades = []; this.smokes = []; this.drops = [];
+    for (const p of this.players.values()) { p.money = ECON.start; p.prim = 0; p.side = W_PISTOL; p.armor = 0; p.nades = [0, 0, 0]; p.w = p.side; this.spawn(p, now); this.sendInv(p); }
+    this.rosterDirty = true;
+  }
   tickBomb(now, dt) {
+    if (!this.ready()) { if (this.phase !== 'hold') this.holdBomb(now); return; }
+    if (this.phase === 'hold') { this.restart(now, true); this.broadcast({ t: 'note', text: '상대가 들어왔습니다 · 경기 시작!' }); return; }
     const b = this.bomb, def = this.attack ^ 1;
     if (this.phase === 'freeze') {
       if (now >= this.phaseEnd) { this.phase = 'live'; this.phaseEnd = now + ROUND_MS; }
@@ -805,7 +817,7 @@ class Room {
     if (left <= (this.brTotal > 1 ? 1 : 0)) this.endMatch(now);
   }
   tickBR(now, dt) {
-    if (this.phase === 'wait') { if (now >= this.phaseEnd && this.humans() > 0) this.brBegin(now); return; }
+    if (this.phase === 'wait') { if (!this.ready()) this.phaseEnd = now + BR.wait; else if (now >= this.phaseEnd && this.humans() > 0) this.brBegin(now); return; }
     for (const p of this.players.values()) {
       if (p.bot) botTick(this, p, dt, now);
       if (p.healAt && now >= p.healAt) { p.healAt = 0; if (p.alive && p.med > 0) { p.med--; p.hp = Math.min(100, p.hp + BR.heal); this.sendInv(p); this.send(p, { t: 'heal', on: 0, done: 1 }); } }
@@ -840,9 +852,9 @@ class Room {
     this.broadcast(this.roster());
     this.broadcast({ t: 'end', winner, score: this.score, next: END_MS });
   }
-  restart(now) {
+  restart(now, keepMap) {
     this.state = 'play'; this.score = [0, 0]; this.endsAt = now + MATCH_MS;
-    if (this.rotate) { this.map = (this.map + 1) % ARENA_MAPS; useMap(this); this.broadcast({ t: 'map', map: this.map }); } // 경기마다 맵 교대
+    if (this.rotate && !keepMap) { this.map = (this.map + 1) % ARENA_MAPS; useMap(this); this.broadcast({ t: 'map', map: this.map }); } // 경기마다 맵 교대
     this.nades = []; this.smokes = []; this.drops = [];
     for (const p of this.players.values()) { p.k = 0; p.d = 0; }
     this.rosterDirty = true;
@@ -860,6 +872,10 @@ class Room {
     } else if (this.mode === 'br') {
       this.tickBR(now, dt);
     } else {
+      if (!this.ready()) { // 상대 팀에 사람이 올 때까지 자유롭게 돌아다니며 기다림 (시간·점수 멈춤)
+        if (this.phase !== 'hold') { this.phase = 'hold'; this.score = [0, 0]; for (const p of this.players.values()) { p.k = 0; p.d = 0; } this.rosterDirty = true; }
+        this.endsAt = now + MATCH_MS;
+      } else if (this.phase === 'hold') { this.phase = 'tdm'; this.restart(now, true); this.broadcast({ t: 'note', text: '상대가 들어왔습니다 · 경기 시작!' }); }
       if (now >= this.endsAt) this.endMatch(now);
       this.tickNades(now, dt);
       for (const p of this.players.values()) {
@@ -877,11 +893,11 @@ class Room {
     const bm = this.bomb, zn = this.zone;
     this.broadcast({
       t: 'snap', st: now, p: list, sc: this.mode === 'br' ? [this.aliveAll(), this.brTotal] : this.score,
-      tl: this.state !== 'play' ? 0 : Math.max(0, (this.mode === 'bomb' || (this.mode === 'br' && this.phase === 'wait') ? this.phaseEnd : this.mode === 'br' ? (zn ? zn.until : now) : this.endsAt) - now),
+      tl: this.state !== 'play' || this.phase === 'hold' ? 0 : Math.max(0, (this.mode === 'bomb' || (this.mode === 'br' && this.phase === 'wait') ? this.phaseEnd : this.mode === 'br' ? (zn ? zn.until : now) : this.endsAt) - now),
       v: this.mode === 'br' && this.vehs.length ? this.vehs.map((q) => [q.id, r2(q.x), r2(q.y), r2(q.z), r3(q.yaw), q.driver]) : undefined,
       ad: this.air ? [r2(this.air.x), r2(this.air.y), r2(this.air.z), this.air.landed ? 1 : 0] : undefined,
       z: this.mode === 'br' && zn && this.phase === 'live' ? [r2(zn.cx), r2(zn.cz), r2(zn.r), r2(zn.nx), r2(zn.nz), r2(zn.nr), zn.shrinking ? 1 : 0, zn.stage] : undefined,
-      ph: this.phase, at: this.attack, rn: this.roundNo,
+      ph: this.phase, at: this.attack, rn: this.roundNo, wt: this.ready() ? undefined : 1,
       b: this.mode === 'bomb' ? [bm.state, r2(bm.x), r2(bm.z), bm.carrier, this.actor, r2(this.actProg)] : null,
       n: this.nades.length ? this.nades.map((n) => [n.id, n.k, r2(n.x), r2(n.y), r2(n.z)]) : undefined,
       d: this.drops.length ? this.drops.map((d) => [d.id, d.wi, r2(d.x), r2(d.z)]) : undefined,
@@ -1363,7 +1379,7 @@ wss.on('connection', (ws) => {
       me.paint = cleanPaint(m.paint);
       for (const p of room.players.values()) if (p !== me && p.paint) room.send(me, { t: 'paint', id: p.id, d: p.paint }); // 먼저 있던 사람들의 그림
       if (me.paint) room.broadcast({ t: 'paint', id: me.id, d: me.paint }, me);
-      room.send(me, { t: 'welcome', id: me.id, team, code: room.code, pub: room.isPublic, mode: room.mode, map: room.map, botLv: room.botLv, sk: me.sk, attack: room.attack, limit: room.mode === 'bomb' ? ROUNDS_WIN : KILL_LIMIT });
+      room.send(me, { t: 'welcome', id: me.id, team, code: room.code, pub: room.isPublic, mode: room.mode, map: room.map, botLv: BOTS_ON ? room.botLv : -1, sk: me.sk, attack: room.attack, limit: room.mode === 'bomb' ? ROUNDS_WIN : KILL_LIMIT });
       room.balanceBots();
       room.send(me, room.roster());
       room.sendInv(me);
@@ -1372,6 +1388,7 @@ wss.on('connection', (ws) => {
         else { room.send(me, { t: 'loot', all: room.loot.map(lootWire) }); room.send(me, { t: 'br', ev: 'late', mood: room.mood || 0 }); } // 진행 중이면 다음 경기부터
       }
       else if (room.mode === 'tdm') room.spawn(me, now);
+      else if (room.phase === 'hold' || (room.roundNo === 0 && !room.ready())) { if (room.phase === 'hold') { room.spawn(me, now); room.sendInv(me); } else room.holdBomb(now); }
       else if (room.roundNo === 0) room.startRound(now);
       else if (room.phase === 'freeze') { room.spawn(me, now); room.sendInv(me); } // 그 외에는 다음 라운드부터 참가
       if (room.state === 'end') room.send(me, { t: 'end', winner: -1, score: room.score, next: Math.max(0, room.resetAt - now) });

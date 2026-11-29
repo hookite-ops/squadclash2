@@ -483,13 +483,13 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
     <div id="roomBox"><div id="roomHead"><b>방 목록</b><span id="roomInfo"></span><button id="roomRef">새로고침</button></div><div id="roomList"></div></div>
     <div class="opt"><span>시점 감도</span><input id="sens" type="range" min="0.4" max="2.5" step="0.1" value="1"><label class="touchOnly"><input id="autoFire" type="checkbox">자동 사격</label></div>
     <div class="opt"><span>소리</span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"><span>화질</span><select id="gfx"><option value="low">낮음</option><option value="mid">보통</option><option value="high">높음</option></select></div>
-    <div class="opt"><span>맵</span><select id="mapSel"><option value="">번갈아</option><option value="town">사막 마을</option><option value="dock">부두 야적장</option><option value="station">기차역</option><option value="castle">옛 성</option><option value="city">도심 교차로</option></select><span>봇</span><select id="botLv"><option value="0">쉬움</option><option value="1">보통</option><option value="2">어려움</option><option value="3">매우 어려움</option></select><span>조준선</span><select id="xhair"><option value="#ffffff">흰색</option><option value="#4ade80">초록</option><option value="#ffd23f">노랑</option><option value="#5ad1ff">하늘</option><option value="#ff5fa2">분홍</option></select></div>
+    <div class="opt"><span>맵</span><select id="mapSel"><option value="">번갈아</option><option value="town">사막 마을</option><option value="dock">부두 야적장</option><option value="station">기차역</option><option value="castle">옛 성</option><option value="city">도심 교차로</option></select><span hidden>봇</span><select id="botLv" hidden><option value="0">쉬움</option><option value="1">보통</option><option value="2">어려움</option><option value="3">매우 어려움</option></select><span>조준선</span><select id="xhair"><option value="#ffffff">흰색</option><option value="#4ade80">초록</option><option value="#ffd23f">노랑</option><option value="#5ad1ff">하늘</option><option value="#ff5fa2">분홍</option></select></div>
     <div id="menuMsg"></div>
     <div id="credit">무기·손 모델: 오리지널 무기고 19 (직접 설계) · 소리: 코드 합성</div>
     <details class="help"><summary>조작법 보기</summary><div>
       <b>모바일</b> 왼쪽 스틱 이동(위로 끝까지 밀면 달리기) · 오른쪽 드래그 시점 · 사격 버튼 누른 채 밀면 쏘면서 조준 · 조준 버튼 = 정조준 · 앉기(달리다 누르면 슬라이딩)<br>
       <b>PC</b> WASD 이동 · Shift 달리기 · C 앉기 · 마우스 사격 · 우클릭(누르는 동안) 정조준 · R 장전 · 1 주무기 · 2 보조무기 · 3 칼 · Q 직전 무기 · 4·5·6 수류탄/연막/섬광 · B 상점 · Space 점프 · E 길게 = 폭탄 설치/해체 · T 무기 살펴보기 · Z·X·V·H 무전 · Tab 점수판 · P 나가기 · Esc 창 닫기<br>
-      <b>생존전</b> 낙하 중에는 이동 조작으로 방향 조절 · 아이템은 지나가면 줍고, 무기 교체·차 타고 내리기는 E(줍기/탑승 버튼) · 차는 이동 조작으로 운전 · H(치료 버튼) 치료 키트 · Tab(점수판) 전체 지도 · 봇 난이도는 방 코드를 처음 만든 사람이 정함
+      <b>생존전</b> 낙하 중에는 이동 조작으로 방향 조절 · 아이템은 지나가면 줍고, 무기 교체·차 타고 내리기는 E(줍기/탑승 버튼) · 차는 이동 조작으로 운전 · H(치료 버튼) 치료 키트 · Tab(점수판) 전체 지도
     </div></details>
   </div>
 </div>
@@ -511,7 +511,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
       <div id="lkOps"></div>
       <div id="lkOpDesc"></div>
       <div id="lkBtns3"><button id="lkOpFx" class="alt">효과 미리보기</button><button id="lkClose3">닫기</button></div>
-      <div id="lkOpNote">요원 코드는 [스킨] 칸 아래 '스킨 코드'에 등록해요. 다른 사람과 봇에게도 내 요원 모습이 보여요.</div>
+      <div id="lkOpNote">요원 코드는 [스킨] 칸 아래 '스킨 코드'에 등록해요. 다른 사람에게도 내 요원 모습이 보여요.</div>
     </div>
     <div id="lkTabPart" class="hide">
       <div id="lkPartN"></div>

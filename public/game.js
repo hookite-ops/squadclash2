@@ -563,6 +563,7 @@ const car = { id: 0, yaw: 0, sp: 0, at: 0 }; // 내가 모는 차 (at = 탄 시�
 let airdrop = null; // 보급 상자 [x, y, z, 착지]
 const keys = new Set();
 const owned = (wi) => wi === W_KNIFE || wi === inv.side || (inv.prim > 0 && wi === inv.prim);
+let waitPl = false;
 const canFight = () => !matchEnded && (mode === 'tdm' || phase === 'live' || phase === 'planted') && !me.drop && !car.id;
 const clsOf = (p) => (mode === 'br' ? (p.id === myId ? 'tme' : 'tn') : TEAM_CLS[p.team]);
 function applySides() { // 진영 바닥 색: 폭탄전은 서쪽이 공격팀
@@ -606,7 +607,7 @@ function onMsg(m) {
       document.body.classList.add('playing');
       $('roomTxt').textContent = m.pub ? '공개방' : '방 ' + m.code;
       $('sR').classList.toggle('mine', myTeam === 0); $('sB').classList.toggle('mine', myTeam === 1);
-      $('roomTxt').textContent += ` · 봇 ${['쉬움', '보통', '어려움', '매우 어려움'][m.botLv ?? 1]}`;
+      if (m.botLv >= 0) $('roomTxt').textContent += ` · 봇 ${['쉬움', '보통', '어려움', '매우 어려움'][m.botLv]}`; // 봇을 끈 서버는 -1
       if (mode === 'br') banner(`${MAPS[curMap].name} · 생존전`, 0xffd23f); else banner(`${MAPS[curMap].name} · ${TEAM_NAME[myTeam]}`, TEAM_COL[myTeam]);
       buildShop();
       break;
@@ -646,6 +647,7 @@ function onMsg(m) {
       if (mode === 'br' && phase === 'live' && m.sc[0] < score[0] && m.sc[0] > 1 && (m.sc[0] <= 3 || m.sc[0] === 5 || m.sc[0] === 10) && me.alive) banner(`${m.sc[0]}명 남았습니다`, 0xffffff);
       score = m.sc; timeLeft = m.tl;
       if (m.ph) phase = m.ph;
+      waitPl = !!m.wt; // 사람이 모자라 경기를 기다리는 중
       if (m.at !== attack) { attack = m.at; applySides(); }
       roundNo = m.rn || 0;
       if (m.b) { bomb.st = m.b[0]; bomb.x = m.b[1]; bomb.z = m.b[2]; bomb.carrier = m.b[3]; bomb.actor = m.b[4]; bomb.prog = m.b[5]; }
@@ -1111,7 +1113,7 @@ function updateHud(now) {
   if (mode === 'br') { const mine = roster.find((p) => p.id === myId); setTxt('sR', `생존 ${score[0]}`); setTxt('sB', `킬 ${mine ? mine.k : 0}`); }
   else { setTxt('sR', score[0]); setTxt('sB', score[1]); }
   const s = Math.ceil(timeLeft / 1000);
-  setTxt('timer', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+  setTxt('timer', phase === 'hold' || (waitPl && mode === 'br') ? '대기' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); // 사람을 기다리는 동안은 시간 대신 '대기'
   setTxt('hpTxt', me.alive ? me.hp : 0);
   const hp = me.alive ? me.hp : 0;
   if (hudCache.hpW !== hp) { hudCache.hpW = hp; $('hpFill').style.width = hp + '%'; $('hpFill').style.background = hp > 50 ? '#4ade80' : hp > 25 ? '#ffd23f' : '#ff4d5a'; }
@@ -1148,9 +1150,10 @@ function updateHud(now) {
     else if (bomb.carrier === myId) role += ' · 폭탄 보유';
     else if (bomb.st === 'dropped' && att) role += ' · 폭탄 떨어짐';
   }
+  if (phase === 'hold') role = `다른 플레이어를 기다리는 중 · 상대 팀에 한 명이 들어오면 시작`;
   let outside = false;
   if (mode === 'br') {
-    if (phase === 'wait') role = `곧 시작 · ${Math.ceil(timeLeft / 1000)}초`;
+    if (phase === 'wait') role = waitPl ? '다른 플레이어를 기다리는 중 · 2명이 모이면 시작' : `곧 시작 · ${Math.ceil(timeLeft / 1000)}초`;
     else if (zone.on) {
       outside = me.alive && !me.drop && Math.hypot(me.x - zone.cx, me.z - zone.cz) > zone.r;
       role = me.drop ? `낙하 중 · 고도 ${Math.max(0, Math.round(me.y - groundAt(me.x, me.z)))}m` : outside ? '구역 밖! 안쪽으로 이동하세요' : zone.shrinking ? `구역 축소 중 · ${Math.ceil(timeLeft / 1000)}초` : zone.nr < zone.r - 0.5 ? `축소까지 ${Math.ceil(timeLeft / 1000)}초` : '마지막 구역';
@@ -2293,7 +2296,7 @@ function frame(now) {
       menuAng += dt * 0.05;
       camera.position.set(Math.cos(menuAng) * ARENA.hx * 0.7, ARENA.hx * 0.36, Math.sin(menuAng) * ARENA.hx * 0.7);
       camera.lookAt(0, 6, 0);
-      setTxt('spec', phase === 'wait' ? `생존전이 곧 시작됩니다 · 참가 ${roster.filter((p) => !p.bot).length}명` : '다음 경기를 기다리는 중');
+      setTxt('spec', phase === 'wait' ? (waitPl ? `다른 플레이어를 기다리는 중 · 지금 ${roster.filter((p) => !p.bot).length}명 (2명부터 시작)` : `생존전이 곧 시작됩니다 · 참가 ${roster.filter((p) => !p.bot).length}명`) : '다음 경기를 기다리는 중');
     } else {
       camera.position.y += (me.y + 3.6 - camera.position.y) * Math.min(1, dt * 3);
       camera.rotation.x += (-0.9 - camera.rotation.x) * Math.min(1, dt * 3);
