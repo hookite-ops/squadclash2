@@ -107,7 +107,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     return a;
   }
   // 무기 들기 (꺼내기 동작). si = 스킨 번호
-  async function setWeapon(wi, si = 0, fast = true, parts = null, lv = 1) {
+  async function setWeapon(wi, si = 0, fast = true, parts = null, lv = 1, eq = 0) { // eq: 꺼내서 쏠 수 있을 때까지 초 (주면 꺼내는 동작을 거기에 맞춤)
     const W = WEAPONS[wi]; if (!W) return;
     const req = ++S.req; S.wi = wi; S.ready = false;
     const id = W.vm2, knife = !!W.melee;
@@ -144,7 +144,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     S.rear = [];
     S.rearK = 0.78;
     if (M && M.sight && !(fi && fi.ret)) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
-    play('Draw', { fade: 0, ts: fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
+    const dc = m.clips.Draw; play('Draw', { fade: 0, ts: eq && dc ? THREE.MathUtils.clamp((dc.duration * 0.92) / eq, 0.8, 2.4) : fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
     S.ready = true;
   }
   // 사격: 볼트·펌프는 연사 간격에 맞춰 동작 속도를 맞춘다

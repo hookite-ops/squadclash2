@@ -198,7 +198,7 @@ body:not(.touch) #mini{width:216px;height:156px}
 body.sqmini #mini{height:150px}body.sqmini:not(.touch) #mini{height:216px}body.sqmini #bFire2{top:calc(204px + var(--st))}
 #dmgNums{position:absolute;left:50%;top:50%;width:0;height:0}
 #dmgNums span{position:absolute;left:18px;top:-30px;font-weight:900;font-size:17px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;animation:dn .7s ease-out forwards}
-#dmgNums span.h{color:#ff6b6b;font-size:20px}
+#dmgNums span.h{color:#ff6b6b;font-size:20px}#dmgNums span.l{color:#c9d2dc;font-size:15px}#dmgNums span.w{color:#ffb35c}
 @keyframes dn{from{transform:translate(0,0);opacity:1}to{transform:translate(14px,-34px);opacity:0}}
 #radio{position:absolute;left:calc(10px + var(--sl));top:calc(40px + var(--st));display:grid;grid-template-columns:1fr 1fr;gap:5px;background:rgba(14,17,22,.92);border:1px solid var(--line);border-radius:9px;padding:7px;z-index:2}
 #radio span{background:rgba(255,255,255,.09);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;font-weight:800;white-space:nowrap;text-align:center}
@@ -398,7 +398,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
 
 <div id="hud" class="hide">
   <div id="dmg"></div><div id="dmgDir"></div>
-  <div id="scopeOv" class="hide" data-k="sniper"><div class="lens"></div><div id="breath"><i id="breathFill"></i><span>Shift 숨 참기</span></div><svg class="ret" viewBox="-100 -100 200 200" aria-hidden="true">
+  <div id="scopeOv" class="hide" data-k="sniper"><div class="lens"></div><svg class="ret" viewBox="-100 -100 200 200" aria-hidden="true">
     <g class="r-sniper"><path d="M-100 0H-32M32 0H100M0 -100V-32M0 32V100" stroke="#000" stroke-width="3"/><path d="M-32 0H32M0 -32V32" stroke="#000" stroke-width=".55"/>
       <g fill="#000"><circle cx="-24" r="1.1"/><circle cx="-18" r="1.1"/><circle cx="-12" r="1.1"/><circle cx="-6" r="1.1"/><circle cx="6" r="1.1"/><circle cx="12" r="1.1"/><circle cx="18" r="1.1"/><circle cx="24" r="1.1"/><circle cy="-24" r="1.1"/><circle cy="-18" r="1.1"/><circle cy="-12" r="1.1"/><circle cy="-6" r="1.1"/><circle cy="6" r="1.1"/><circle cy="12" r="1.1"/><circle cy="18" r="1.1"/><circle cy="24" r="1.1"/></g></g>
     <g class="r-dmr"><path d="M-100 0H-5M5 0H100M0 -100V-5M0 5V100" stroke="#000" stroke-width=".7"/><path d="M-100 0H-58M58 0H100M0 58V100" stroke="#000" stroke-width="2.6"/><path d="M-4 12H4M-3.2 21H3.2M-2.6 30H2.6M-2 39H2" stroke="#000" stroke-width=".6"/><circle r="3.2" fill="#ff3b30" opacity=".25"/><circle r="1.25" fill="#ff4b3a"/></g>
@@ -430,7 +430,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
   <div id="actHint" class="hide"></div>
   <div id="spec" class="hide"></div>
   <div id="stickHint">이동</div>
-  <div id="stick" class="hide"><div id="sprintTag">▲ 달리기</div><div id="knob"></div></div>
+  <div id="stick" class="hide"><div id="sprintTag">걷기</div><div id="knob"></div></div>
   <div class="pad" id="bFire2" data-btn="fire">사격</div>
   <div class="pad" id="bFire" data-btn="fire">사격</div>
   <div class="pad" id="bJump" data-btn="jump">점프</div>
@@ -487,8 +487,8 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
     <div id="menuMsg"></div>
     <div id="credit">무기·손 모델: 오리지널 무기고 19 (직접 설계) · 소리: 코드 합성</div>
     <details class="help"><summary>조작법 보기</summary><div>
-      <b>모바일</b> 왼쪽 스틱 이동(위로 끝까지 밀면 달리기) · 오른쪽 드래그 시점 · 사격 버튼 누른 채 밀면 쏘면서 조준 · 조준 버튼 = 정조준 · 앉기(달리다 누르면 슬라이딩)<br>
-      <b>PC</b> WASD 이동 · Shift 달리기 · C 앉기 · 마우스 사격 · 우클릭(누르는 동안) 정조준 · R 장전 · 1 주무기 · 2 보조무기 · 3 칼 · Q 직전 무기 · 4·5·6 수류탄/연막/섬광 · B 상점 · Space 점프 · E 길게 = 폭탄 설치/해체 · T 무기 살펴보기 · Z·X·V·H 무전 · Tab 점수판 · P 나가기 · Esc 창 닫기<br>
+      <b>모바일</b> 왼쪽 스틱 이동(반쯤만 밀면 걷기) · 오른쪽 드래그 시점 · 사격 버튼 누른 채 밀면 쏘면서 조준 · 조준 버튼 = 정조준(저격총은 누를 때마다 배율) · 앉기<br>
+      <b>PC</b> WASD 이동(기본이 달리기) · Shift 걷기(발소리 없음) · C 앉기 · 마우스 사격 · 우클릭(누르는 동안) 정조준, 저격총은 누를 때마다 배율 단계 · R 장전 · 1 주무기 · 2 보조무기 · 3 칼 · Q 직전 무기 · 4·5·6 수류탄/연막/섬광 · B 상점 · Space 점프 · E 길게 = 폭탄 설치/해체 · T 무기 살펴보기 · Z·X·V·H 무전 · Tab 점수판 · P 나가기 · Esc 창 닫기<br>
       <b>생존전</b> 낙하 중에는 이동 조작으로 방향 조절 · 아이템은 지나가면 줍고, 무기 교체·차 타고 내리기는 E(줍기/탑승 버튼) · 차는 이동 조작으로 운전 · H(치료 버튼) 치료 키트 · Tab(점수판) 전체 지도
     </div></details>
   </div>
@@ -540,7 +540,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlAdsFire"><span>사격 버튼을 누르면 바로 정조준 (1탭 조준 사격)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlAdsHold"><span>조준 버튼을 누르는 동안만 정조준</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlSnipe"><span>저격총: 사격 버튼을 누르면 조준, 떼면 발사</span></label>
-  <label class="ctlChk touchOnly"><input type="checkbox" id="ctlSprint"><span>항상 달리기 (스틱을 앞으로 밀면 바로 달림)</span></label>
+  <label class="ctlChk touchOnly"><input type="checkbox" id="ctlWalk"><span>스틱을 반쯤만 밀면 걷기 (발소리가 안 나고 탄이 덜 퍼짐)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlAssist"><span>조준 보정 (적 근처에서 시점이 느려지고 살짝 따라감)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlTouchFix"><span>터치 끊김 보정 (두 손가락을 쓸 때 터치가 잠깐 끊기는 기기용)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlTouchDbg"><span>터치 진단 표시 (손가락 자리와 끊긴 횟수를 화면에 보여 줌)</span></label>

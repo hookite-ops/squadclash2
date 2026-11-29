@@ -125,7 +125,7 @@ const SHOT = {
   mg: { crack: 0.55, body: [1050, 320, 0.2], thump: [150, 44, 0.16], tail: 0.32 },
 };
 // 구운 총소리의 종류: 권총 · 매그넘 · 기관단총 · 소총 · 지정사수 · 기관총 · 산탄총 · 저격총 · 대물 저격총
-const shotCat = (W) => (W.pellets > 1 ? 'sg' : W.cat === 'side' && W.dmg > 50 ? 'mag' : W.cat === 'sr' && W.dmg > 90 ? 'hsr' : W.cat === 'ar' && W.dmg >= 35 ? 'dmr' : SB.GUN[W.cat] ? W.cat : 'ar');
+const shotCat = (W) => W.snd || (W.pellets > 1 ? 'sg' : SB.GUN[W.cat] ? W.cat : 'ar'); // 무기표의 snd (총소리 종류)
 const SUPG = { side: 'side', mag: 'side', smg: 'smg', sr: 'sr', hsr: 'sr' }; // 소음기 소리 묶음
 const SHOTK = { side: 1.54, mag: 1.89, smg: 1.56, ar: 1.42, dmr: 1.39, mg: 1.47, sg: 1.74, sr: 1.58, hsr: 1.75 }; // 종류별 세기
 const wRate = (wi) => 1 + (((wi * 37) % 9) - 4) * 0.012; // 총마다 높이가 조금씩 달라 같은 종류라도 구별됨
@@ -152,7 +152,7 @@ export function sfxShot(wi, vol, pan = 0, far = 0, delay = 0, quiet = false) {
     return;
   }
   vol *= 2.3;
-  const S = SHOT[W.pellets > 1 ? 'sg' : W.dmg > 50 && W.cat === 'side' ? 'sr' : W.cat] || SHOT.ar, t = now + delay, p = 0.94 + R() * 0.12; // 쏠 때마다 높낮이가 조금씩 다름
+  const S = SHOT[W.pellets > 1 ? 'sg' : W.snd === 'mag' ? 'sr' : W.cat] || SHOT.ar, t = now + delay, p = 0.94 + R() * 0.12; // 쏠 때마다 높낮이가 조금씩 다름
   const dst = out(pan, quiet ? 0.04 : S.tail * (0.5 + far * 1.3));
   if (quiet) { // 소음기: 짧고 낮은 '픽'
     noise(t, 0.09, 'bandpass', 1500 * p, 600, 1.1, vol * 1.3, dst); tone(t, 0.08, 'triangle', 150 * p, 60, vol * 0.6, dst);

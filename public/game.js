@@ -1,6 +1,6 @@
 // SQUAD CLASH — 클라이언트
 import * as THREE from './vendor/three.module.js';
-import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
+import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
 import { dressOp, tickOps, opDraw } from './operators.js';
 import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels } from './guns.js';
 import { createFpv } from './fpv.js';
@@ -433,7 +433,7 @@ function lootMesh(it) {
   if (it.k === 0) {
     const gun = makeGun(it.v).group; gun.rotation.z = Math.PI / 2; gun.position.y = 0.07; gun.scale.setScalar(1.3); g.add(gun);
     const pr = WEAPONS[it.v].price; ringCol = pr >= 2900 ? 0xffb02e : pr >= 1600 ? 0xb07cff : pr >= 900 ? 0x5ab8ff : 0xe8edf3;
-  } else if (it.k === 1) { g.add(box(0.46, 0.5, 0.2, it.v >= 100 ? vestMat2 : vestMat, 0, 0.3, 0), box(0.14, 0.14, 0.2, it.v >= 100 ? vestMat2 : vestMat, -0.17, 0.6, 0), box(0.14, 0.14, 0.2, it.v >= 100 ? vestMat2 : vestMat, 0.17, 0.6, 0)); ringCol = 0x7fc0ff; }
+  } else if (it.k === 1) { g.add(box(0.46, 0.5, 0.2, it.v >= 50 ? vestMat2 : vestMat, 0, 0.3, 0), box(0.14, 0.14, 0.2, it.v >= 50 ? vestMat2 : vestMat, -0.17, 0.6, 0), box(0.14, 0.14, 0.2, it.v >= 50 ? vestMat2 : vestMat, 0.17, 0.6, 0)); ringCol = 0x7fc0ff; }
   else if (it.k === 2) { const m = new THREE.Mesh(nadeGeo, nadeMats[it.v]); m.scale.setScalar(1.6); m.position.y = 0.16; g.add(m); ringCol = 0xd0d6dd; }
   else { g.add(box(0.42, 0.26, 0.3, medMat, 0, 0.14, 0), box(0.2, 0.02, 0.07, medRed, 0, 0.28, 0), box(0.07, 0.02, 0.2, medRed, 0, 0.28, 0)); ringCol = 0x4ade80; }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.55, 20), new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
@@ -541,7 +541,7 @@ function heard(x, z, range) { // 내 위치 기준 [크기 0~1, 좌우]
 }
 
 // ───────────── 상태 ─────────────
-const me = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, alive: false, w: W_PISTOL, lastW: W_KNIFE, burstLeft: 0, burstAt: 0, spin: 0, ammo: WEAPONS.map((w) => w.mag), reloadEnd: 0, lastShot: 0, shotN: 0, onGround: true, prot: false, scoped: false, kickAnim: 0, bob: 0, draw: 0, swx: 0, swy: 0, crouch: false, sprint: false, slideT: 0, slx: 0, slz: 0, drop: false, inspAt: -1e9, drawFx: -1e9, rackN: 0, eyeH: PLAYER.eye, adsP: 0, breath: 1, outBreath: false, rqP: 0, rqY: 0, rcP: 0, rcY: 0, bloom: 0, snipeQ: 0, snipeHold: false, sprT: 0, stepT: 0, shake: 0, flashUntil: 0, flashDur: 1, land: 0, vmY: 0, vmR: 0 };
+const me = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, alive: false, w: W_PISTOL, lastW: W_KNIFE, burstLeft: 0, burstAt: 0, spin: 0, ammo: WEAPONS.map((w) => w.mag), reloadEnd: 0, lastShot: 0, shotN: 0, onGround: true, prot: false, scoped: false, kickAnim: 0, bob: 0, draw: 0, swx: 0, swy: 0, crouch: false, sprint: false, walk: false, slideT: 0, slx: 0, slz: 0, drop: false, sprayI: 0, readyAt: 0, tagUntil: 0, tagK: 1, landUntil: 0, zoomLv: 0, inspAt: -1e9, drawFx: -1e9, rackN: 0, eyeH: PLAYER.eye, adsP: 0, breath: 1, outBreath: false, rqP: 0, rqY: 0, rcP: 0, rcY: 0, bloom: 0, snipeQ: 0, snipeHold: false, sprT: 0, stepT: 0, shake: 0, flashUntil: 0, flashDur: 1, land: 0, vmY: 0, vmR: 0 };
 const inv = { money: 0, prim: 0, side: W_PISTOL, armor: 0, n: [0, 0, 0], med: 0 };
 const others = new Map(), _mz = new THREE.Vector3();
 let roster = [];
@@ -659,7 +659,7 @@ function onMsg(m) {
         if (!o) continue;
         o.buf.push({ t: m.st, x: a[1], y: a[2], z: a[3], yaw: a[4], pitch: a[5] });
         if (o.buf.length > 30) o.buf.shift();
-        o.hp = a[6]; o.alive = !!a[8]; o.prot = !!a[9]; o.c = !!a[10];
+        o.hp = a[6]; o.alive = !!a[8]; o.prot = !!a[9]; o.c = !!a[10]; o.wk = !!a[11];
         if (o.w !== a[7]) holdGun(o, a[7]);
       }
       const seen = new Set();
@@ -691,7 +691,7 @@ function onMsg(m) {
         if (m.drop) banner('낙하 시작 · 이동 조작으로 내릴 곳을 고르세요', 0xffd23f);
         me.hp = 100; me.alive = true; me.reloadEnd = 0; me.sprint = false; me.slideT = 0; if (me.crouch) toggleCrouch();
         me.ammo = WEAPONS.map((w, i) => ew(i).mag); me.flashUntil = 0; setScope(false); me.rqP = me.rqY = me.rcP = me.rcY = me.bloom = 0;
-        me.burstLeft = 0; me.spin = 0;
+        me.burstLeft = 0; me.spin = 0; me.sprayI = 0; me.tagUntil = 0; me.landUntil = 0; me.readyAt = 0;
         setWeapon(inv.prim || inv.side, true);
         $('dead').classList.add('hide');
       } else { const o = others.get(m.id); if (o) o.buf.length = 0; }
@@ -721,7 +721,7 @@ function onMsg(m) {
         if (myOp || (SKINS[mySk[me.w]] && SKINS[mySk[me.w]].bundle)) sfxSample('hit', m.head ? 0.55 : 0.4, 0, m.head ? 1.12 : 1); // 스킨 팩 적중음
         const ho = others.get(m.to); if (ho) { hitBurst(ho.x, ho.y + (m.head ? 1.6 : 1.15), ho.z); rigFlinch(ho); }
         const sp = document.createElement('span'); // 준 피해 숫자
-        sp.textContent = m.dmg; if (m.head) sp.className = 'h';
+        sp.textContent = m.dmg; sp.className = m.head ? 'h' : m.wb ? 'w' : m.lg ? 'l' : ''; // 머리 · 벽 너머 · 다리
         sp.style.left = 14 + Math.random() * 16 + 'px'; sp.style.top = -34 + Math.random() * 14 + 'px';
         $('dmgNums').append(sp); setTimeout(() => sp.remove(), 720);
       }
@@ -732,7 +732,7 @@ function onMsg(m) {
         const v = $('dmg'); v.style.transition = 'none'; v.style.opacity = clamp(0.35 + m.dmg / 80, 0, 1);
         requestAnimationFrame(() => { d.style.transition = v.style.transition = ''; d.style.opacity = 0; v.style.opacity = 0; });
         sfxUI('hurt');
-        if (m.by !== myId && !m.zone) { me.rqP += 0.006 + Math.random() * 0.006; me.rqY += (Math.random() - 0.5) * 0.012; } // 맞으면 조준이 살짝 튐
+        { const TW = WEAPONS[m.w]; if (TW && !TW.melee && m.by !== myId && !m.zone) { me.tagK = TW.pellets > 1 && Math.hypot(m.ax - me.x, m.az - me.z) > 10 ? 0.7 : PLAYER.tag; me.tagUntil = performance.now() + PLAYER.tagT * 1000; } } // 총에 맞으면 잠깐 느려짐 (발로란트의 태깅 · 먼 산탄은 약하게)
         if (navigator.vibrate) try { navigator.vibrate(30); } catch {}
       }
       break;
@@ -839,7 +839,7 @@ function onMsg(m) {
     case 'map': loadMap(m.map); banner(`맵: ${MAPS[curMap].name}`, 0xffffff); break;
     case 'note': banner(m.text, 0xffffff); break;
     case 'pickup': {
-      const nm = m.k === undefined || m.k === 0 ? WEAPONS[m.k === undefined ? m.w : m.v].name : m.k === 1 ? `방탄복 (${m.v})` : m.k === 2 ? NADES[m.v].name : '치료 키트';
+      const nm = m.k === undefined || m.k === 0 ? WEAPONS[m.k === undefined ? m.w : m.v].name : m.k === 1 ? `${m.v >= 50 ? '중량' : '경량'} 방탄 (${m.v})` : m.k === 2 ? NADES[m.v].name : '치료 키트';
       banner(`${nm} 획득`, 0xffd23f); sfxUI('pickup');
       break;
     }
@@ -947,7 +947,7 @@ function buildShop() {
   for (const [label, cats] of [['보조무기', ['side']], ['기관단총\n샷건', ['smg', 'sg']], ['소총', ['ar']], ['저격총\n기관총', ['sr', 'mg']]]) {
     row(label, WEAPONS.map((W, i) => (cats.includes(W.cat) && !W.off ? mk('w' + i, W.name, W.price) : null)).filter(Boolean));
   }
-  if (bombMode) row('장비', [mk('armor', '방탄복', ECON.armor), ...NADES.map((n, i) => mk('n' + i, n.name, n.price))]);
+  if (bombMode) row('장비', [...ARMOR.slice(1).map((A, i) => mk('a' + (i + 1), `${A.name} ${A.v}`, A.price)), ...NADES.map((n, i) => mk('n' + i, n.name, n.price))]);
   $('shopNote').textContent = bombMode ? '준비 시간에만 살 수 있어요 · 죽으면 장비를 잃습니다' : '데스매치에서는 무기를 무료로 고릅니다';
   refreshInv();
 }
@@ -962,7 +962,7 @@ function refreshInv() {
   $('arTxt').textContent = inv.armor > 0 ? `방탄 ${inv.armor}` : '';
   for (const el of document.querySelectorAll('#shop .item')) {
     const k = el.dataset.btn.slice(4);
-    const own = k[0] === 'w' ? (inv.prim === +k.slice(1) || inv.side === +k.slice(1)) : k === 'armor' ? inv.armor >= 100 : inv.n[+k[1]] > 0;
+    const own = k[0] === 'w' ? (inv.prim === +k.slice(1) || inv.side === +k.slice(1)) : k[0] === 'a' ? inv.armor >= ARMOR[+k[1]].v : inv.n[+k[1]] > 0;
     el.classList.toggle('own', own);
     el.classList.toggle('no', !own && mode === 'bomb' && inv.money < +el.dataset.price);
   }
@@ -1185,26 +1185,30 @@ function setWeapon(wi, force) {
   if (!owned(wi) || (!force && (wi === me.w || !me.alive))) return;
   const changed = wi !== me.w;
   if (changed) me.lastW = me.w;
-  me.w = wi; me.reloadEnd = 0; me.shotN = 0; me.burstLeft = 0; me.spin = 0; me.inspAt = -1e9; me.snipeQ = 0; me.snipeHold = false; me.bloom = 0; setScope(false);
-  fpv.setWeapon(wi, mySk[wi], true, myParts[wi], myLv(mySk[wi])); // 파츠·파츠 스킨까지 1인칭 모델에
-  if (changed) { me.draw = 1; me.lastShot = Math.max(me.lastShot, performance.now() - WEAPONS[wi].interval + 350); sfxUI('equip'); const ef = fxOf(mySk[wi], myLv(mySk[wi])); me.drawFx = ef.kind ? performance.now() : -1e9; if (ef.kind) { sfxSkin(ef.kind, 'equip', 0.8); setTimeout(() => pulseSkin(), 520); } } // 얼티밋: 꺼내는 소리, 한 바퀴 돌며 올라오고 번쩍임
+  me.w = wi; me.reloadEnd = 0; me.shotN = 0; me.sprayI = 0; me.burstLeft = 0; me.spin = 0; me.inspAt = -1e9; me.snipeQ = 0; me.snipeHold = false; setScope(false);
+  fpv.setWeapon(wi, mySk[wi], true, myParts[wi], myLv(mySk[wi]), changed ? WEAPONS[wi].eq : 0); // 파츠·파츠 스킨까지 1인칭 모델에 (꺼내는 동작은 꺼내는 시간에 맞춤)
+  if (changed) { me.draw = 1; me.readyAt = performance.now() + (WEAPONS[wi].eq || 0.75) * 1000; sfxUI('equip'); const ef = fxOf(mySk[wi], myLv(mySk[wi])); me.drawFx = ef.kind ? performance.now() : -1e9; if (ef.kind) { sfxSkin(ef.kind, 'equip', 0.8); setTimeout(() => pulseSkin(), 520); } } // 얼티밋: 꺼내는 소리, 한 바퀴 돌며 올라오고 번쩍임
   refreshInv();
 }
 function inspect() { if (me.alive && !me.reloadEnd && !me.scoped && !car.id && performance.now() - me.inspAt > 3300) { me.inspAt = performance.now(); fpv.inspect(); const f = fxOf(mySk[me.w], myLv(mySk[me.w])); if (f.kind) setTimeout(() => { if (performance.now() - me.inspAt < 2600) { sfxSkin(f.kind, 'equip', 0.55); pulseSkin(0.8); } }, 1650); } }
 function swapWeapon() { setWeapon(owned(me.lastW) && me.lastW !== me.w ? me.lastW : me.w === inv.side ? (inv.prim || W_KNIFE) : inv.side); }
 function setScope(on) {
   on = on && me.alive && !me.reloadEnd && !matchEnded && !WEAPONS[me.w].melee; // 칼 빼고 모든 무기 정조준
+  if (on && !me.scoped) me.zoomLv = 0;
   me.scoped = on;
   if (on) me.sprint = false;
   $('cross').classList.toggle('hide', on); // 저격총 조준경 화면은 총을 다 올린 뒤에 뜸 (frame 에서 처리)
   $('bScope').classList.toggle('on', on);
 }
+// 저격총 조준 (발로란트 기본 '토글'): 누를 때마다 1단 → (오퍼레이터) 2단 → 해제
+function cycleScope() {
+  const W = WEAPONS[me.w];
+  if (!me.scoped) setScope(true);
+  else if (W.zooms && me.zoomLv < W.zooms.length - 1) { me.zoomLv++; sfxUI('click'); }
+  else setScope(false);
+}
 function toggleCrouch() {
   if (!me.alive) return;
-  if (!me.crouch && me.sprint && me.onGround) { // 달리다 앉으면 슬라이딩
-    const v = Math.hypot(me.vx, me.vz) || 1;
-    me.slx = me.vx / v; me.slz = me.vz / v; me.slideT = 0.55;
-  }
   me.crouch = !me.crouch; me.sprint = false;
   $('bCrouch').classList.toggle('on', me.crouch);
 }
@@ -1267,7 +1271,7 @@ function leaveGame() {
   setMode(selMode);
 }
 // ───────────── 조작 설정 (감도 · 사격 방식 · 조준 보정 · 자이로 · 버튼 배치) ─────────────
-const CTL_DEF = { snipeRel: true, touchDbg: false, touchFix: false, adsFire: false, adsHold: false, alwaysSprint: false, assist: true, sAds: 1, sScope: 1, sFire: 1, gyro: 0, gyroInv: false, opacity: 1, layout: {} };
+const CTL_DEF = { snipeRel: true, touchDbg: false, touchFix: false, adsFire: false, adsHold: false, stickWalk: true, assist: true, sAds: 1, sScope: 1, sFire: 1, gyro: 0, gyroInv: false, opacity: 1, layout: {} };
 let ctl = { ...CTL_DEF };
 try { ctl = { ...CTL_DEF, ...JSON.parse(store.get('ctl', '{}')) }; if (!ctl.layout || typeof ctl.layout !== 'object') ctl.layout = {}; } catch {}
 let ctlOpen = false, layEdit = false, adsByFire = false, assistSlow = 1;
@@ -1286,7 +1290,7 @@ function applyLayout() { // 저장해 둔 버튼 자리·크기 (화면 크기�
 function syncCtl() {
   for (const b of $('ctlMode').children) b.classList.toggle('on', (b.dataset.v === 'simple') === autoFire);
   for (const b of $('ctlGyro').children) b.classList.toggle('on', +b.dataset.v === ctl.gyro);
-  $('ctlAdsFire').checked = ctl.adsFire; $('ctlAdsHold').checked = ctl.adsHold; $('ctlSnipe').checked = ctl.snipeRel; $('ctlSprint').checked = ctl.alwaysSprint; $('ctlAssist').checked = ctl.assist; $('ctlGyroInv').checked = ctl.gyroInv; $('ctlTouchFix').checked = ctl.touchFix; $('ctlTouchDbg').checked = ctl.touchDbg;
+  $('ctlAdsFire').checked = ctl.adsFire; $('ctlAdsHold').checked = ctl.adsHold; $('ctlSnipe').checked = ctl.snipeRel; $('ctlWalk').checked = ctl.stickWalk; $('ctlAssist').checked = ctl.assist; $('ctlGyroInv').checked = ctl.gyroInv; $('ctlTouchFix').checked = ctl.touchFix; $('ctlTouchDbg').checked = ctl.touchDbg;
   for (const [id, v] of [['ctlSens', sens], ['ctlSAds', ctl.sAds], ['ctlSScope', ctl.sScope], ['ctlSFire', ctl.sFire], ['ctlOp', ctl.opacity]]) { $(id).value = v; $(id + 'V').textContent = Math.round(v * 100) + '%'; }
   $('sens').value = sens;
 }
@@ -1296,7 +1300,7 @@ function openCtl(on) {
 }
 for (const b of $('ctlMode').children) b.onclick = () => { setAuto(b.dataset.v === 'simple'); syncCtl(); };
 for (const b of $('ctlGyro').children) b.onclick = () => { ctl.gyro = +b.dataset.v; saveCtl(); syncCtl(); if (ctl.gyro) startGyro(); };
-for (const [id, key] of [['ctlAdsFire', 'adsFire'], ['ctlAdsHold', 'adsHold'], ['ctlSnipe', 'snipeRel'], ['ctlSprint', 'alwaysSprint'], ['ctlAssist', 'assist'], ['ctlGyroInv', 'gyroInv'], ['ctlTouchFix', 'touchFix'], ['ctlTouchDbg', 'touchDbg']]) $(id).onchange = (e) => { ctl[key] = e.target.checked; saveCtl(); tdbgShow(); };
+for (const [id, key] of [['ctlAdsFire', 'adsFire'], ['ctlAdsHold', 'adsHold'], ['ctlSnipe', 'snipeRel'], ['ctlWalk', 'stickWalk'], ['ctlAssist', 'assist'], ['ctlGyroInv', 'gyroInv'], ['ctlTouchFix', 'touchFix'], ['ctlTouchDbg', 'touchDbg']]) $(id).onchange = (e) => { ctl[key] = e.target.checked; saveCtl(); tdbgShow(); };
 $('ctlSens').oninput = (e) => { sens = parseFloat(e.target.value) || 1; store.set('sens', sens); syncCtl(); };
 for (const [id, key] of [['ctlSAds', 'sAds'], ['ctlSScope', 'sScope'], ['ctlSFire', 'sFire'], ['ctlOp', 'opacity']]) $(id).oninput = (e) => { ctl[key] = parseFloat(e.target.value) || 1; saveCtl(); syncCtl(); applyLayout(); };
 $('ctlX').onclick = () => openCtl(false);
@@ -1386,7 +1390,7 @@ function pressBtn(b, down, el) {
   else if (b === 'heal') { if (down) useMed(); }
   else if (b === 'crouch') { if (down) toggleCrouch(); }
   else if (b === 'reload') { if (down) startReload(now); }
-  else if (b === 'scope') { if (ctl.adsHold) setScope(down); else if (down) setScope(!me.scoped); }
+  else if (b === 'scope') { if (ctl.adsHold) setScope(down); else if (down) { if (WEAPONS[me.w].scope) cycleScope(); else setScope(!me.scoped); } } // 오퍼레이터는 누를 때마다 2.5배 → 5배 → 해제
   else if (b === 'ctl') { if (!down) openCtl(true); }
   else if (b === 'score') { if (down) showBoard($('board').classList.contains('hide')); }      // 버튼: 누를 때마다 열고 닫음
   else if (b === 'scoreHold') { if (!matchEnded) showBoard(down); }                               // Tab: 누르는 동안만
@@ -1416,7 +1420,7 @@ function goFullscreen(toggle) {
   } catch {}
 }
 const touches = new Map();
-const STICK_R = 52;
+const STICK_R = 52, WALK_STICK = 0.62; // 스틱을 이만큼(반지름 비율) 못 미치게 밀면 걷기
 // 터치가 잠깐 끊겼다 다시 잡히는 패드를 위한 여유: 끊긴 뒤 0.16초 안에 같은 자리를 다시 누르면 이어진 것으로 봄
 const GRACE = 160;
 let lookMv = [0, 0, 0]; // 마지막 터치 시점 움직임 (조준 보정이 손가락 방향을 거스르지 않게)
@@ -1425,8 +1429,8 @@ const TAN_HIP = Math.tan((75 * Math.PI) / 360);
 // 세로 시야각 배율: 화면이 가로로 길수록 가로 시야가 넓어져 적이 작아짐 → 가로 시야를 PC 100°대·터치 100° 안으로 묶음 (16:9 모니터는 거의 그대로)
 function fovK() { const H = ((isTouch ? 100 : 106) * Math.PI) / 360, v = (2 * Math.atan(Math.tan(H) / Math.max(1, camera.aspect)) * 180) / Math.PI; return Math.min(1, v / 75); }
 function look(dx, dy, base) {
-  const EW0 = ew(me.w), zm = EW0.zoom, adsK = Math.tan(((zm || VM[WEAPONS[me.w].vm].fov * (EW0.adsK || 1)) * Math.PI) / 360) / TAN_HIP; // 정조준: 화면이 확대된 만큼만 느려져서 손 감각이 같음
-  const k = base * sens * (me.scoped ? (WEAPONS[me.w].scope ? 0.3 * ctl.sScope : adsK * ctl.sAds) : 1) * (input.fire && isTouch ? ctl.sFire : 1) * assistSlow;
+  const EW0 = ew(me.w), adsK = EW0.melee ? 1 : Math.tan((adsFovOf(EW0) * Math.PI) / 360) / TAN_HIP; // 정조준: 화면이 확대된 만큼만 느려져서 손 감각이 같음 (저격총 2단 배율도)
+  const k = base * sens * (me.scoped ? adsK * (WEAPONS[me.w].scope ? ctl.sScope : ctl.sAds) : 1) * (input.fire && isTouch ? ctl.sFire : 1) * assistSlow;
   const yd = -dx * k, pd = -dy * k;
   me.yaw += yd; me.pitch = clamp(me.pitch + pd, -1.45, 1.45);
   // 반동 되돌림: 손으로 반대쪽으로 눌러 준 만큼은 사격을 멈춘 뒤 되돌아오지 않게 하고,
@@ -1466,9 +1470,6 @@ document.addEventListener('touchmove', (e) => {
     if (r.role === 'move') {
       let dx = t.clientX - r.sx, dy = t.clientY - r.sy;
       const len = Math.hypot(dx, dy);
-      if (len > STICK_R * 1.5 && dy < 0 && Math.abs(dx) < -dy * 0.8) input.sprint = true; // 위로 끝까지 밀면 달리기 고정
-      else if (ctl.alwaysSprint && dy < -STICK_R * 0.55 && Math.abs(dx) < -dy) input.sprint = true; // 항상 달리기
-      else if (dy > -STICK_R * 0.5) input.sprint = false;
       if (len > STICK_R) { dx *= STICK_R / len; dy *= STICK_R / len; }
       input.jx = dx / STICK_R; input.jy = dy / STICK_R;
       $('knob').style.transform = `translate(${dx}px,${dy}px)`;
@@ -1534,10 +1535,10 @@ document.addEventListener('mousedown', (e) => {
   if (!me.alive && e.button === 0) specIdx++;
   if (document.pointerLockElement !== canvas) { lockPointer(); initAudio(); return; }
   if (e.button === 0) input.fire = true;
-  if (e.button === 2) setScope(true);
+  if (e.button === 2) { if (WEAPONS[me.w].scope) cycleScope(); else setScope(true); } // 저격총은 누를 때마다 배율 단계 (발로란트 기본), 나머지는 누르는 동안
 });
 document.addEventListener('mouseup', (e) => {
-  if (e.button === 2) setScope(false);
+  if (e.button === 2 && !WEAPONS[me.w].scope) setScope(false);
   if (e.button === 0 && document.pointerLockElement === canvas) input.fire = false;
 });
 // 마우스 시점: 잠금 직후의 첫 움직임(커서가 있던 자리에서 튄 값)과, 브라우저가 가끔 한 번씩 보내는 터무니없이 큰 값은 버림
@@ -1751,12 +1752,14 @@ $('lkFx').onclick = () => { // 얼티밋 번들: 꺼내기 → 사격 세 발 �
   setTimeout(() => { sfxSkin(f.sfx, 'kill', 0.8); skinEmblem(lkSkin); pulseSkin(); lkAnimAt = performance.now(); }, 1700);
 };
 // 파츠 칸: 자리별로 고르는 단추와 성능 막대
+// 피해 거리: 0~60m 를 따라가며 몸 피해가 처음보다 얼마나 남는지 (발로란트 거리 구간 + 장총열 같은 파츠)
+const effRange = (W) => { let a = 0, prev = 0; const b0 = W.dr[0][2]; for (const r of W.dr) { const end = Math.min(60, r[0] * (W.rangeK || 1)); if (end > prev) a += (end - prev) * (r[2] / b0) ** 2; prev = end; if (prev >= 60) break; } return a; };
 const STATS = [
-  ['피해', (W) => Math.min(100, (W.dmg * W.pellets) / 1.1)],
+  ['피해', (W) => (W.melee ? 30 : Math.min(100, W.dmg * W.pellets * 1.4))],
   ['연사', (W) => Math.min(100, 6000 / W.interval)],
-  ['사거리', (W) => Math.min(100, W.range / 2.3)],
-  ['정확도', (W) => 100 - clamp(W.hip * 900 + W.spread * 1500, 0, 92)],
-  ['반동 제어', (W) => 100 - clamp(((W.kick * (W.kv * 0.7 + W.kh * 0.3) * 1000) / W.interval) * 900, 0, 92)],
+  ['사거리', (W) => (W.melee ? 2 : Math.min(100, effRange(W) * 1.67))],
+  ['정확도', (W) => (W.melee ? 100 : 100 - clamp(W.fa * 90 + W.fs * 6 + (MOVE_ERR[W.mv] || MOVE_ERR.ar)[1] * 8, 0, 92))],
+  ['반동 제어', (W) => (W.melee ? 100 : 100 - clamp((W.rc[0] * W.kv + W.rc[3] * W.kh * 0.6) * (1000 / W.interval) * 5, 0, 92))],
   ['기동성', (W) => clamp(W.move * 62 + ((420 - W.adsMs) / 420) * 44, 5, 100)],
   ['탄창', (W) => Math.min(100, W.mag)],
   ['장전', (W) => clamp(100 - W.reload / 40, 5, 100)],
@@ -1911,14 +1914,28 @@ function movePlayer(dt, now) {
   if (len > 1) { fwd /= len; str /= len; }
   const wasGround = me.onGround, g0 = groundAt(me.x, me.z);
   const wl = waterAt(me.x, me.z), wading = g0 < wl - 0.25 && me.y < wl + 0.2; // 물속에서는 느려짐
-  me.sprint = !me.drop && (input.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight')) && fwd > 0.6 && !me.scoped && !me.crouch && !input.fire && me.slideT <= 0 && !wading;
-  const sp = me.drop ? 15 : PLAYER.speed * ew(me.w).move * (me.scoped ? 0.45 : 1) * (me.crouch ? 0.5 : 1) * (me.sprint ? PLAYER.sprint : 1) * (wading ? 0.6 : 1) * (healEnd > now ? 0.5 : 1);
+  // 발로란트식: 기본이 달리기, Shift(터치는 스틱을 반쯤만 밀기)는 걷기 — 발소리가 안 나고 탄이 덜 퍼짐. 질주·슬라이딩은 없음
+  const stick = Math.hypot(input.jx, input.jy), touchWalk = ctl.stickWalk && stick > 0.08 && stick < WALK_STICK;
+  me.walk = !me.drop && (keys.has('ShiftLeft') || keys.has('ShiftRight') || touchWalk);
+  me.sprint = false; me.slideT = 0;
+  if (touchWalk) { const l = Math.hypot(fwd, str); if (l > 0) { fwd /= l; str /= l; } } // 걷기는 일정한 빠르기
+  const sp = me.drop ? 15 : PLAYER.speed * ew(me.w).move * (me.crouch ? PLAYER.crouchK : me.walk ? PLAYER.walk : 1) * (me.scoped ? PLAYER.adsK : 1) * (wading ? 0.6 : 1) * (healEnd > now ? 0.5 : 1) * (now < me.tagUntil ? me.tagK : 1);
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
-  let tx = (-sy * fwd + cy * str) * sp, tz = (-cy * fwd - sy * str) * sp;
-  if (me.slideT > 0) { me.slideT -= dt; const f = PLAYER.speed * (0.8 + 1.2 * Math.max(0, me.slideT) / 0.55); tx = me.slx * f; tz = me.slz * f; }
-  const k = Math.min(1, (me.drop ? 2.5 : me.onGround ? 14 : 4) * dt);
-  me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k;
-  if ((input.jump || keys.has('Space')) && me.onGround && phase !== 'freeze' && !acting) { me.vy = PLAYER.jump; me.onGround = false; me.slideT = 0; if (me.crouch) toggleCrouch(); sfxStep(0.07, 0, surfUnder()); }
+  const tx = (-sy * fwd + cy * str) * sp, tz = (-cy * fwd - sy * str) * sp;
+  if (me.drop) { const k = Math.min(1, 2.5 * dt); me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; }
+  else { // 가속·감속: 누르면 acc 로 붙고, 손을 떼면 brake 로 멈추고, 반대쪽을 누르면(카운터 스트레이프) acc+brake 로 더 빨리 멈춤. 공중에서는 손을 떼도 그대로 날아감
+    const dvx = tx - me.vx, dvz = tz - me.vz, dl = Math.hypot(dvx, dvz), has = Math.abs(tx) + Math.abs(tz) > 0.01;
+    if (dl > 1e-5) {
+      let a;
+      if (!me.onGround) a = has ? PLAYER.airAcc : 0;
+      else if (!has) a = PLAYER.brake;
+      else if (me.vx * tx + me.vz * tz < 0) a = PLAYER.acc + PLAYER.brake;
+      else a = sp * sp < me.vx * me.vx + me.vz * me.vz ? PLAYER.brake : PLAYER.acc;
+      const st = Math.min(dl, a * dt);
+      me.vx += (dvx / dl) * st; me.vz += (dvz / dl) * st;
+    }
+  }
+  if ((input.jump || keys.has('Space')) && me.onGround && phase !== 'freeze' && !acting) { me.vy = PLAYER.jump; me.onGround = false; if (me.crouch) toggleCrouch(); sfxStep(0.07, 0, surfUnder()); }
   if (me.drop) me.vy += (-10 - me.vy) * Math.min(1, dt * 3); // 낙하산: 일정한 속도로 내려옴
   else me.vy -= PLAYER.gravity * dt;
   const lim = PLAYER.r;
@@ -1944,7 +1961,7 @@ function movePlayer(dt, now) {
   if (me.onGround && moving > 0.5) {
     me.bob += dt * moving * 1.7;
     if (wading) { me.stepT += dt * moving; if (me.stepT > 2.2) { me.stepT = 0; sfxSplash(0.07); } }
-    else if (moving > 4.5 && !me.crouch) { me.stepT += dt * moving; if (me.stepT > 2.7) { me.stepT = 0; sfxStep(me.sprint ? 0.11 : 0.065, (Math.random() - 0.5) * 0.3, surfUnder()); } }
+    else if (moving > 2.2 && !me.crouch && !me.walk) { me.stepT += dt * moving; if (me.stepT > 2.7) { me.stepT = 0; sfxStep(0.075, (Math.random() - 0.5) * 0.3, surfUnder()); } } // 걷기·앉기는 발소리 없음
   }
 }
 const eye = [0, 0, 0];
@@ -1972,22 +1989,47 @@ function aimedEnemy(maxT) {
   }
   return hit && !smoked(eye, [hit.x, hit.y + 1.1, hit.z]);
 }
-// 반동 무늬: 총마다 정해진 순서로 튄다 → [위, 옆] (kick 의 배수). 연사 총은 처음 몇 발이 크게 솟고, 그 뒤로는 좌우로 흔들림
+// 반동 무늬 (발로란트식): 첫 발은 조준점 그대로, 몇 발에 걸쳐 위로 솟다가(rc[1] 발) 그 뒤로는 좌우로 쓸며 조금씩 오름 → [위, 옆] 도
+// 무늬는 총마다 정해져 있어 익히면 마우스를 당겨 잡을 수 있음. 단발 총은 한 발마다 위로 툭
 const hsh = (i) => { const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
 function recoilAt(W, wi, n) {
-  if (!(W.auto || W.burst)) return [1, (hsh(wi * 7 + n) - 0.5) * 0.5];
-  const up = n < 4 ? 1 + n * 0.16 : Math.max(0.6, 1.48 - (n - 3) * 0.11);
-  return [up, (Math.sin(n * 0.52 + wi * 1.9) * 0.6 + Math.sin(n * 0.21 + wi * 0.7) * 0.5) * Math.min(1, n / 3) * 0.85];
+  const R = W.rc; if (!R) return [0, 0];
+  if (!W.auto || !R[1]) return [R[0] * (0.9 + hsh(wi * 3 + n) * 0.2), (hsh(wi * 7 + n) - 0.5) * 2 * R[3]];
+  if (n < R[1]) return [R[0] * (n === 0 ? 0.15 : n === 1 ? 0.45 : n === 2 ? 0.75 : 1), (hsh(wi * 13 + n) - 0.5) * R[3] * 0.5];
+  const k = n - R[1], side = hsh(wi * 31) < 0.5 ? 1 : -1;
+  return [R[2], side * R[3] * Math.cos(((k + 0.5) * Math.PI) / R[4]) + (hsh(wi * 17 + n) - 0.5) * R[3] * 0.4];
 }
-// 지금 탄이 퍼지는 각도. 정조준을 끝까지 하면 거의 조준점 그대로, 지향사격은 움직임·점프·연사에 따라 벌어짐
-function curSpread(W) {
+// 움직임 탄퍼짐(도): 최고 속도의 27.5% 아래면 0 → 걷기 → 달리기로 갈수록 커지고, 공중이면 가장 큼
+function moveErr(W) {
+  const P = MOVE_ERR[W.mv] || MOVE_ERR.ar;
+  if (!me.onGround && !me.drop) return P[3];
+  const s = Math.hypot(me.vx, me.vz), top = PLAYER.speed * (W.move || 1), dz = top * PLAYER.dead;
+  if (s <= dz) return 0;
+  if (me.crouch) return P[0] * clamp((s - dz) / Math.max(0.1, top * PLAYER.crouchK - dz), 0, 1);
+  const ws = top * PLAYER.walk;
+  if (s <= ws) return (P[1] * (s - dz)) / (ws - dz);
+  return P[1] + (P[2] - P[1]) * clamp((s - ws) / (top - ws), 0, 1);
+}
+// 연사 탄퍼짐(도): 첫 발(fs·정조준 fa) + 이어 쏜 발 수만큼 sg 씩 늘어 sm 까지. 아레스(sgDn)는 오래 쏠수록 다시 좁아짐
+function sprayDeg(W, i, a) {
+  const base = W.fs + (W.fa - W.fs) * a;
+  if (W.pellets > 1) return base;
+  const g = W.sg * (1 - 0.25 * a);
+  let v = base + g * i;
+  if (W.sgDn && i > W.sgDn[0]) v = Math.max(W.sgDn[2], base + g * W.sgDn[0] - W.sgDn[1] * (i - W.sgDn[0]));
+  return Math.min(Math.max(W.sm, base), v);
+}
+// 지금 탄이 퍼지는 각도(라디안) = 연사 탄퍼짐 × 앉기 + 움직임 + 착지 직후
+function curSpread(W, now = performance.now()) {
   if (W.melee) return 0;
-  const mv = clamp(Math.hypot(me.vx, me.vz) / PLAYER.speed, 0, 1.4), air = !me.onGround;
-  if (W.falloff) return me.adsP >= 1 ? W.spread * 0.8 : W.hip; // 샷건
-  const hip = W.hip * (1 + mv * 0.55 + (air ? 0.9 : 0)) * (me.crouch ? 0.8 : 1) * (1 + me.bloom);
-  const ads = W.spread * 0.12 * (1 + mv * 0.5 + (air ? 2 : 0)) * (1 + me.bloom * 0.5);
-  return hip + (ads - hip) * (me.adsP >= 1 ? 1 : me.adsP * 0.6);
+  const a = me.adsP >= 1 ? 1 : me.adsP * 0.6;
+  const deg = sprayDeg(W, me.sprayI, a) * (me.crouch && me.onGround ? W.cr || 1 : 1) + moveErr(W) + (now < me.landUntil ? LAND_ERR : 0);
+  return deg * D2R;
 }
+// 정조준 점사 중인지 (불독·스팅어): [발수, 발 사이 ms, 주기 ms]
+const burstOf = (W) => (W.ab && (me.scoped || me.burstLeft > 0) ? W.ab : null);
+// 정조준 화면의 시야각: 조준경 총은 배율 단계, 조준경 파츠는 그 배율, 그 밖은 발로란트 배율(1.15~1.5배)
+function adsFovOf(W) { return W.zooms && !(W.optic && W.zoom && W.zoom < W.zooms[0]) ? W.zooms[Math.min(me.zoomLv, W.zooms.length - 1)] : W.optic && W.zoom ? W.zoom : W.adsFov * (W.adsK || 1); }
 // 1인칭 총구(손·무기 장면)가 화면에 보이는 자리 → 같은 화면 자리·같은 깊이의 세계 좌표. 조준경 화면이면 화면 가운데 아래
 const _mw = new THREE.Vector3(), _mv = new THREE.Vector3();
 function muzzleWorld(out = []) {
@@ -2026,7 +2068,8 @@ function updateLaser() {
 }
 function tryFire(now) {
   const W = ew(me.w);
-  if (me.reloadEnd || now - me.lastShot < fireInterval(W)) return false;
+  const iv = fireInterval(W);
+  if (me.reloadEnd || now < me.readyAt || now - me.lastShot < iv) return false; // 꺼내는 중(eq 초)에는 못 쏨
   if (W.melee) { // 칼: 바로 앞을 찌름
     me.lastShot = now; me.kickAnim = 1; fpv.fire(false);
     send({ t: 'shoot', w: me.w, d: [dirFrom(me.yaw, me.pitch).map((v) => Math.round(v * 1e4) / 1e4)], rt: Math.round(performance.now() + (timeOff || 0) - 100) });
@@ -2035,9 +2078,11 @@ function tryFire(now) {
     return true;
   }
   if (me.ammo[me.w] <= 0) { me.burstLeft = 0; startReload(now); return false; }
-  me.shotN = now - me.lastShot > Math.max(260, W.interval * 1.8) ? 0 : me.shotN + 1;
-  me.lastShot = now; me.ammo[me.w]--; me.inspAt = -1e9; me.rackN = 1; fpv.fire(me.ammo[me.w] === 0, W);
-  if (W.burst) { if (me.burstLeft > 0) me.burstLeft--; else { me.burstLeft = W.burst - 1; me.burstAt = now; } }
+  const bm = burstOf(W);
+  me.shotN = Math.floor(me.sprayI); // 반동 무늬에서 몇 번째 발인지 (쏘지 않으면 sprayI 가 줄어들며 처음으로 돌아감)
+  me.lastShot = now - me.lastShot < iv * 1.6 ? me.lastShot + iv : now; // 이어 쏘면 정해진 간격으로 (화면 틀 단위로 밀리지 않게 → 초당 발사 수가 정확)
+  me.ammo[me.w]--; me.inspAt = -1e9; me.rackN = 1; fpv.fire(me.ammo[me.w] === 0, W);
+  if (me.burstLeft > 0) me.burstLeft--; else if (bm) { me.burstLeft = bm[0] - 1; me.burstAt = now; } // 정조준 점사
   camera.getWorldDirection(_f);
   _r.crossVectors(_f, camera.up).normalize(); _u.crossVectors(_r, _f);
   const spread = curSpread(W);
@@ -2061,11 +2106,11 @@ function tryFire(now) {
     }
   }
   send({ t: 'shoot', w: me.w, d: dirs.map((d) => d.map((v) => Math.round(v * 1e4) / 1e4)), rt: Math.round(performance.now() + (timeOff || 0) - 100) });
-  // 반동: 정해진 무늬대로 화면이 튀고(부드럽게 나눠 적용), 사격을 멈추면 제자리로 돌아옴
-  const [rv, rh] = recoilAt(W, me.w, me.shotN), aim = (me.adsP >= 1 ? 0.8 : 1) * (me.crouch ? 0.88 : 1);
-  me.rqP += W.kick * rv * W.kv * aim * (0.94 + Math.random() * 0.12);
-  me.rqY += W.kick * (rh * W.kh + (Math.random() - 0.5) * 0.18) * aim;
-  me.bloom = Math.min(1.6, me.bloom + (W.auto || W.burst ? 0.2 : 0.4));
+  // 반동: 정해진 무늬대로 조준점이 튀고(부드럽게 나눠 적용), 사격을 멈추면 제자리로 돌아옴. 정조준 0.85배 · 앉으면 0.92배
+  const [rv, rh] = recoilAt(W, me.w, me.shotN), aim = (me.adsP >= 1 ? 0.85 : 1) * (me.crouch ? 0.92 : 1);
+  me.rqP += rv * D2R * W.kv * aim;
+  me.rqY += rh * D2R * W.kh * aim;
+  me.sprayI += 1; // 연사 탄퍼짐·반동 순서가 한 발 늘어남
   me.kickAnim = 1;
   flash.material.color.setHex(myFx.flash).multiplyScalar(HDRK > 1 ? 1.25 : 1);
   flash.visible = !W.quiet || Math.random() < 0.35; flash.rotation.z = Math.random() * 6.283; flash.scale.setScalar((0.85 + Math.random() * 0.5) * (W.quiet ? 0.45 : 1)); flash._off = now + 50;
@@ -2084,7 +2129,12 @@ function tryFire(now) {
   return true;
 }
 let scopeOn = false; // 저격총 조준경 화면이 떠 있는지
-function fireInterval(W) { return W.spin ? W.spin[0] + (W.spin[1] - W.spin[0]) * me.spin : W.interval; }
+// 발사 간격: 정조준 점사 중이면 점사 간격, 정조준하면 정조준 연사 속도(발로란트는 대개 0.9배, 오딘은 바로 최고 속도), 쏠수록 빨라지는 기관총
+function fireInterval(W) {
+  if (W.ab && (me.burstLeft > 0 || me.scoped)) return W.ab[1];
+  if (W.ai && me.scoped && me.adsP > 0.5) return W.ai;
+  return W.spin ? W.spin[0] + (W.spin[1] - W.spin[0]) * me.spin : W.interval;
+}
 
 function updateOthers(dt, now) {
   const rt = now + (timeOff || 0) - 100;
@@ -2137,7 +2187,7 @@ function updateOthers(dt, now) {
     if (!far || !o.posed) { o.posed = true; animRig(o, dt, { speed: seated ? 0 : sp, vf: -sy * o.vx - cy * o.vz, vs: cy * o.vx - sy * o.vz, pitch: o.pitch, crouch: o.c && !seated, air: Math.abs(o.vy) > 2.4 && !(o.chute && o.chute.visible), sprint: sp > 6.3 && now - o.shotAt > 600, seated }); }
     const sc0 = o.prot ? 1.04 : 1;
     o.g.scale.set(sc0, sc0, sc0);
-    if (sp > 4.5 && !o.c) { // 발소리
+    if (sp > 2.2 && !o.c && !o.wk) { // 발소리 (걷기·앉기는 소리 없음)
       o.stepT += dt * sp;
       if (o.stepT > 2.7) { o.stepT = 0; const [v, pan] = heard(o.x, o.z, 22); sfxStep(v * 0.3, pan, SURF); if (DUST && sp > 6 && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 45) puff([o.x, o.y + 0.08, o.z], [-o.vx * 0.08, 0.4, -o.vz * 0.08], DUST, 0.6, 0.5, 0.3); }
     }
@@ -2243,18 +2293,13 @@ function frame(now) {
     if (wasAir && me.onGround && vy0 < -3.5 && !me.drop) { me.land = Math.min(1, -vy0 / 9); if (DUST) for (let i = 0; i < 3; i++) { const a = i * 2.1 + me.yaw; puff([me.x + Math.cos(a) * 0.3, me.y + 0.06, me.z + Math.sin(a) * 0.3], [Math.cos(a) * 1.2, 0.3, Math.sin(a) * 1.2], DUST, 0.7, 0.55, 0.3); } }
     if (wasAir && me.onGround && vy0 < -3.5 && !me.drop) sfxStep(Math.min(0.2, -vy0 / 45), 0, surfUnder());
     if (wasAir && me.onGround && vy0 < -7 && !me.drop) me.shake = Math.max(me.shake, Math.min(0.5, -vy0 / 30)); // 착지
+    if (wasAir && me.onGround && vy0 < -1.5 && !me.drop) me.landUntil = now + LAND_T; // 착지 직후 잠깐 탄이 크게 퍼짐 (발로란트 +7°)
     me.eyeH += ((me.crouch ? PLAYER.eyeCrouch : PLAYER.eye) - me.eyeH) * Math.min(1, dt * 12);
     eye[0] = me.x; eye[1] = me.y + me.eyeH; eye[2] = me.z;
     camera.position.set(eye[0], eye[1] - Math.sin(Math.min(1, me.land) * Math.PI) * 0.07, eye[2]);
     me.shake = Math.max(0, me.shake - dt * 2.2);
-    // 숨 참기: 조준경 화면에서 Shift 를 누르는 동안 흔들림이 거의 없어짐 (4초). 숨이 다하면 잠깐 크게 흔들리고 다시 차오름
-    const hold = scopeOn && !me.outBreath && me.breath > 0 && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
-    me.breath = clamp(me.breath + (hold ? -dt / 4 : dt / 3), 0, 1);
-    if (me.breath <= 0) me.outBreath = true; else if (me.outBreath && me.breath > 0.6) me.outBreath = false;
-    const bk = hold ? 0.12 : me.outBreath ? 2.1 : 1;
-    if (scopeOn && hudCache.br !== Math.round(me.breath * 40)) { hudCache.br = Math.round(me.breath * 40); $('breathFill').style.width = (me.breath * 100).toFixed(0) + '%'; $('breath').classList.toggle('out', !!me.outBreath); $('breath').classList.toggle('hold', hold); }
-    const sway = scopeOn ? (me.crouch ? 0.5 : 1) * (Math.hypot(me.vx, me.vz) > 1 ? 2.2 : 1) * bk : 0; // 조준경을 들여다보면 숨결에 따라 살짝 흔들림
-    camera.rotation.set(me.pitch + (Math.random() - 0.5) * me.shake * 0.05 + Math.sin(now / 780) * 0.0026 * sway, me.yaw + (Math.random() - 0.5) * me.shake * 0.05 + Math.sin(now / 1130 + 1) * 0.0034 * sway, 0);
+    // 발로란트처럼 조준경 흔들림(숨결)은 없음 — 정확도는 움직임으로만 정해짐
+    camera.rotation.set(me.pitch + (Math.random() - 0.5) * me.shake * 0.05, me.yaw + (Math.random() - 0.5) * me.shake * 0.05, 0);
     camera.quaternion.multiply(fpv.camDelta); // 장전·살펴보기 동작의 1~2° 카메라 끄덕임
     if (me.reloadEnd && now >= me.reloadEnd) { me.reloadEnd = 0; me.ammo[me.w] = ew(me.w).mag; }
     aimAssist(dt);
@@ -2262,14 +2307,14 @@ function frame(now) {
     // 반동을 나눠 적용하고, 사격을 멈추면 솟은 만큼 되돌림. 연사로 벌어진 탄퍼짐도 줄어듦
     { const k = 1 - Math.exp(-dt * 30), dp = me.rqP * k, dy = me.rqY * k; me.rqP -= dp; me.rqY -= dy; me.pitch = clamp(me.pitch + dp, -1.45, 1.45); me.yaw += dy; me.rcP += dp; me.rcY += dy; }
     if (now - me.lastShot > Math.max(110, fireInterval(W) * 1.3)) { const r = 1 - Math.exp(-dt * 8); me.pitch = clamp(me.pitch - me.rcP * r, -1.45, 1.45); me.yaw -= me.rcY * r; me.rcP *= 1 - r; me.rcY *= 1 - r; }
-    me.bloom = Math.max(0, me.bloom - dt * (now - me.lastShot > 140 ? 4.2 : 1.2));
+    if (now - me.lastShot > fireInterval(W) * 1.25 + 30) me.sprayI = Math.max(0, me.sprayI - dt * (SPRAY_RR[W.mv] || 20)); // 멈추면 연사 탄퍼짐·반동 순서가 처음으로
     me.adsP = clamp(me.adsP + ((me.scoped ? dt : -dt * 1.4) * 1000) / (W.adsMs || 1), 0, 1);
     let want = input.fire && !shopOpen;
     if (me.snipeQ) { if (!me.scoped || !W.scope || now - me.snipeQ > 1600) me.snipeQ = 0; else if (me.adsP >= 1) want = true; } // 저격총: 손을 떼면 조준이 끝나는 대로 발사
-    if (!want && autoFire && !shopOpen && !me.reloadEnd && !me.drop && now - me.lastShot >= W.interval && (!W.scope || (me.scoped && me.adsP >= 1))) want = aimedEnemy(W.falloff ? 14 : Math.min(W.range, mode === 'br' ? 90 : 999));
+    if (!want && autoFire && !shopOpen && !me.reloadEnd && !me.drop && now - me.lastShot >= W.interval && (!W.scope || (me.scoped && me.adsP >= 1))) want = aimedEnemy(W.pellets > 1 ? 14 : Math.min(W.range, mode === 'br' ? 90 : 999));
     if (want && W.scope && me.scoped && me.adsP < 1) want = false; // 저격총은 조준 중이면 총을 다 올린 뒤에 나감 (조준하지 않고 쏘는 것은 그대로)
-    if (W.burst) { if (me.burstLeft > 0) want = true; else if (want && now - me.burstAt < W.burstGap) want = false; } // 점사
-    me.spin = clamp(me.spin + (want && W.spin && !me.reloadEnd ? dt / 1.3 : -dt / 0.5), 0, 1);                       // 쏠수록 빨라지는 기관총
+    { const bm = burstOf(W); if (me.burstLeft > 0) want = true; else if (bm && want && now - me.burstAt < bm[2]) want = false; } // 정조준 점사: 한 번 당기면 정해진 발수, 다음 점사까지 기다림
+    me.spin = clamp(me.spin + (want && W.spin && !me.reloadEnd ? dt / (W.spinT || 1.2) : -dt / 0.5), 0, 1);                // 쏠수록 빨라지는 기관총
     const wantAct = mode !== 'br' && (input.act || keys.has('KeyE')) && canAct();
     if (wantAct !== actSent) { actSent = wantAct; send({ t: 'act', on: wantAct }); }
     acting = wantAct;
@@ -2366,13 +2411,13 @@ function frame(now) {
   tickSkins(now / 1000); tickOps(now / 1000); tickParts(now / 1000);
   if (flash.visible) { flash.position.copy(fpv.muzzle); flash.position.z -= 0.02; vmFlash.position.copy(flash.position); if (now > flash._off) flash.visible = false; }
   if (vmFlash.intensity > 0.01) vmFlash.intensity *= Math.exp(-dt * 38); else vmFlash.intensity = 0;
-  const tf = fovK() * (me.alive && me.scoped ? ((W.scope || W.optic) && !scopeOn ? 62 : W.zoom || VM[W.vm].fov * (W.adsK || 1)) : me.alive && car.id ? 75 + Math.min(10, Math.abs(car.sp) * 0.5) : me.alive && me.sprint ? 81 : 75);
+  const tf = fovK() * (me.alive && me.scoped ? ((W.scope || W.optic) && !scopeOn ? 62 : adsFovOf(W)) : me.alive && car.id ? 75 + Math.min(10, Math.abs(car.sp) * 0.5) : 75);
   if (Math.abs(camera.fov - tf) > 0.05) { camera.fov += (tf - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
-  if (hudCache.spr !== me.sprint) { hudCache.spr = me.sprint; $('sprintTag').classList.toggle('on', me.sprint); }
+  { const wt = isTouch && me.alive && me.walk && Math.hypot(me.vx, me.vz) > 0.5; if (hudCache.spr !== wt) { hudCache.spr = wt; $('sprintTag').classList.toggle('on', wt); } } // 터치: 걷는 중 표시
 
   if (now - lastSend >= 50 && me.alive) {
     lastSend = now;
-    send({ t: 'in', p: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2)], r: [+me.yaw.toFixed(3), +me.pitch.toFixed(3)], w: me.w, c: me.crouch ? 1 : 0, a: me.drop ? 1 : 0, vy: car.id ? +car.yaw.toFixed(3) : undefined });
+    send({ t: 'in', p: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2)], r: [+me.yaw.toFixed(3), +me.pitch.toFixed(3)], w: me.w, c: me.crouch ? 1 : 0, k: me.walk ? 1 : 0, a: me.drop ? 1 : 0, vy: car.id ? +car.yaw.toFixed(3) : undefined });
   }
   updateHud(now);
   if (UIL) applyTheme();
@@ -2382,4 +2427,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 테스트·디버그용
-window.__sc = { set cam(v) { dbgCam = v; }, get cam() { return dbgCam; }, loadMap, setMood, post, get postOn() { return postOn; }, fx: { explode, addSmoke, addTracer, puff, spark, emitSpark, emitChip, lightFlash, step: tickFx, set hold(v) { fxHold = v; } }, groundAt, renderer, scene, send, setWeapon, setParts, ew, gainSkinXp, impact, killFx, skXp, get parts() { return myParts; }, get mySk() { return mySk; }, unlocked, me, inv, others, dropMeshes, loot, zone, camera, car, vehs, get air() { return airdrop; }, get near() { return nearLoot; }, get world() { return world; }, get map() { return curMap; }, input, bomb, smokes, nadeMeshes, get myId() { return myId; }, get phase() { return phase; }, get attack() { return attack; }, get myTeam() { return myTeam; }, get mode() { return mode; }, get joined() { return joined; }, get roster() { return roster; }, get score() { return score; }, get shop() { return shopOpen; } };
+window.__sc = { set cam(v) { dbgCam = v; }, get cam() { return dbgCam; }, gun: { spread: () => curSpread(ew(me.w)), moveErr: () => moveErr(ew(me.w)), interval: () => fireInterval(ew(me.w)), rayWorld, setScope, cycleScope, tryFire }, keys, loadMap, setMood, post, get postOn() { return postOn; }, fx: { explode, addSmoke, addTracer, puff, spark, emitSpark, emitChip, lightFlash, step: tickFx, set hold(v) { fxHold = v; } }, groundAt, renderer, scene, send, setWeapon, setParts, ew, gainSkinXp, impact, killFx, skXp, get parts() { return myParts; }, get mySk() { return mySk; }, unlocked, me, inv, others, dropMeshes, loot, zone, camera, car, vehs, get air() { return airdrop; }, get near() { return nearLoot; }, get world() { return world; }, get map() { return curMap; }, input, bomb, smokes, nadeMeshes, get myId() { return myId; }, get phase() { return phase; }, get attack() { return attack; }, get myTeam() { return myTeam; }, get mode() { return mode; }, get joined() { return joined; }, get roster() { return roster; }, get score() { return score; }, get shop() { return shopOpen; } };

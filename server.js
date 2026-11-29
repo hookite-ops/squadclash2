@@ -5,7 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { ARENA, PLAYER, WEAPONS, SKINS, OPS, OP_BASE, NADES, ECON, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, W_DEFAULT_PRIM, MAPS, ARENA_MAPS, setMap, MAP, floorAt, buildNav, SPAWNS, SPAWNS_TDM, SITES, siteAt, dirFrom, rayWorld, rayPlayer, segHitsSphere, groundAt, boxesNear, cleanParts, effWeapon } from './public/shared.js';
+import { ARENA, PLAYER, WEAPONS, SKINS, OPS, OP_BASE, NADES, ECON, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, W_DEFAULT_PRIM, MAPS, ARENA_MAPS, setMap, MAP, floorAt, buildNav, SPAWNS, SPAWNS_TDM, SITES, siteAt, dirFrom, rayWorld, rayPlayer, segHitsSphere, groundAt, boxesNear, cleanParts, effWeapon, dmgAt, penTrace, penMul, PEN, ARMOR } from './public/shared.js';
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -24,6 +24,7 @@ const BOMB_MS = 35000;     // 설치 후 폭발까지
 const OVER_MS = 5000;      // 라운드 결과 표시
 const PLANT_S = 3, DEFUSE_S = 5;
 const BOT_PRIMS = [13, 12, 10, 11, 16, 7, 6]; // 봇이 쓰는 주무기 (비싼 순)
+const PT = { n: 0, w: new Float32Array(24) }; // 벽 관통 계산에 쓰는 자리
 // 봇(AI): 코드는 그대로 두고 지금 게임에서는 끔 → 사람끼리만 경기 (다시 켜려면 아래를 true 로 바꾸거나 Cloud Run 환경변수 BOTS=1)
 const BOTS_ON = process.env.BOTS === '1' && !process.env.NO_BOTS;
 const TEAM_MIN = BOTS_ON ? 5 : 0; // 사람이 부족하면 봇으로 채우는 팀 인원
@@ -313,9 +314,10 @@ class Room {
       if (bomb) p.money -= price;
       p[W.slot] = wi; p.w = wi;
     } else if (!bomb) return; // 데스매치는 무기만 고름
-    else if (k === 'armor') {
-      if (p.armor >= 100 || p.money < ECON.armor) return;
-      p.money -= ECON.armor; p.armor = 100;
+    else if (k === 'armor' || k === 'a1' || k === 'a2') { // 경량 25 / 중량 50 (중량은 경량 위에 덧사도 제값)
+      const A = ARMOR[k === 'a1' ? 1 : 2];
+      if (p.armor >= A.v || p.money < A.price) return;
+      p.money -= A.price; p.armor = A.v;
     } else if (/^n[0-2]$/.test(k)) {
       const ni = +k[1];
       if (p.nades[ni] >= 1 || p.money < NADES[ni].price) return;
@@ -329,7 +331,7 @@ class Room {
       if (pick.length) { const wi = pick[Math.floor(Math.random() * Math.min(2, pick.length))]; b.money -= WEAPONS[wi].price; b.prim = wi; }
       else if (b.side === W_PISTOL && b.money >= WEAPONS[3].price + 200) { b.money -= WEAPONS[3].price; b.side = 3; }
     }
-    if (b.armor < 100 && b.money >= ECON.armor + 300) { b.money -= ECON.armor; b.armor = 100; }
+    if (b.armor < 50 && b.money >= ARMOR[2].price + 300) { b.money -= ARMOR[2].price; b.armor = 50; } else if (b.armor < 25 && b.money >= ARMOR[1].price + 200) { b.money -= ARMOR[1].price; b.armor = 25; }
     if (!b.nades[0] && b.money >= NADES[0].price + 400 && Math.random() < 0.6) { b.money -= NADES[0].price; b.nades[0] = 1; }
     if (!b.nades[2] && b.money >= NADES[2].price + 800 && Math.random() < 0.4) { b.money -= NADES[2].price; b.nades[2] = 1; }
     b.w = b.prim || b.side;
@@ -433,6 +435,7 @@ class Room {
     this.roundNo++;
     const fresh = this.roundNo === 1 || this.roundNo === SWAP_AFTER + 1; // 첫 라운드·공수 교대 때는 돈과 장비 초기화
     if (this.roundNo === SWAP_AFTER + 1) this.attack ^= 1;
+    if (fresh) this.lossRun = [0, 0];
     for (const p of this.players.values()) if (p.wantTeam >= 0) { if (this.humans(p.wantTeam) < TEAM_MAX) this.setTeam(p, p.wantTeam, now); p.wantTeam = -1; } // 팀 바꾸기 신청 반영
     this.balanceBots();
     this.nades = []; this.smokes = []; this.drops = [];
@@ -461,7 +464,9 @@ class Room {
     if (this.phase === 'over') return;
     this.phase = 'over'; this.phaseEnd = now + OVER_MS;
     this.score[win]++;
-    for (const p of this.players.values()) { this.pay(p, p.team === win ? ECON.win : ECON.lose); this.sendInv(p); }
+    this.lossRun = this.lossRun || [0, 0]; this.lossRun[win] = 0; this.lossRun[win ^ 1]++; // 연패할수록 진 팀이 받는 돈이 늘어남 (1900 → 2400 → 2900)
+    const lose = Math.min(ECON.loseMax, ECON.lose + ECON.loseStep * (this.lossRun[win ^ 1] - 1));
+    for (const p of this.players.values()) { this.pay(p, p.team === win ? ECON.win : lose); this.sendInv(p); }
     this.actor = 0; this.actProg = 0;
     this.rosterDirty = true;
     this.broadcast({ t: 'round', ev: 'end', win, why, sc: this.score });
@@ -505,11 +510,11 @@ class Room {
           b.state = 'planted'; b.carrier = 0; b.x = p.x; b.z = p.z; b.explodeAt = now + BOMB_MS;
           this.phase = 'planted'; this.phaseEnd = b.explodeAt;
           this.broadcast({ t: 'bomb', ev: 'planted', id: p.id, site: siteAt(p.x, p.z) });
-          this.pay(p, ECON.plant); this.sendInv(p);
+          for (const q of this.players.values()) if (q.team === p.team) { this.pay(q, ECON.plant); this.sendInv(q); } // 설치하면 공격팀 모두 300
         } else {
           b.state = 'defused';
           this.broadcast({ t: 'bomb', ev: 'defused', id: p.id });
-          this.pay(p, ECON.defuse);
+          if (ECON.defuse) this.pay(p, ECON.defuse);
           this.endRound(def, 'defuse', now);
         }
         break;
@@ -563,26 +568,37 @@ class Room {
     const dmg = new Map(), ends = [];
     p.protUntil = 0; // 쏘면 무적 해제
     if (p.healAt) { p.healAt = 0; this.send(p, { t: 'heal', on: 0 }); } // 쏘면 치료 취소
+    const cap = W.melee ? 0 : PEN[W.pen || 0];
     for (const d of dirs) {
-      let tBest = rayWorld(o, d, W.range), hit = null, head = false;
+      // 벽 관통: 관통 등급만큼 벽을 뚫고 지나간 거리까지 맞을 수 있음 (궤적은 처음 닿은 벽에서 끝남)
+      const tFirst = rayWorld(o, d, W.range), tStop = cap ? penTrace(o, d, W.range, cap, PT) : tFirst;
+      let tBest = tStop, hit = null, zone = 'b';
       for (const e of this.players.values()) {
         if (e.team === p.team || !e.alive) continue;
         const pos = this.rewind(e, rt);
         const h = rayPlayer(o, d, pos[0], pos[1], pos[2], e.c);
-        if (h && h.t < tBest) { tBest = h.t; hit = e; head = h.head; }
+        if (h && h.t < tBest) { tBest = h.t; hit = e; zone = h.zone; }
       }
-      ends.push([r2(o[0] + d[0] * tBest), r2(o[1] + d[1] * tBest), r2(o[2] + d[2] * tBest)]);
+      const te = Math.min(tBest, tFirst);
+      ends.push([r2(o[0] + d[0] * te), r2(o[1] + d[1] * te), r2(o[2] + d[2] * te)]);
       if (hit && now >= hit.protUntil) {
-        let dm = W.dmg * (head ? W.head : 1) * (p.bot ? LV[this.botLv].dmg * (p.dmgK || 1) * (this.mode === 'br' ? (hit.bot ? 0.22 : 0.85) : 1) : 1);
-        if (W.falloff) dm *= clamp(1 - (tBest - W.falloff[0]) / (W.falloff[1] - W.falloff[0]), 0.2, 1);
-        const cur = dmg.get(hit) || { dmg: 0, head: false };
-        cur.dmg += dm; cur.head = cur.head || head;
+        // 발로란트 피해: 거리 구간마다 머리·몸·다리 피해가 정해져 있음. 칼은 등 뒤에서 찌르면 두 배
+        let dm = W.melee ? (this.behind(p, hit) ? W.back : W.dr[0][2]) : dmgAt(W, tBest, zone);
+        const wb = tBest > tFirst + 0.01;
+        if (wb) dm *= penMul(PT, tBest, cap);
+        if (p.bot) dm *= LV[this.botLv].dmg * (p.dmgK || 1) * (this.mode === 'br' ? (hit.bot ? 0.22 : 0.85) : 1);
+        const cur = dmg.get(hit) || { dmg: 0, head: false, leg: true, wb: false, t: tBest };
+        cur.dmg += dm; cur.head = cur.head || zone === 'h'; cur.leg = cur.leg && zone === 'l'; cur.wb = cur.wb || wb;
         dmg.set(hit, cur);
       }
     }
     this.broadcast({ t: 'shot', id: p.id, w: wi, e: W.melee ? [] : ends.slice(0, 4), q: W.quiet && !WEAPONS[wi].quiet ? 1 : undefined }, p);
     if (!W.melee) this.noise(p, W.quiet ? 16 : 62, now);
-    for (const [e, v] of dmg) this.damage(p, e, Math.round(v.dmg), v.head, wi, now);
+    for (const [e, v] of dmg) this.damage(p, e, Math.floor(v.dmg), v.head, wi, now, v);
+  }
+  behind(a, v) { // a 가 v 의 등 뒤(앞을 보는 방향의 뒤쪽 반)에 있는지
+    const f = dirFrom(v.yaw, 0);
+    return f[0] * (a.x - v.x) + f[2] * (a.z - v.z) < 0;
   }
   botRadio(b, k, now) { // 봇도 팀원에게 무전을 침 (사람만 봄)
     if (this.mode === 'br' || now - (b.radioAt || 0) < 9000) return;
@@ -590,15 +606,16 @@ class Room {
     const msg = JSON.stringify({ t: 'radio', id: b.id, k });
     for (const p of this.players.values()) if (p.ws && p.team === b.team && p.ws.readyState === 1) p.ws.send(msg);
   }
-  damage(by, to, amount, head, wi, now) {
+  damage(by, to, amount, head, wi, now, info) {
     if (!to.alive || !this.canFight()) return;
-    if (to.armor > 0 && !head && !(WEAPONS[wi] && WEAPONS[wi].ap)) { // 방탄복이 몸통 피해 일부를 대신 받음
-      const ab = Math.min(to.armor, Math.round(amount * 0.45));
+    const dealt = amount;
+    if (to.armor > 0 && amount > 0) { // 발로란트 방탄: 피해의 66%를 대신 받다가 다 닳으면 깨짐 (머리도 마찬가지)
+      const ab = Math.min(to.armor, Math.round(amount * ECON.absorb));
       amount -= ab; to.armor -= ab;
     }
     to.hp = Math.max(0, to.hp - amount);
     if (to.bot && by !== to) { to.hitBy = { id: by.id, t: now }; if (!to.tgtId && !(this.mode === 'br' && by.bot && Math.hypot(by.x - to.x, by.z - to.z) > 15)) to.alert = { x: by.x, z: by.z, t: now }; } // 맞은 봇은 쏜 쪽을 돌아봄
-    const msg = { t: 'hit', by: by.id, to: to.id, dmg: amount, head, hp: to.hp, ar: to.armor, ax: r2(by.x), az: r2(by.z) };
+    const msg = { t: 'hit', by: by.id, to: to.id, dmg: dealt, head, hp: to.hp, ar: to.armor, ax: r2(by.x), az: r2(by.z), w: wi, lg: info && info.leg ? 1 : undefined, wb: info && info.wb ? 1 : undefined };
     this.send(by, msg); if (to !== by) this.send(to, msg);
     if (to.hp > 0) return;
     const self = by === to;
@@ -661,7 +678,7 @@ class Room {
       if (r < 0.1) continue;
       let k, v;
       if (r < 0.56) { k = 0; v = wList[Math.floor(Math.random() * wList.length)]; }
-      else if (r < 0.7) { k = 1; v = Math.random() < 0.6 ? 50 : 100; }
+      else if (r < 0.7) { k = 1; v = Math.random() < 0.6 ? 25 : 50; } // 방탄: 경량 25 · 중량 50
       else if (r < 0.83) { k = 2; v = Math.floor(Math.random() * 3); }
       else { k = 3; v = 1; }
       this.loot.push({ id: this.lootId++, k, v, x, y, z });
@@ -808,7 +825,7 @@ class Room {
     let i = 0;
     if (to.prim) drop(0, to.prim, i++);
     if (to.side !== W_PISTOL) drop(0, to.side, i++);
-    if (to.armor >= 30) drop(1, to.armor >= 75 ? 100 : 50, i++);
+    if (to.armor >= 15) drop(1, to.armor >= 38 ? 50 : 25, i++);
     to.nades.forEach((c, k) => { if (c > 0) drop(2, k, i++); });
     if (to.med > 0) drop(3, 1, i++);
     to.prim = 0; to.side = W_PISTOL; to.armor = 0; to.nades = [0, 0, 0]; to.med = 0; to.healAt = 0; to.air = false;
@@ -887,7 +904,7 @@ class Room {
     for (const p of this.players.values()) {
       p.hist.push({ t: now, x: p.x, y: p.y, z: p.z });
       if (p.hist.length > 24) p.hist.shift();
-      list.push([p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), p.hp, p.w, p.alive ? 1 : 0, now < p.protUntil ? 1 : 0, p.c ? 1 : 0]);
+      list.push([p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), p.hp, p.w, p.alive ? 1 : 0, now < p.protUntil ? 1 : 0, p.c ? 1 : 0, p.wk ? 1 : 0]);
     }
     if (this.rosterDirty) { this.rosterDirty = false; this.broadcast(this.roster()); }
     const bm = this.bomb, zn = this.zone;
@@ -1414,7 +1431,7 @@ wss.on('connection', (ws) => {
         if (me.veh) { const v = room.vehs.find((q) => q.id === me.veh); if (v) { v.x = me.x; v.y = me.y; v.z = me.z; if (num(m.vy)) v.yaw = m.vy; } }
       }
       if (room.owns(me, m.w)) me.w = m.w;
-      me.c = !!m.c;
+      me.c = !!m.c; me.wk = !!m.k; // 앉기 · 걷기(발소리 없음)
     } else if (m.t === 'act') {
       me.acting = !!m.on;
     } else if (m.t === 'use') {
@@ -1448,7 +1465,12 @@ wss.on('connection', (ws) => {
       const wi = m.w;
       if (!room.owns(me, wi)) return;
       const W = WEAPONS[wi];
-      if (now - me.lastShot < W.interval * 0.8 || !Array.isArray(m.d)) return;
+      if (!Array.isArray(m.d)) return;
+      { // 연사 속도 검사: 가장 짧은 간격(정조준 점사·빨라지는 기관총 포함)의 85%를 한 발 값으로 쌓고, 네트워크 흔들림으로 몰려 온 발은 조금 봐줌
+        const cost = W.minInt * 0.85, debt = Math.max(0, (me.fireDebt || 0) - (now - me.lastShot));
+        if (debt + cost > cost + Math.max(cost * 0.6, 150)) return;
+        me.fireDebt = debt + cost;
+      }
       const dirs = [];
       for (const d of m.d.slice(0, W.pellets)) {
         if (!Array.isArray(d) || !num(d[0]) || !num(d[1]) || !num(d[2])) continue;
