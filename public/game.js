@@ -597,7 +597,7 @@ function onMsg(m) {
   switch (m.t) {
     case 'welcome':
       mode = m.mode;
-      myId = m.id; myTeam = mode === 'br' ? 0 : m.team; killLimit = m.limit; joined = true; matchEnded = false;
+      myId = m.id; myTeam = mode === 'br' ? 0 : m.team; killLimit = m.limit; joined = true; matchEnded = false; syncKbLock();
       loadMap(m.map || 0);
       if (Array.isArray(m.sk)) mySk = m.sk.slice();
       attack = m.attack; phase = mode === 'bomb' ? 'over' : mode === 'br' ? 'wait' : 'tdm'; me.alive = false; me.drop = false; bomb.st = 'none'; siteMarks.visible = mode === 'bomb'; applySides(); $('dead').classList.add('hide');
@@ -1254,7 +1254,7 @@ function askLeave(on) {
 function leaveGame() {
   lastJoin = null;
   if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
-  joined = false; matchEnded = false; me.alive = false; me.drop = false; zone.on = false; airdrop = null; radioOpen = false;
+  joined = false; matchEnded = false; me.alive = false; me.drop = false; zone.on = false; airdrop = null; radioOpen = false; syncKbLock(); ctrlCrouch = false;
   setScope(false); openShop(false);
   for (const id of ['radio', 'board', 'leave', 'net', 'dead', 'hud']) $(id).classList.add('hide');
   for (const o of others.values()) scene.remove(o.g);
@@ -1271,7 +1271,7 @@ function leaveGame() {
   setMode(selMode);
 }
 // ───────────── 조작 설정 (감도 · 사격 방식 · 조준 보정 · 자이로 · 버튼 배치) ─────────────
-const CTL_DEF = { snipeRel: true, touchDbg: false, touchFix: false, adsFire: false, adsHold: false, stickWalk: true, assist: true, sAds: 1, sScope: 1, sFire: 1, gyro: 0, gyroInv: false, opacity: 1, layout: {} };
+const CTL_DEF = { snipeRel: true, touchDbg: false, touchFix: false, adsFire: false, adsHold: false, stickWalk: true, pcFull: true, assist: true, sAds: 1, sScope: 1, sFire: 1, gyro: 0, gyroInv: false, opacity: 1, layout: {} };
 let ctl = { ...CTL_DEF };
 try { ctl = { ...CTL_DEF, ...JSON.parse(store.get('ctl', '{}')) }; if (!ctl.layout || typeof ctl.layout !== 'object') ctl.layout = {}; } catch {}
 let ctlOpen = false, layEdit = false, adsByFire = false, assistSlow = 1;
@@ -1290,7 +1290,7 @@ function applyLayout() { // 저장해 둔 버튼 자리·크기 (화면 크기�
 function syncCtl() {
   for (const b of $('ctlMode').children) b.classList.toggle('on', (b.dataset.v === 'simple') === autoFire);
   for (const b of $('ctlGyro').children) b.classList.toggle('on', +b.dataset.v === ctl.gyro);
-  $('ctlAdsFire').checked = ctl.adsFire; $('ctlAdsHold').checked = ctl.adsHold; $('ctlSnipe').checked = ctl.snipeRel; $('ctlWalk').checked = ctl.stickWalk; $('ctlAssist').checked = ctl.assist; $('ctlGyroInv').checked = ctl.gyroInv; $('ctlTouchFix').checked = ctl.touchFix; $('ctlTouchDbg').checked = ctl.touchDbg;
+  $('ctlAdsFire').checked = ctl.adsFire; $('ctlAdsHold').checked = ctl.adsHold; $('ctlSnipe').checked = ctl.snipeRel; $('ctlWalk').checked = ctl.stickWalk; $('ctlPcFull').checked = ctl.pcFull; $('ctlAssist').checked = ctl.assist; $('ctlGyroInv').checked = ctl.gyroInv; $('ctlTouchFix').checked = ctl.touchFix; $('ctlTouchDbg').checked = ctl.touchDbg;
   for (const [id, v] of [['ctlSens', sens], ['ctlSAds', ctl.sAds], ['ctlSScope', ctl.sScope], ['ctlSFire', ctl.sFire], ['ctlOp', ctl.opacity]]) { $(id).value = v; $(id + 'V').textContent = Math.round(v * 100) + '%'; }
   $('sens').value = sens;
 }
@@ -1300,7 +1300,7 @@ function openCtl(on) {
 }
 for (const b of $('ctlMode').children) b.onclick = () => { setAuto(b.dataset.v === 'simple'); syncCtl(); };
 for (const b of $('ctlGyro').children) b.onclick = () => { ctl.gyro = +b.dataset.v; saveCtl(); syncCtl(); if (ctl.gyro) startGyro(); };
-for (const [id, key] of [['ctlAdsFire', 'adsFire'], ['ctlAdsHold', 'adsHold'], ['ctlSnipe', 'snipeRel'], ['ctlWalk', 'stickWalk'], ['ctlAssist', 'assist'], ['ctlGyroInv', 'gyroInv'], ['ctlTouchFix', 'touchFix'], ['ctlTouchDbg', 'touchDbg']]) $(id).onchange = (e) => { ctl[key] = e.target.checked; saveCtl(); tdbgShow(); };
+for (const [id, key] of [['ctlAdsFire', 'adsFire'], ['ctlAdsHold', 'adsHold'], ['ctlSnipe', 'snipeRel'], ['ctlWalk', 'stickWalk'], ['ctlPcFull', 'pcFull'], ['ctlAssist', 'assist'], ['ctlGyroInv', 'gyroInv'], ['ctlTouchFix', 'touchFix'], ['ctlTouchDbg', 'touchDbg']]) $(id).onchange = (e) => { ctl[key] = e.target.checked; saveCtl(); tdbgShow(); syncKbLock(); };
 $('ctlSens').oninput = (e) => { sens = parseFloat(e.target.value) || 1; store.set('sens', sens); syncCtl(); };
 for (const [id, key] of [['ctlSAds', 'sAds'], ['ctlSScope', 'sScope'], ['ctlSFire', 'sFire'], ['ctlOp', 'opacity']]) $(id).oninput = (e) => { ctl[key] = parseFloat(e.target.value) || 1; saveCtl(); syncCtl(); applyLayout(); };
 $('ctlX').onclick = () => openCtl(false);
@@ -1533,7 +1533,7 @@ document.addEventListener('mousedown', (e) => {
   if (el) { pressBtn(el.dataset.btn, true, el); const up = () => { pressBtn(el.dataset.btn, false, el); removeEventListener('mouseup', up); }; addEventListener('mouseup', up); return; }
   if (modalOpen()) return;
   if (!me.alive && e.button === 0) specIdx++;
-  if (document.pointerLockElement !== canvas) { lockPointer(); initAudio(); return; }
+  if (document.pointerLockElement !== canvas) { const fp = gameFullscreen(); lockPointer(); if (fp) fp.then(() => { if (document.pointerLockElement !== canvas) lockPointer(); }); initAudio(); return; } // 누르면 마우스 잠금 + (설정이 켜져 있으면) 전체 화면·단축키 잠금
   if (e.button === 0) input.fire = true;
   if (e.button === 2) { if (WEAPONS[me.w].scope) cycleScope(); else setScope(true); } // 저격총은 누를 때마다 배율 단계 (발로란트 기본), 나머지는 누르는 동안
 });
@@ -1549,6 +1549,30 @@ function lockPointer() {
   try { const p = canvas.requestPointerLock?.({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch { plain(); } // 가속 없는 마우스 값 (안 되는 브라우저는 보통 잠금)
 }
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === canvas) { lockAt = performance.now(); mAvg = 0; } });
+// ───────── 브라우저 단축키 막기 (PC) ─────────
+// 크롬·엣지: 게임이 연 전체 화면에서는 키보드 잠금으로 Ctrl+W·T·N·Tab 같은 브라우저 단축키도 게임이 받음 (Esc 는 그대로 → 누르면 전체 화면에서 나감)
+// 그 밖의 브라우저나 창 모드: 막을 수 없는 Ctrl+W 는 닫기 전에 '나가시겠어요?' 확인 창, 나머지 Ctrl·Alt·F 키 조합은 기본 동작을 막음
+const KB_LOCK = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c) => 'Key' + c).concat([...'0123456789'].map((d) => 'Digit' + d), 'Tab Space ControlLeft ControlRight ShiftLeft ShiftRight Backquote Minus Equal BracketLeft BracketRight Semicolon Quote Comma Period Slash Backslash PageUp PageDown F1 F2 F3 F4 F5 F6 F7 F8 F9 F10'.split(' '));
+let kbLocked = false, kbToast = false, allowLeave = false, ctrlCrouch = false;
+const typing = (t) => !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+function gameFullscreen() { // 게임 화면을 누를 때: 전체 화면으로 (키보드 잠금은 fullscreenchange 에서)
+  if (isTouch || !ctl.pcFull || document.fullscreenElement || !document.documentElement.requestFullscreen) return null;
+  try { return document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => null); } catch { return null; }
+}
+async function syncKbLock() {
+  const kb = navigator.keyboard, want = !!document.fullscreenElement && joined && !isTouch && ctl.pcFull;
+  if (!kb || !kb.lock) return;
+  if (want && !kbLocked) {
+    try { await kb.lock(KB_LOCK); kbLocked = true; if (!kbToast) { kbToast = true; banner('전체 화면 · 브라우저 단축키 잠김 (Ctrl+W 등) · Esc 로 나가기', 0x7fc0ff); } } catch {}
+  } else if (!want && kbLocked) { try { kb.unlock(); } catch {} kbLocked = false; }
+}
+document.addEventListener('fullscreenchange', syncKbLock);
+// 경기 중에 탭·창을 닫거나 새로 고치려 하면 확인 창 (실수로 Ctrl+W 를 눌러도 바로 닫히지 않음)
+addEventListener('beforeunload', (e) => { if (joined && !allowLeave) { e.preventDefault(); e.returnValue = ''; } });
+// 마우스 옆 버튼(뒤로·앞으로)과 Ctrl+휠(화면 확대)은 경기 중에 막음
+for (const ty of ['mousedown', 'mouseup']) addEventListener(ty, (e) => { if (joined && (e.button === 3 || e.button === 4)) e.preventDefault(); });
+addEventListener('wheel', (e) => { if (joined && e.ctrlKey) e.preventDefault(); }, { passive: false });
+addEventListener('keyup', (e) => { if (joined && !typing(e.target) && (e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault(); }); // Alt 를 떼면 브라우저 메뉴로 넘어가는 것 막기
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== canvas) return;
   const dx = e.movementX || 0, dy = e.movementY || 0, m = Math.hypot(dx, dy);
@@ -1559,12 +1583,17 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (!joined) return;
+  if (!typing(e.target)) { // 경기 중: Ctrl·Alt 조합과 F1~F10(새로 고침 F5 등)의 브라우저 동작을 막음 (개발자 도구 Ctrl+Shift+I·J·C 와 F11·F12 는 그대로)
+    const dev = e.ctrlKey && e.shiftKey && (e.code === 'KeyI' || e.code === 'KeyJ' || e.code === 'KeyC');
+    if (!dev && (e.ctrlKey || e.altKey || e.metaKey || /^F([1-9]|10)$/.test(e.code) || e.code === 'Space' || e.code === 'AltLeft' || e.code === 'AltRight')) e.preventDefault();
+  }
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) pressBtn('scoreHold', true); return; }
   keys.add(e.code);
   if (e.repeat) return;
   const c = e.code;
   if (c === 'KeyR') startReload(performance.now());
   else if (c === 'KeyC') toggleCrouch();
+  else if ((c === 'ControlLeft' || c === 'ControlRight') && !typing(e.target)) { if (!me.crouch) { toggleCrouch(); ctrlCrouch = me.crouch; } } // 발로란트 기본: Ctrl 누르는 동안 앉기
   else if (c === 'KeyB') openShop(!shopOpen);
   else if (c === 'KeyQ') swapWeapon();
   else if (c === 'KeyT') inspect();
@@ -1583,8 +1612,11 @@ document.addEventListener('keydown', (e) => {
   else if (c === 'KeyE') { if (mode === 'br') useOrRide(); }
   else if (c === 'Space' && !me.alive) specIdx++;
 });
-document.addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Tab' && joined) pressBtn('scoreHold', false); });
-window.addEventListener('blur', () => { keys.clear(); input.fire = false; });
+document.addEventListener('keyup', (e) => {
+  keys.delete(e.code); if (e.code === 'Tab' && joined) pressBtn('scoreHold', false);
+  if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && ctrlCrouch) { ctrlCrouch = false; if (me.crouch) toggleCrouch(); } // Ctrl 을 떼면 일어남
+});
+window.addEventListener('blur', () => { keys.clear(); input.fire = false; if (ctrlCrouch) { ctrlCrouch = false; if (me.crouch) toggleCrouch(); } });
 
 // 메뉴
 function join(room) {
@@ -1656,7 +1688,7 @@ $('joinCode').onclick = () => { const c = $('code').value.trim(); if (!c) { $('m
 $('sens').oninput = (e) => { sens = parseFloat(e.target.value) || 1; store.set('sens', sens); };
 $('autoFire').onchange = (e) => setAuto(e.target.checked);
 $('vol').oninput = (e) => { volume = parseFloat(e.target.value); store.set('vol', volume); setVolume(volume); };
-$('gfx').onchange = (e) => { store.set('gfx', e.target.value); location.reload(); };
+$('gfx').onchange = (e) => { store.set('gfx', e.target.value); allowLeave = true; location.reload(); };
 $('mapSel').onchange = (e) => { store.set('map', e.target.value); setMode(selMode); };
 $('botLv').value = store.get('bot', '1'); $('botLv').onchange = (e) => store.set('bot', e.target.value);
 const setXhair = (c) => { document.documentElement.style.setProperty('--xh', c); store.set('xh', c); };

@@ -207,7 +207,7 @@ body.sqmini #mini{height:150px}body.sqmini:not(.touch) #mini{height:216px}body.s
 #zoneOv{position:absolute;inset:0;opacity:0;transition:opacity .4s;pointer-events:none;background:radial-gradient(ellipse at center,rgba(60,150,255,.08) 40%,rgba(40,120,255,.5))}
 body.br .brHide{display:none!important}
 body:not(.br) .brOnly{display:none!important}
-body:not(.touch) .touchOnly{display:none!important}
+body:not(.touch) .touchOnly{display:none!important}body.touch .pcOnly{display:none!important}
 body.br #top div{font-size:15px;min-width:74px;padding:5px 12px;white-space:nowrap}
 body.br.touch #slotMed{display:none!important}
 body.br #sR{background:linear-gradient(90deg,rgba(74,222,128,.4),transparent)}body.br #sB{background:linear-gradient(270deg,rgba(255,210,63,.4),transparent)}
@@ -488,7 +488,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
     <div id="credit">무기·손 모델: 오리지널 무기고 19 (직접 설계) · 소리: 코드 합성</div>
     <details class="help"><summary>조작법 보기</summary><div>
       <b>모바일</b> 왼쪽 스틱 이동(반쯤만 밀면 걷기) · 오른쪽 드래그 시점 · 사격 버튼 누른 채 밀면 쏘면서 조준 · 조준 버튼 = 정조준(저격총은 누를 때마다 배율) · 앉기<br>
-      <b>PC</b> WASD 이동(기본이 달리기) · Shift 걷기(발소리 없음) · C 앉기 · 마우스 사격 · 우클릭(누르는 동안) 정조준, 저격총은 누를 때마다 배율 단계 · R 장전 · 1 주무기 · 2 보조무기 · 3 칼 · Q 직전 무기 · 4·5·6 수류탄/연막/섬광 · B 상점 · Space 점프 · E 길게 = 폭탄 설치/해체 · T 무기 살펴보기 · Z·X·V·H 무전 · Tab 점수판 · P 나가기 · Esc 창 닫기<br>
+      <b>PC</b> WASD 이동(기본이 달리기) · Shift 걷기(발소리 없음) · Ctrl(누르는 동안)·C 앉기 · 마우스 사격 · 우클릭(누르는 동안) 정조준, 저격총은 누를 때마다 배율 단계 · R 장전 · 1 주무기 · 2 보조무기 · 3 칼 · Q 직전 무기 · 4·5·6 수류탄/연막/섬광 · B 상점 · Space 점프 · E 길게 = 폭탄 설치/해체 · T 무기 살펴보기 · Z·X·V·H 무전 · Tab 점수판 · P 나가기 · Esc 창 닫기 · 크롬·엣지는 화면을 누르면 전체 화면이 되고 Ctrl+W 같은 브라우저 단축키가 잠김(Esc 로 나가기)<br>
       <b>생존전</b> 낙하 중에는 이동 조작으로 방향 조절 · 아이템은 지나가면 줍고, 무기 교체·차 타고 내리기는 E(줍기/탑승 버튼) · 차는 이동 조작으로 운전 · H(치료 버튼) 치료 키트 · Tab(점수판) 전체 지도
     </div></details>
   </div>
@@ -543,6 +543,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlWalk"><span>스틱을 반쯤만 밀면 걷기 (발소리가 안 나고 탄이 덜 퍼짐)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlAssist"><span>조준 보정 (적 근처에서 시점이 느려지고 살짝 따라감)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlTouchFix"><span>터치 끊김 보정 (두 손가락을 쓸 때 터치가 잠깐 끊기는 기기용)</span></label>
+  <label class="ctlChk pcOnly"><input type="checkbox" id="ctlPcFull"><span>게임 화면을 누르면 전체 화면 + 브라우저 단축키 잠금 (Ctrl+W 로 탭이 안 닫힘 · 크롬·엣지 · Esc 로 나가기)</span></label>
   <label class="ctlChk touchOnly"><input type="checkbox" id="ctlTouchDbg"><span>터치 진단 표시 (손가락 자리와 끊긴 횟수를 화면에 보여 줌)</span></label>
   <div class="ctlRow"><span>기본 감도</span><input type="range" id="ctlSens" min="0.4" max="2.5" step="0.05"><em id="ctlSensV"></em></div>
   <div class="ctlRow"><span>정조준 감도</span><input type="range" id="ctlSAds" min="0.3" max="2" step="0.05"><em id="ctlSAdsV"></em></div>
