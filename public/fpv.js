@@ -48,6 +48,16 @@ export function createFpv(vmScene, onSound = () => {}) {
     g.fillStyle = 'rgba(255,120,100,1)'; g.beginPath(); g.arc(64, 64, 3.4, 0, Math.PI * 2); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const holo = new THREE.Sprite(new THREE.SpriteMaterial({ map: holoTex, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
   holo.scale.setScalar(0.021); holo.renderOrder = 10; holo.visible = false; vmScene.add(holo);
+  // 용의 눈 조준점 (흑룡 구조 스킨의 내장 조준경): 옅은 고리 + 세로로 갈라진 동공 + 가운데 점 · 크기는 렌즈 거리에 맞춤
+  const drgTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.shadowColor = 'rgba(255,90,20,0.95)'; g.shadowBlur = 7; g.strokeStyle = 'rgba(255,140,50,1)'; g.lineWidth = 3;
+    g.globalAlpha = 0.5; g.beginPath(); g.arc(64, 64, 46, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+    g.beginPath(); g.moveTo(64, 30); g.quadraticCurveTo(79, 64, 64, 98); g.quadraticCurveTo(49, 64, 64, 30); g.stroke();
+    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(64 + k * 46, 64); g.lineTo(64 + k * 34, 64); g.stroke(); }
+    g.fillStyle = 'rgba(255,225,170,1)'; g.beginPath(); g.arc(64, 64, 3.3, 0, Math.PI * 2); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const drg = new THREE.Sprite(new THREE.SpriteMaterial({ map: drgTex, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
+  drg.renderOrder = 10; drg.visible = false; vmScene.add(drg);
   const lensed = new WeakSet();
   function glassLens(scene) { // 렌즈 재질을 비치는 유리로 (처음 한 번)
     scene.traverse((o) => { if (!o.isMesh || !/lens/.test(o.name) || lensed.has(o)) return; lensed.add(o); const m = o.material.clone(); m.transparent = true; m.opacity = 0.16; m.depthWrite = false; m.metalness = 0.2; m.roughness = 0.05; if (m.emissive) m.emissiveIntensity = 0.15; o.material = m; o.renderOrder = 5; });
@@ -59,6 +69,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     const G = { fire: 0, heat: 0, claws: [], vents: [], glows: [], eyes: [], ammo: -1, scr: null };
     const own = (o) => { o.traverse((m) => { if (m.isMesh && !m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; } }); return o; };
     for (const k in CLAW_A) for (const o of N[k] || []) { const a = CLAW_A[k] * D2R; G.claws.push({ o, q0: o.quaternion.clone(), ax: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) }); }
+    for (const o of N.jaw || []) G.claws.push({ o, q0: o.quaternion.clone(), ax: new THREE.Vector3(-1, 0, 0), k: 0.75 }); // 용 머리: 쏘면 아래턱이 벌어지며 입에서 불꽃
     for (let i = 0; N['vent' + i]; i++) for (const o of N['vent' + i]) G.vents.push({ o, q0: o.quaternion.clone(), i });
     for (const o of N.heat || []) { own(o); o.traverse((m) => { if (m.isMesh) G.glows.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
     for (const o of N.eye || []) { own(o); o.traverse((m) => { if (m.isMesh) G.eyes.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
@@ -88,7 +99,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     const G = S.gk; if (!G) return;
     G.fire *= Math.exp(-dt * 13); G.heat = Math.max(0, G.heat - dt * 0.32);
     const open = 0.42 * Math.min(1, G.fire * 1.4);
-    for (const c of G.claws) c.o.quaternion.copy(c.q0).multiply(_gq.setFromAxisAngle(c.ax, open));
+    for (const c of G.claws) c.o.quaternion.copy(c.q0).multiply(_gq.setFromAxisAngle(c.ax, open * (c.k || 1)));
     const h = G.heat * G.heat * (3 - 2 * G.heat);
     for (const v of G.vents) v.o.quaternion.copy(v.q0).multiply(_gq.setFromAxisAngle(_X, -(0.08 + 0.95 * Math.min(1, h * 1.15 + v.i * 0.02))));
     for (const g of G.glows) g.m.emissiveIntensity = g.k * (0.35 + 1.5 * h);
@@ -133,6 +144,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     const f = FIT[id] || {}, M = mountOf(S.root, id); // 구조 스킨은 가늠자 선이 다를 수 있음
     S.ret = null; S.retObj = null; S.sdir.set(0, 1, 0); S.optic = null; S.emitter = fi ? fi.emitter : null;
     if (fi && fi.ret) { S.sight.fromArray(fi.sight); S.retObj = fi.retObj; S.optic = fi.ret; S.ret = fi.ret === 'x3' ? null : fi.ret === 'holo' ? 'holo' : 'dot'; S.adsZ = ADSZ[fi.ret]; }
+    else if (M && M.ret) { S.sight.fromArray(M.ret.at); S.ret = M.ret.kind; S.adsZ = M.ret.z; drg.scale.setScalar(Math.abs(M.ret.z) * 0.09); } // 구조 스킨의 내장 조준경 (흑룡: 용의 눈)
     else if (M && M.sight) { const r = M.sight.r, q = M.sight.f; S.sight.set(0, q[0], q[1]); S.sdir.set(0, q[0] - r[0], q[1] - r[1]).normalize(); S.adsZ = -(Math.hypot(q[0] - r[0], q[1] - r[1]) + M.sight.e); }
     else {
       if (SIGHT_FIX[id]) S.sight.fromArray(SIGHT_FIX[id]); else if (f.sight) S.sight.fromArray(f.sight); else if (f.muzzle) S.sight.set(f.muzzle[0], f.muzzle[1] - 0.01, f.muzzle[2] + 0.028); // 가늠쇠가 따로 없으면 총구 위
@@ -143,7 +155,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     // 가늠자 선이 있는 총: 정조준하면 눈앞의 뒤 가늠자가 흐려져 가늠쇠가 또렷이 보임 (눈의 초점)
     S.rear = [];
     S.rearK = 0.78;
-    if (M && M.sight && !(fi && fi.ret)) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
+    if (M && M.sight && !(fi && fi.ret) && !M.ret) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
     const dc = m.clips.Draw; play('Draw', { fade: 0, ts: eq && dc ? THREE.MathUtils.clamp((dc.duration * 0.92) / eq, 0.8, 2.4) : fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
     S.ready = true;
   }
@@ -228,8 +240,8 @@ export function createFpv(vmScene, onSound = () => {}) {
     }
     if (S.rear && S.rear.length) { const o = 1 - S.rearK * ease(Math.min(1, Math.max(0, (ads - 0.45) / 0.5))); for (const mt of S.rear) { mt.opacity = o; mt.depthWrite = o > 0.98; } }
     wg.updateMatrixWorld(true);
-    const showRet = !!S.ret && ads > 0.55 && wg.visible, rs = S.ret === 'holo' ? holo : dot;
-    dot.visible = showRet && rs === dot; holo.visible = showRet && rs === holo;
+    const showRet = !!S.ret && ads > 0.55 && wg.visible, rs = S.ret === 'holo' ? holo : S.ret === 'dragon' ? drg : dot;
+    dot.visible = showRet && rs === dot; holo.visible = showRet && rs === holo; drg.visible = showRet && rs === drg;
     if (showRet && S.root) { if (S.retObj) S.retObj.getWorldPosition(rs.position); else rs.position.copy(S.sight).applyMatrix4(S.root.matrixWorld); rs.material.opacity = Math.min(1, (ads - 0.55) / 0.3); }
     if (S.flash) S.flash.getWorldPosition(muzzle);
     if (S.root) S.root.localToWorld(eject.set(0.03, 0.12, 0.06));
