@@ -37,7 +37,7 @@ export function initAudio() {
   } catch { AC = null; }
 }
 // 녹음된 효과음 (public/sounds/skin_*.wav — 요원 스킨·스킨 팩 효과음). 처음 소리를 켤 때 한 번 불러 둠
-const SAMPLES = {}, SAMPLE_NAMES = ['equip', 'shot', 'kill', 'ultimate', 'hit', 'ui'];
+const SAMPLES = {}, SAMPLE_NAMES = ['equip', 'shot', 'kill', 'ultimate', 'hit', 'ui', 'dragon_roar', 'dragon_growl', 'dragon_snort', 'dragon_chomp']; // dragon_*: 흑룡 구조 스킨의 포효·으르렁·콧김·물기
 let samplesAsked = false;
 function loadSamples() {
   if (samplesAsked || !AC) return;

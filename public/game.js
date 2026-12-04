@@ -2,8 +2,9 @@
 import * as THREE from './vendor/three.module.js';
 import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
 import { dressOp, tickOps, opDraw } from './operators.js';
-import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels } from './guns.js';
+import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId } from './guns.js';
 import { createFpv } from './fpv.js';
+import { makeDragon, makeDragonFx } from './dragon.js';
 import { tickParts } from './attach.js';
 import { paintTex, isPaint, initPaintEditor, paintUI } from './paint.js';
 import { makeRig, rigHold, rigShot, rigFlinch, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
@@ -246,7 +247,10 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
   mg: { pos: [0.2, -0.2, -0.5], adsZ: -0.36, kick: [0.03, 0.03], fov: 56 },
 };
 // 1인칭 손·무기: 무기고 19 로봇 팔 모델과 동작 (fpv.js). 동작 박자의 기계음은 장전 소리로
-const fpv = createFpv(vmScene, (k) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); });
+const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 };
+const dragonSound = (k, v = 1) => sfxSample('dragon_' + k, DRAGON_SND[k] * v, 0, 0.96 + Math.random() * 0.08);
+const fpv = createFpv(vmScene, (k) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (DRAGON_SND[k]) dragonSound(k); });
+const isDragonGun = (wi, si) => skinModelId(si, WEAPONS[wi] && WEAPONS[wi].vm2) === 'dragon_titan'; // 흑룡 구조 스킨: 꺼낼 때·살펴볼 때 용이 직접 포효하므로 합성 장착음은 뺌
 // 처음 쓸 무기부터 차례로 받아 둠 (칼·권총·기본 소총 → 나머지)
 window.__fpvState = () => fpv.state() + ':' + fpv.wi + ':' + fpv.ready;
 preloadGuns(['hx9', 'razor', 'titan', ...WEAPONS.filter((w) => !w.off).map((w) => w.vm2)]).then(() => preloadSkinModels(mySk.map((si, wi) => [si, WEAPONS[wi].vm2]))); // 내가 고른 구조 스킨 모델도 미리
@@ -1187,10 +1191,10 @@ function setWeapon(wi, force) {
   if (changed) me.lastW = me.w;
   me.w = wi; me.reloadEnd = 0; me.shotN = 0; me.sprayI = 0; me.burstLeft = 0; me.spin = 0; me.inspAt = -1e9; me.snipeQ = 0; me.snipeHold = false; setScope(false);
   fpv.setWeapon(wi, mySk[wi], true, myParts[wi], myLv(mySk[wi]), changed ? WEAPONS[wi].eq : 0); // 파츠·파츠 스킨까지 1인칭 모델에 (꺼내는 동작은 꺼내는 시간에 맞춤)
-  if (changed) { me.draw = 1; me.readyAt = performance.now() + (WEAPONS[wi].eq || 0.75) * 1000; sfxUI('equip'); const ef = fxOf(mySk[wi], myLv(mySk[wi])); me.drawFx = ef.kind ? performance.now() : -1e9; if (ef.kind) { sfxSkin(ef.kind, 'equip', 0.8); setTimeout(() => pulseSkin(), 520); } } // 얼티밋: 꺼내는 소리, 한 바퀴 돌며 올라오고 번쩍임
+  if (changed) { me.draw = 1; me.readyAt = performance.now() + (WEAPONS[wi].eq || 0.75) * 1000; sfxUI('equip'); const ef = fxOf(mySk[wi], myLv(mySk[wi])); me.drawFx = ef.kind ? performance.now() : -1e9; if (ef.kind) { if (!isDragonGun(wi, mySk[wi])) sfxSkin(ef.kind, 'equip', 0.8); setTimeout(() => pulseSkin(), 520); } } // 얼티밋: 꺼내는 소리, 한 바퀴 돌며 올라오고 번쩍임
   refreshInv();
 }
-function inspect() { if (me.alive && !me.reloadEnd && !me.scoped && !car.id && performance.now() - me.inspAt > 3300) { me.inspAt = performance.now(); fpv.inspect(); const f = fxOf(mySk[me.w], myLv(mySk[me.w])); if (f.kind) setTimeout(() => { if (performance.now() - me.inspAt < 2600) { sfxSkin(f.kind, 'equip', 0.55); pulseSkin(0.8); } }, 1650); } }
+function inspect() { if (me.alive && !me.reloadEnd && !me.scoped && !car.id && performance.now() - me.inspAt > 3300) { me.inspAt = performance.now(); fpv.inspect(); const f = fxOf(mySk[me.w], myLv(mySk[me.w])); if (f.kind) setTimeout(() => { if (performance.now() - me.inspAt < 2600) { if (!isDragonGun(me.w, mySk[me.w])) sfxSkin(f.kind, 'equip', 0.55); pulseSkin(0.8); } }, 1650); } }
 function swapWeapon() { setWeapon(owned(me.lastW) && me.lastW !== me.w ? me.lastW : me.w === inv.side ? (inv.prim || W_KNIFE) : inv.side); }
 function setScope(on) {
   on = on && me.alive && !me.reloadEnd && !matchEnded && !WEAPONS[me.w].melee; // 칼 빼고 모든 무기 정조준
@@ -1719,7 +1723,17 @@ const lkBack = (() => { // 무기고 배경: 총 뒤로 은은한 조명과 바�
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false }));
   m.visible = false; vmScene.add(m); return m;
 })();
-let lkOp = 0;
+let lkOp = 0, lkFx = null;
+function lkDragonTick(dt) { // 무기고의 흑룡: 처음 보일 때 깨어나 포효하고, 그 뒤로 숨 쉬고 둘러보다 몇 초마다 다시 포효 (소리는 처음 한 번)
+  if (!lkGun || lkTab === 'op') return;
+  if (lkGun.userData.dragon === undefined) {
+    if (!isDragonGun(lkW, lkSkin)) lkGun.userData.dragon = null;
+    else { let r = null; lkGun.traverse((o) => { if (o.userData && o.userData.skinModel === 'dragon_titan') r = o; });
+      if (r) { lkFx = lkFx || makeDragonFx(lkGroup); lkGun.userData.dragon = makeDragon(r, { fx: lkFx, sound: dragonSound }); if (lkGun.userData.dragon) lkGun.userData.dragon.roar(); } }
+  }
+  if (lkGun.userData.dragon) lkGun.userData.dragon.tick(dt, { act: 'show', vis: true });
+  if (lkFx) lkFx.update(dt);
+}
 function lkBuild() { // 가운데에 띄울 모델
   if (lkTab === 'op') { // 요원 칸: 총 대신 캐릭터
     const key = 'op:' + lkOp + ':' + mySk[13];
@@ -2253,11 +2267,14 @@ function qualityDown(now) {
 }
 function qualityUp(now) { const pr = renderer.getPixelRatio(); if (noUp || pr >= PR_MAX - 0.01) return; setPR(Math.min(PR_MAX, pr + 0.25)); lastUp = now; }
 let booted = false;
+let dbgStep = null; // 테스트·촬영용 한 칸씩 돌리기: { dt 고정 시간(초), n 남은 프레임 } — n 이 0 이면 멈춘 채 마지막 그림을 둠
 function frame(now) {
   requestAnimationFrame(frame);
+  if (dbgStep && dbgStep.n <= 0) return;
   renderer.info.reset();
   if (!booted) { booted = true; requestAnimationFrame(() => { const b = $('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 600); } }); } // 첫 화면이 그려지면 시작 화면을 걷음
-  const dt = Math.min(0.05, (now - lastT) / 1000);
+  if (dbgStep) now = dbgStep.t = (dbgStep.t || now) + dbgStep.dt * 1000; // 촬영: 화면 시계도 한 칸씩 (무기고 회전 등)
+  const dt = dbgStep ? (dbgStep.n--, dbgStep.dt) : Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   lkGlow.visible = false; vmRim.color.set(0xcfe2ff); // 무기고에서 물들인 빛은 매 프레임 되돌림 (무기고면 아래에서 다시 칠함)
   if (!joined && paintUI.open) { // 캐릭터 그리기: 오른쪽에 그린 그림을 입은 캐릭터를 돌려 보여 줌
@@ -2291,7 +2308,7 @@ function frame(now) {
     }
     lkGroup.visible = true; vm.visible = false;
     { const D = d + 2.6, k = D / d; lkBack.position.set(lkGroup.position.x * k, lkGroup.position.y * k, -D); lkBack.scale.setScalar(D * 1.9); lkBack.visible = true; }
-    tickSkins(now / 1000); tickOps(now / 1000); tickParts(now / 1000);
+    tickSkins(now / 1000); tickOps(now / 1000); tickParts(now / 1000); lkDragonTick(dt);
     uiLight();
     vmRim.color.copy(lkTheme); vmRim.intensity = 2.4; lkBack.material.color.copy(lkTint).multiplyScalar(1.25);
     lkGlow.visible = true; lkGlow.color.copy(lkTheme); lkGlow.intensity = 0.8 + Math.sin(now / 600) * 0.15; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25);
@@ -2459,4 +2476,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 테스트·디버그용
-window.__sc = { set cam(v) { dbgCam = v; }, get cam() { return dbgCam; }, gun: { spread: () => curSpread(ew(me.w)), moveErr: () => moveErr(ew(me.w)), interval: () => fireInterval(ew(me.w)), rayWorld, setScope, cycleScope, tryFire }, keys, loadMap, setMood, post, get postOn() { return postOn; }, fx: { explode, addSmoke, addTracer, puff, spark, emitSpark, emitChip, lightFlash, step: tickFx, set hold(v) { fxHold = v; } }, groundAt, renderer, scene, vmScene, send, setWeapon, setParts, ew, gainSkinXp, impact, killFx, skXp, get parts() { return myParts; }, get mySk() { return mySk; }, unlocked, me, inv, others, dropMeshes, loot, zone, camera, car, vehs, get air() { return airdrop; }, get near() { return nearLoot; }, get world() { return world; }, get map() { return curMap; }, input, bomb, smokes, nadeMeshes, get myId() { return myId; }, get phase() { return phase; }, get attack() { return attack; }, get myTeam() { return myTeam; }, get mode() { return mode; }, get joined() { return joined; }, get roster() { return roster; }, get score() { return score; }, get shop() { return shopOpen; } };
+window.__sc = { set cam(v) { dbgCam = v; }, get cam() { return dbgCam; }, set step(v) { dbgStep = v; }, get step() { return dbgStep; }, gun: { spread: () => curSpread(ew(me.w)), moveErr: () => moveErr(ew(me.w)), interval: () => fireInterval(ew(me.w)), rayWorld, setScope, cycleScope, tryFire }, keys, loadMap, setMood, post, get postOn() { return postOn; }, fx: { explode, addSmoke, addTracer, puff, spark, emitSpark, emitChip, lightFlash, step: tickFx, set hold(v) { fxHold = v; } }, groundAt, renderer, scene, vmScene, send, setWeapon, setParts, ew, gainSkinXp, impact, killFx, skXp, get parts() { return myParts; }, get mySk() { return mySk; }, unlocked, me, inv, others, dropMeshes, loot, zone, camera, car, vehs, get air() { return airdrop; }, get near() { return nearLoot; }, get world() { return world; }, get map() { return curMap; }, input, bomb, smokes, nadeMeshes, get myId() { return myId; }, get phase() { return phase; }, get attack() { return attack; }, get myTeam() { return myTeam; }, get mode() { return mode; }, get joined() { return joined; }, get roster() { return roster; }, get score() { return score; }, get shop() { return shopOpen; } };

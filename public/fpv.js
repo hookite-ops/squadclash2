@@ -5,6 +5,7 @@ import * as THREE from './vendor/three.module.js';
 import { WEAPONS } from './shared.js';
 import { loadModel, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, wearSkin, skinNodesOf } from './guns.js';
 import { fitParts, loadParts, MOUNT, unfit, mountOf } from './attach.js';
+import { makeDragon, makeDragonFx } from './dragon.js';
 
 const D2R = Math.PI / 180;
 // 허리 자세 (무기고 19 갤러리와 같은 값: 총 뼈 위치·기울기)
@@ -37,6 +38,7 @@ export function createFpv(vmScene, onSound = () => {}) {
   const S = { wi: -1, id: null, model: null, mixer: null, clips: {}, action: null, actName: '', evQ: [], clipT: 0, root: null, flash: null, cam: null, camRest: new THREE.Quaternion(),
     sight: new THREE.Vector3(), sdir: new THREE.Vector3(0, 1, 0), adsZ: -0.4, ret: null, retObj: null, emitter: null, hip: PIS, state: 'none', knife: false, swingT: -1, swingDir: 1, ready: false, req: 0,
     kick: [0, 0, 0, 0, 0, 0, 0, 0] }; // kick: 정조준 반동 용수철 [뒤로, 위로, 옆, 비틀림] 위치·속도
+  const dfx = makeDragonFx(vmScene); // 흑룡: 입의 불꽃 · 연기 · 목의 불티
   const camDelta = new THREE.Quaternion(), muzzle = new THREE.Vector3(0.15, -0.1, -0.5), eject = new THREE.Vector3(0.1, -0.06, -0.35);
   // 도트 조준경의 붉은 점 (정조준하면 렌즈 가운데 = 화면 한가운데에 뜸)
   const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,60,50,1)'); gr.addColorStop(0.45, 'rgba(255,30,30,0.35)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -69,7 +71,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     const G = { fire: 0, heat: 0, claws: [], vents: [], glows: [], eyes: [], ammo: -1, scr: null };
     const own = (o) => { o.traverse((m) => { if (m.isMesh && !m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; } }); return o; };
     for (const k in CLAW_A) for (const o of N[k] || []) { const a = CLAW_A[k] * D2R; G.claws.push({ o, q0: o.quaternion.clone(), ax: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) }); }
-    for (const o of N.jaw || []) G.claws.push({ o, q0: o.quaternion.clone(), ax: new THREE.Vector3(-1, 0, 0), k: 0.75 }); // 용 머리: 쏘면 아래턱이 벌어지며 입에서 불꽃
+    G.dragon = makeDragon(root, { fx: dfx, sound: onSound }); // 흑룡: 숨·눈·머리·턱·날개·불빛·불꽃을 동작마다 (dragon.js)
     for (let i = 0; N['vent' + i]; i++) for (const o of N['vent' + i]) G.vents.push({ o, q0: o.quaternion.clone(), i });
     for (const o of N.heat || []) { own(o); o.traverse((m) => { if (m.isMesh) G.glows.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
     for (const o of N.eye || []) { own(o); o.traverse((m) => { if (m.isMesh) G.eyes.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
@@ -104,6 +106,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     for (const v of G.vents) v.o.quaternion.copy(v.q0).multiply(_gq.setFromAxisAngle(_X, -(0.08 + 0.95 * Math.min(1, h * 1.15 + v.i * 0.02))));
     for (const g of G.glows) g.m.emissiveIntensity = g.k * (0.35 + 1.5 * h);
     for (const e of G.eyes) e.m.emissiveIntensity = e.k * ((1 - 0.65 * ads) + 0.08 * Math.sin(S.clipT * 7.3)); // 정조준하면 외눈 고리를 낮춰 빛 번짐이 가늠구멍을 가리지 않게
+    if (G.dragon) G.dragon.tick(dt, { act: S.actName, ct: S.action ? S.action.time : 0, fire: G.fire, heat: G.heat, ads, shot: G.shots || 0, vis: wg.visible });
   }
   function play(name, { fade = 0.12, loop = false, ts = 1 } = {}) {
     const clip = S.clips[name]; if (!clip || !S.mixer) return null;
@@ -171,7 +174,7 @@ export function createFpv(vmScene, onSound = () => {}) {
       if (!cl) { S.swingT = 0; return; }
       play(nm, { fade: 0.03, ts: Math.max(1, (cl.duration * 0.9) / Math.max(0.2, (W.interval || 450) / 1000)) }); S.state = 'fire'; return;
     }
-    if (S.gk) { S.gk.fire = 1; S.gk.heat = Math.min(1, S.gk.heat + (W.auto ? 0.075 : 0.16)); }
+    if (S.gk) { S.gk.fire = 1; S.gk.heat = Math.min(1, S.gk.heat + (W.auto ? 0.075 : 0.16)); S.gk.shots = (S.gk.shots || 0) + 1; }
     const name = last && S.clips.FireLast ? 'FireLast' : 'Fire', clip = S.clips[name]; if (!clip) return;
     let ts = 1;
     if (W.bolt) ts = Math.max(1, (clip.duration * 0.84) / (W.interval / 1000));
@@ -204,6 +207,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     while (S.evQ.length && S.evQ[0][0] <= S.clipT) onSound(S.evQ.shift()[1]);
     S.mixer.update(dt);
     tickGimmicks(dt, m.ads || 0);
+    dfx.visible = wg.visible; dfx.update(dt);
     if (S.cam) camDelta.copy(S.cam.quaternion).multiply(S.camRest); else camDelta.identity();
     // 자세 = 흔들림(바깥) × 허리 자세
     _e.set(m.rot[0], m.rot[1], m.rot[2], 'YXZ'); _qo.setFromEuler(_e); _o.compose(_v.fromArray(m.pos), _qo, _one);
