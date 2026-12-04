@@ -142,7 +142,7 @@ export function fadeMat(o, si) {
 // ── 구조 스킨: 총 모양 자체가 바뀌는 스킨 (assets/skins/<스킨>_<무기>.glb) ─────────────
 // 모델 노드 extras: bone(붙일 뼈) · cat(파츠 역할: muz·barrel·irons·ironr·stock …) · node(움직이는 부품). 좌표는 무기 root 기준 (x 오른쪽 · y 총구 · z 위).
 // 붙이면 원래 총 메시(root 아래)를 숨기고 역할 표시를 떼어 두고, 스킨 메시를 같은 이름의 뼈에 붙인다 → 손·장전 동작이 그대로 맞고 파츠도 스킨 부품을 숨기고 옮긴다.
-export const SKIN_MODELS = { crimson: { titan: 'crimson_titan' }, dragon: { titan: 'dragon_titan', swarm: 'dragon_swarm', tempest: 'dragon_tempest' } };
+export const SKIN_MODELS = { crimson: { titan: 'crimson_titan' }, dragon: { titan: 'dragon_titan', swarm: 'dragon_swarm', tempest: 'dragon_tempest', rail: 'dragon_rail' } };
 const SKM = {}, SKM_P = {};
 export function skinModelId(si, vmId) { const t = SKIN_MODELS[SKINS[si] && SKINS[si].id]; return (t && t[vmId]) || null; }
 export const skinModelReady = (key) => !!SKM[key];
