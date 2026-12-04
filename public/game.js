@@ -4,7 +4,7 @@ import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, 
 import { dressOp, tickOps, opDraw } from './operators.js';
 import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId } from './guns.js';
 import { createFpv } from './fpv.js';
-import { makeDragon, makeDragonFx } from './dragon.js';
+import { makeDragon, makeDragonFx, isDragonSkin } from './dragon.js';
 import { tickParts } from './attach.js';
 import { paintTex, isPaint, initPaintEditor, paintUI } from './paint.js';
 import { makeRig, rigHold, rigShot, rigFlinch, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
@@ -248,9 +248,9 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
 };
 // 1인칭 손·무기: 무기고 19 로봇 팔 모델과 동작 (fpv.js). 동작 박자의 기계음은 장전 소리로
 const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 };
-const dragonSound = (k, v = 1) => sfxSample('dragon_' + k, DRAGON_SND[k] * v, 0, 0.96 + Math.random() * 0.08);
-const fpv = createFpv(vmScene, (k) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (DRAGON_SND[k]) dragonSound(k); });
-const isDragonGun = (wi, si) => skinModelId(si, WEAPONS[wi] && WEAPONS[wi].vm2) === 'dragon_titan'; // 흑룡 구조 스킨: 꺼낼 때·살펴볼 때 용이 직접 포효하므로 합성 장착음은 뺌
+const dragonSound = (k, v = 1, r = 1) => sfxSample('dragon_' + k, DRAGON_SND[k] * v, 0, r * (0.96 + Math.random() * 0.08)); // r: 새끼 용(스웜)은 높고 가늘게
+const fpv = createFpv(vmScene, (k, v, r) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (DRAGON_SND[k]) dragonSound(k, v, r); });
+const isDragonGun = (wi, si) => isDragonSkin(skinModelId(si, WEAPONS[wi] && WEAPONS[wi].vm2)); // 흑룡 구조 스킨: 꺼낼 때·살펴볼 때 용이 직접 포효하므로 합성 장착음은 뺌
 // 처음 쓸 무기부터 차례로 받아 둠 (칼·권총·기본 소총 → 나머지)
 window.__fpvState = () => fpv.state() + ':' + fpv.wi + ':' + fpv.ready;
 preloadGuns(['hx9', 'razor', 'titan', ...WEAPONS.filter((w) => !w.off).map((w) => w.vm2)]).then(() => preloadSkinModels(mySk.map((si, wi) => [si, WEAPONS[wi].vm2]))); // 내가 고른 구조 스킨 모델도 미리
@@ -1728,7 +1728,7 @@ function lkDragonTick(dt) { // 무기고의 흑룡: 처음 보일 때 깨어나 
   if (!lkGun || lkTab === 'op') return;
   if (lkGun.userData.dragon === undefined) {
     if (!isDragonGun(lkW, lkSkin)) lkGun.userData.dragon = null;
-    else { let r = null; lkGun.traverse((o) => { if (o.userData && o.userData.skinModel === 'dragon_titan') r = o; });
+    else { let r = null; lkGun.traverse((o) => { if (o.userData && isDragonSkin(o.userData.skinModel)) r = o; });
       if (r) { lkFx = lkFx || makeDragonFx(lkGroup); lkGun.userData.dragon = makeDragon(r, { fx: lkFx, sound: dragonSound }); if (lkGun.userData.dragon) lkGun.userData.dragon.roar(); } }
   }
   if (lkGun.userData.dragon) lkGun.userData.dragon.tick(dt, { act: 'show', vis: true });
