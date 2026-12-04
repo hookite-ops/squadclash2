@@ -125,7 +125,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     const W = WEAPONS[wi]; if (!W) return;
     const req = ++S.req; S.wi = wi; S.ready = false;
     const id = W.vm2, knife = !!W.melee;
-    let m; const skey = knife ? null : skinModelId(si, id);
+    let m; const skey = skinModelId(si, id); // 칼도 구조 스킨 (흑룡 레이저 나이프)
     try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) await loadSkinModel(skey).catch(() => {}); } catch { return; }
     if (req !== S.req) return; // 받는 사이 다른 무기로 바뀜
     if (S.model && S.model !== m.scene) wg.remove(S.model);

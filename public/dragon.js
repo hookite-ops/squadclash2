@@ -243,6 +243,29 @@ function railLook(D, p, ev) {
   if (D.snort && l >= 3.0) { D.snort = false; ev('snort'); }
 }
 
+// ── 흑룡 레이저 나이프: 칼날을 문 용 머리 날밑 — 꺼내면 날개 날밑이 펴지며 칼날에 밑동부터 끝까지 불이 붙음 ──
+// p.lit: 칼날 불이 어디까지 붙었는지 (0 밑동 → 1 끝, 2 = 다 붙음) · 날개 wo = 옆으로 눕혀 펼침 · wu = 앞뒤로 젖힘
+function razorDraw(t, p) { // 0.75 초: 눈 → 날개 펼침 + 으르렁 → 밑동부터 불 → 날개 접음
+  p.eye *= t < 0.08 ? 0 : ramp(t, 0.08, 0.16);
+  p.wo += 80 * env(t, 0.1, 0.22, 0.45, 0.7); p.wu += 8 * env(t, 0.1, 0.22, 0.45, 0.7);
+  p.jaw += 22 * env(t, 0.15, 0.25, 0.4, 0.5);
+  p.lit = 1.15 * ramp(t, 0.18, 0.5) + (t > 0.5 ? 1 : 0);
+  p.wave = ramp(t, 0.18, 0.5); p.wavek = win(t, 0.15, 0.6); p.glow += 0.8 * win(t, 0.2, 0.7);
+}
+function razorSlash(t, p) { // 휘두를 때 0.52 초: 날이 확 타오르며 불길이 끝으로 · 턱 딱 · 날개 툭
+  p.glow += 1.2 * win(t, 0.02, 0.35); p.wave = ramp(t, 0, 0.25); p.wavek = win(t, 0, 0.35);
+  p.jaw += 18 * win(t, 0.02, 0.2); p.wo += 25 * win(t, 0.02, 0.3);
+}
+function razorInspect(t, p) { // 3.6 초: 날개를 활짝 → 포효 + 작은 불 → 칼날 불길 → 딱딱 → 콧김
+  const Wg = env(t, 0.2, 0.45, 2.6, 3.0);
+  p.wo += 85 * Wg; p.wu += 10 * Wg * Math.sin(t * 9);
+  const R = env(t, 0.95, 1.05, 1.5, 1.7); p.jaw += 26 * R; p.hp += 3 * R; p.flame = 0.5 * win(t, 1.05, 1.5); p.glow += 0.8 * R;
+  p.wave = ramp(t, 1.6, 2.1); p.wavek = win(t, 1.55, 2.2);
+  p.jaw += 16 * win(t, 2.35, 2.47) + 16 * win(t, 2.55, 2.67);
+}
+function razorIdle(D, p, dt, ev) { D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookT = 4 + Math.random() * 3; D.lookDir = Math.random() < 0.5 ? -1 : 1; } }
+function razorLook(D, p) { const l = D.t - D.lookAt, e = env(l, 0, 0.15, 0.5, 0.8) * D.idleW; p.hr += 3 * D.lookDir * e; p.wo += 14 * e; p.jaw += 6 * win(l, 0.05, 0.35); }
+
 const SPEC = {
   dragon_titan: {
     breath: 3.4, pitch: 1, vol: 1, fxk: 1, burst: 4, showDraw: 1.1, showLen: 9.5,
@@ -336,6 +359,28 @@ const SPEC = {
     },
     poses: { Draw: railDraw, Fire: railFire, Shot: railFire, Reload: (t, p) => railReload(t, p, false), ReloadEmpty: (t, p) => railReload(t, p, true), Inspect: railInspect },
   },
+  dragon_razor: {
+    breath: 2.6, pitch: 1.25, vol: 0.55, fxk: 0.45, burst: 2, showDraw: 0.85, showLen: 8,
+    rates: { hp: 18, hy: 18, hr: 18, np: 10, ny: 10, jaw: 40, wo: 22, wu: 22, bz: 10, tl: 10 },
+    limits: { hp: [-3, 3], hy: [-3, 3], hr: [-3, 3] },   // 칼날 밑동을 물고 있어서 머리는 조금만
+    breathe(p, br) { p.jaw += 1.5 * br; p.wo += 4 * br; p.glow *= 0.75 + 0.5 * br; },
+    idle: razorIdle, look: razorLook,
+    fire(D, p, f) { p.glow += 0.6 * f; },
+    wings(N, D, C) { // 날개 날밑: 옆으로 눕혀(wo) 펼침 · 앞뒤로 젖힘(wu)
+      D.qb.setFromAxisAngle(AX, C.wu * D2R);
+      D.qa.setFromAxisAngle(AY, -Math.max(0, C.wo) * D2R); setQ(N.wing_l, D.q0, D.qa, D.qb);
+      D.qa.setFromAxisAngle(AY, Math.max(0, C.wo) * D2R); setQ(N.wing_r, D.q0, D.qa, D.qb);
+    },
+    mouth: [0, 0.04, 0.007], nose: [[0.0024, 0.0406, 0.0178], [-0.0024, 0.0406, 0.0178]], fwd: [0, 0.05, 0],
+    seams: ['seam4', 'seam3', 'seam2', 'seam1', 'seam0'],
+    seamS: [0.1, 0.33, 0.55, 0.78, 1.0], emberDir: [-0.6, 0, 0.8],
+    ev: {
+      Draw: [[0.12, 'snort'], [0.22, 'blaze'], [0.26, 'roar', 0.6]],
+      Fire: [[0.06, 'blaze'], [0.08, 'chomp', 0.5]], Shot: [[0.06, 'blaze'], [0.08, 'chomp', 0.5]],
+      Inspect: [[0.3, 'growl', 0.6], [1.0, 'roar', 0.7], [1.7, 'blaze'], [2.4, 'chomp', 0.6], [2.6, 'chomp', 0.6], [3.1, 'snort']],
+    },
+    poses: { Draw: razorDraw, Fire: razorSlash, Shot: razorSlash, Inspect: razorInspect },
+  },
 };
 export const isDragonSkin = (key) => !!(key && SPEC[key]);
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
@@ -377,7 +422,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     showT: 0, showSound: false, thumpAt: -9, hb: 0, flAcc: 0, emAcc: 0, smAcc: 0, smokeT: 0,
     C: { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0 },
   };
-  const P = { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0, eye: 1, glow: 1, wave: 0, wavek: 0, flame: 0 };
+  const P = { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0, eye: 1, glow: 1, wave: 0, wavek: 0, flame: 0, lit: 2 };
   const qB = head[0].quaternion.clone(), qBi = qB.clone().invert(); // 뼈 기준 ↔ 노드(=root 축) 기준
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), vel = new THREE.Vector3(), qt = new THREE.Quaternion(), qu = new THREE.Quaternion();
   const MOUTHS = (S.mouths || [S.mouth]).map((a) => new THREE.Vector3().fromArray(a)), MOUTH = new THREE.Vector3(), NOSE = S.nose.map((a) => new THREE.Vector3().fromArray(a)), FWD = new THREE.Vector3().fromArray(S.fwd);
@@ -426,7 +471,8 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (k === 'thump') { D.thumpAt = D.t; return; }
     if (k === 'puff') { if (fx) for (let i = 0; i < 4; i++) smoke(true); return; }
     if (k === 'puff2') { if (fx && head[0].visible) for (let i = 0; i < 2; i++) smoke(true); return; } // 숨 쉴 때 콧김 (소리 없음)
-    if (k === 'spark') { if (fx && head[0].visible) burst(0.75); return; }                         // 씹을 때 입가 불티
+    if (k === 'spark') { if (fx && head[0].visible) burst(0.75); return; }
+    if (k === 'blaze') { if (fx && head[0].visible) for (let i = 0; i < 16; i++) seamEmber(); return; }   // 칼날을 따라 불티 (나이프)                         // 씹을 때 입가 불티
     if (k === 'snort' && fx) for (let i = 0; i < 5; i++) smoke(true);
     if (!quiet && sound) sound(k, S.vol * vol, S.pitch);
   }
@@ -440,7 +486,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (act !== D.act || ct < D.ct - 1e-3) { D.act = act; D.done = new Set(); }
     D.ct = ct;
     if ((st.shot || 0) !== D.lastShot && !(st.vis === false)) D.shotAt = D.t;
-    const p = P; p.hp = p.hy = p.hr = p.np = p.ny = p.jaw = p.wo = p.wu = p.bz = p.tl = p.wave = p.wavek = p.flame = 0; p.eye = 1; p.glow = 1;
+    const p = P; p.hp = p.hy = p.hr = p.np = p.ny = p.jaw = p.wo = p.wu = p.bz = p.tl = p.wave = p.wavek = p.flame = 0; p.eye = 1; p.glow = 1; p.lit = 2;
     // 숨
     const br = 0.5 - 0.5 * Math.cos((D.t * 2 * Math.PI) / S.breath);
     S.breathe(p, br);
@@ -473,7 +519,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     pose(C.np, C.ny, C.hp, C.hy, C.hr, Math.max(0, C.jaw)); S.wings(N, D, C); if (S.tail) S.tail(N, D, C);
     // 불빛
     const base = (0.35 + 1.5 * h) * p.glow, sS = S.seamS;
-    for (let i = 0; i < D.seams.length; i++) { const w = p.wavek * 2.2 * Math.exp(-(((sS[i] - p.wave) / 0.13) ** 2)); for (const g of D.seams[i]) g.m.emissiveIntensity = g.k * (base + w); }
+    for (let i = 0; i < D.seams.length; i++) { const w = p.wavek * 2.2 * Math.exp(-(((sS[i] - p.wave) / 0.13) ** 2)), lf = Math.min(1, Math.max(0.04, (p.lit - sS[i]) / 0.08 + 1)); for (const g of D.seams[i]) g.m.emissiveIntensity = g.k * (base + w) * lf; }
     for (const g of D.wingGlow) g.m.emissiveIntensity = g.k * (base * 0.9 + 0.6 * Math.min(1, C.wo / 30));
     const per = 1.15 - 0.5 * h; D.hb = (D.hb + dt / per) % 1;
     const tp = D.hb * per, beat = Math.exp(-((tp / 0.06) ** 2)) + 0.6 * Math.exp(-(((tp - 0.2) / 0.06) ** 2)) + 1.4 * win(D.t - D.thumpAt, 0, 0.25);
