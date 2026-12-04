@@ -12,7 +12,8 @@ export const MOUNT = {"swarm":{"muz":{"y0":0.196,"z":0.063,"r":0.0065,"end":0.23
 // 구조 스킨(모양이 바뀐 총)의 장착점 고침: 가늠자 선이 다르거나 옆면이 두꺼워진 곳 (guns.js 의 SKIN_MODELS 열쇠)
 // ret: 내장 조준경 (kind 조준점 모양 · at 렌즈 가운데 root 좌표 · z 정조준 때 눈에서 렌즈까지) — 조준경 파츠를 달면 파츠가 우선
 export const SKIN_MOUNT = { crimson_titan: { sight: { r: [-0.05115, 0.123], f: [0.424, 0.123], e: 0.075 }, las: { x: 0.0238 } },
-  dragon_titan: { ret: { kind: 'dragon', at: [0, 0.0085, 0.129], z: -0.125 }, las: { x: 0.0196 } } }; // 흑룡: 가늠자 대신 용의 눈 조준경 (렌즈 u 336.5 · v 59, 눈은 125mm 뒤) · 레이저는 목 오른쪽
+  dragon_titan: { ret: { kind: 'dragon', at: [0, 0.0085, 0.129], z: -0.125 }, las: { x: 0.0196 } }, // 흑룡: 가늠자 대신 용의 눈 조준경 (렌즈 u 336.5 · v 59, 눈은 125mm 뒤) · 레이저는 목 오른쪽
+  dragon_tempest: { ret: { kind: 'dragon', at: [0, 0.0126, 0.117], z: -0.2 } } }; // 흑룡 템페스트: 붉은 점 대신 넓은 네모 창 투구 조준경 (창 가운데 u 340.6 · v 47 = 원래 렌즈 자리, 눈은 200mm 뒤 그대로)
 export function mountOf(root, id) {
   const M = MOUNT[id], k = root && root.userData && root.userData.skinModel, o = k && SKIN_MOUNT[k];
   if (!M || !o) return M;

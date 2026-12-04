@@ -164,6 +164,85 @@ function swarmLook(D, p) {
   p.ny += 38 * g; p.hy += 58 * g - s[0] * w * g; p.hp += 8 * g; p.hr += 12 * g * Math.sin(gt * 5.5);
 }
 
+// ── 흑룡 템페스트: 총열 덮개를 물고 있는 날개 없는 황소 흑룡 — 느리고 무거운 숨, 콧김, 머리 털기, 쏠 때마다 덥석, 장전 때 우적우적 ──
+// 머리는 덮개를 물고 있어 거의 안 움직임 (limits) · 큰 아래턱과 귀 지느러미(wing_l·wing_r: wo 벌림 · wu 들기)가 성격을 보여 줌
+function tempestDraw(t, p) { // 깨어남 1.05 초: 눈에 불 → 콧김 → 지느러미 펴며 머리 털기 → 포효 + 불 → 턱 쾅
+  p.eye *= t < 0.12 ? 0 : t < 0.26 ? (Math.sin(t * 90) > -0.2 ? 1 : 0.2) * ramp(t, 0.12, 0.2) : 1;
+  p.glow *= 0.2 + 0.8 * ramp(t, 0.1, 0.45); p.glow += win(t, 0.4, 0.86);
+  p.hp += -3 * (1 - ramp(t, 0.05, 0.3)) + 3 * env(t, 0.38, 0.48, 0.62, 0.78);
+  p.hr += 2 * win(t, 0.25, 0.45) * Math.sin(t * 30);
+  p.jaw += 36 * env(t, 0.4, 0.5, 0.66, 0.78);
+  p.wo += 32 * env(t, 0.3, 0.45, 0.7, 0.95); p.wu += 14 * env(t, 0.3, 0.45, 0.7, 0.95);
+  p.wave = ramp(t, 0.15, 0.5); p.wavek = win(t, 0.12, 0.65);   // 꼬리 → 몸 → 머리
+  p.flame = win(t, 0.46, 0.76);
+}
+function tempestReload(t, p, empty) { // 장전 2.25 / 2.7 초: 드럼 빠짐(0.22) → 턱이 쩍 → 새 드럼(1.3) 쾅 다물고 → 우적우적 (빈 탄창: 노리쇠(1.62)에 포효)
+  const open = env(t, 0.2, 0.32, 1.22, 1.32);
+  p.jaw += 26 * open + 3 * Math.sin(t * 9) * open; p.hp += -3 * open; p.wo += 22 * open; p.wu += 8 * open;
+  const crunch = empty ? win(t, 1.42, 1.56) + win(t, 2.08, 2.2) + win(t, 2.24, 2.36) : win(t, 1.42, 1.56) + win(t, 1.58, 1.72) + win(t, 1.74, 1.88);
+  p.jaw += 18 * crunch; p.wo += 10 * crunch; p.hp += 1.5 * crunch;
+  p.glow += 0.5 * open + 0.7 * win(t, 1.4, empty ? 2.4 : 1.95);
+  p.wave = 1 - ramp(t, 1.4, 1.9); p.wavek = win(t, 1.35, 1.95);  // 씹고 나면 불길이 머리 → 꼬리로
+  if (empty) { const R = env(t, 1.62, 1.72, 1.9, 2.05); p.jaw += 34 * R; p.hp += 3 * R; p.wo += 30 * R; p.wu += 12 * R; p.flame = win(t, 1.68, 1.95); p.glow += 0.8 * R; }
+}
+function tempestInspect(t, p) { // 살펴보기 4 초: 낮게 으르렁 + 지느러미 활짝 → 턱을 천천히 → 크게 포효하며 불기둥 → 쾅쾅 → 머리 털고 콧김
+  const F = env(t, 0.25, 0.6, 3.0, 3.4);
+  p.jaw += 6 * env(t, 0.2, 0.4, 0.9, 1.0); p.wo += 30 * F; p.wu += 12 * F;
+  const R = env(t, 1.2, 1.45, 2.2, 2.45);
+  p.jaw += 38 * R; p.hp += 3 * R; p.flame = 1.3 * win(t, 1.45, 2.3); p.glow += R;
+  p.jaw += 24 * win(t, 2.6, 2.72) + 24 * win(t, 2.85, 2.97);
+  p.hr += 2 * Math.sin(t * 25) * env(t, 3.0, 3.1, 3.4, 3.5);
+  p.wave = ramp(t, 0.6, 1.2); p.wavek = win(t, 0.5, 1.4);
+}
+function tempestIdle(D, p, dt, ev) { // 가끔 머리를 털며 콧김 · 숨 쉴 때마다 콧구멍에서 연기
+  D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookT = 5 + Math.random() * 4; D.snort = true; }
+  D.puffT -= dt; if (D.puffT <= 0) { D.puffT = 4.2; ev('puff2'); }
+}
+function tempestLook(D, p, ev) {
+  const l = D.t - D.lookAt, e = env(l, 0, 0.2, 0.5, 0.8);
+  p.hp += -3 * win(l, 0, 0.25) + 3 * win(l, 0.2, 0.55); p.hr += 2 * Math.sin(l * 22) * e; p.wo += 20 * e; p.jaw += 8 * win(l, 0.1, 0.5);
+  if (D.snort && l >= 0.3) { D.snort = false; ev('snort'); }
+}
+
+// ── 흑룡 레일: 총열을 감고 총구 위에 고개를 든 늙은 동양 흑룡 — 위엄 (오퍼레이터처럼 점잖게): 느린 숨, 천천히 둘러봄, 쏴도 꿈쩍 않고 콧김만 ──
+function railDraw(t, p) { // 깨어남 1.05 초: 눈을 천천히 뜸 → 고개를 들고 → 낮게 포효 + 불
+  p.eye *= ramp(t, 0.1, 0.5);
+  p.glow *= 0.25 + 0.75 * ramp(t, 0.1, 0.55); p.glow += 0.7 * win(t, 0.45, 0.95);
+  p.hp += -10 * (1 - ramp(t, 0.05, 0.4)) + 12 * env(t, 0.3, 0.5, 0.7, 0.98);
+  p.ny += 6 * win(t, 0.2, 0.7); p.hy += -5 * win(t, 0.3, 0.8);
+  p.jaw += 30 * env(t, 0.5, 0.6, 0.78, 0.9);
+  p.wave = ramp(t, 0.15, 0.55); p.wavek = win(t, 0.12, 0.7);
+  p.flame = 0.8 * win(t, 0.58, 0.85);
+}
+function railFire(t, p) { // 쏘고 나서 노리쇠를 당길 때: 고개를 살짝 들었다가 노리쇠 쪽을 흘끗, 천천히 깜빡
+  p.hp += 5 * win(t, 0, 0.5); p.jaw += 8 * win(t, 0.05, 0.45);
+  p.hy += 8 * env(t, 0.55, 0.75, 1.15, 1.4); p.ny += 5 * env(t, 0.55, 0.75, 1.15, 1.4);
+  p.eye *= 1 - 0.9 * win(t, 0.85, 1.05);
+}
+function railReload(t, p, empty) { // 장전 2.25 / 3.18 초: 어깨 너머로 탄창을 지켜봄 → 끄덕 (빈 탄창: 노리쇠가 닫히면 포효)
+  const L = env(t, 0.15, 0.5, 1.25, 1.6);
+  p.ny += 40 * L; p.hy += 50 * L; p.hp += -6 * L;
+  p.hp += 5 * win(t, 1.35, 1.7);
+  p.glow += 0.4 * win(t, 1.3, 1.8);
+  p.wave = 1 - ramp(t, 1.3, 1.8); p.wavek = win(t, 1.25, 1.85);
+  if (empty) { const R = env(t, 2.45, 2.55, 2.75, 2.95); p.jaw += 30 * R; p.hp += 10 * R; p.flame = 0.9 * win(t, 2.58, 2.86); p.glow += 0.8 * R; }
+}
+function railInspect(t, p) { // 살펴보기 4 초: 천천히 고개를 돌려 플레이어를 바라봄 → 돌아서서 길게 불을 뿜음
+  const L = env(t, 0.2, 0.9, 2.2, 2.7);
+  p.ny += 55 * L; p.hy += 70 * L; p.hp += 6 * L; p.hr += 10 * Math.sin(t * 2.5) * L;
+  const R = env(t, 2.85, 3.0, 3.5, 3.7);
+  p.jaw += 32 * R; p.hp += 8 * R; p.flame = 1.1 * win(t, 3.0, 3.62); p.glow += 0.9 * R;
+  p.wave = ramp(t, 2.3, 2.9); p.wavek = win(t, 2.2, 3.0);
+}
+function railIdle(D, p, dt, ev) { // 7~12 초마다 천천히 둘러봄 (40% 는 뒤돌아 플레이어를 바라봄), 다 보고 나서 콧김
+  D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookT = 7 + Math.random() * 5; D.lookDir = Math.random() < 0.4 ? 2 : Math.random() < 0.5 ? -1 : 1; D.snort = Math.random() < 0.6; }
+}
+function railLook(D, p, ev) {
+  const l = D.t - D.lookAt, e = env(l, 0, 0.9, 2.4, 3.3) * D.idleW;
+  if (D.lookDir === 2) { p.ny += 50 * e; p.hy += 70 * e; p.hp += 6 * e; p.hr += 8 * e; } else { p.ny += 14 * D.lookDir * e; p.hy += 18 * D.lookDir * e; p.hr += 4 * D.lookDir * e; }
+  if (D.snort && l >= 3.0) { D.snort = false; ev('snort'); }
+}
+
 const SPEC = {
   dragon_titan: {
     breath: 3.4, pitch: 1, vol: 1, fxk: 1, burst: 4, showDraw: 1.1, showLen: 9.5,
@@ -215,6 +294,48 @@ const SPEC = {
     },
     poses: { Draw: swarmDraw, Reload: (t, p) => swarmReload(t, p, false), ReloadEmpty: (t, p) => swarmReload(t, p, true), Inspect: swarmInspect },
   },
+  dragon_tempest: {
+    breath: 4.2, pitch: 0.8, vol: 1.1, fxk: 1.25, burst: 5, showDraw: 1.15, showLen: 9,
+    rates: { hp: 12, hy: 12, hr: 12, np: 10, ny: 10, jaw: 34, wo: 16, wu: 16, bz: 10, tl: 10 },
+    limits: { hp: [-3.5, 3.5], hy: [-2, 2], hr: [-2.5, 2.5] },   // 덮개를 물고 있어서 머리는 조금만
+    breathe(p, br) { p.jaw += 2.2 * br; p.wo += 5 * br; p.hp += 0.5 * br; p.glow *= 0.7 + 0.6 * br; },
+    idle: tempestIdle, look: tempestLook,
+    fire(D, p, f) { const s = D.t - D.shotAt; p.jaw += 24 * win(s, 0, 0.16) + 4 * f; p.hp += 3 * win(s, 0, 0.12); p.wo += 18 * win(s, 0, 0.22); },
+    wings(N, D, C) { // 머리 뒤 귀 지느러미: o 바깥으로 · u 들기
+      D.qb.setFromAxisAngle(AX, -C.wu * D2R);
+      D.qa.setFromAxisAngle(AZ, -Math.max(0, C.wo) * D2R); setQ(N.wing_l, D.q0, D.qa, D.qb);
+      D.qa.setFromAxisAngle(AZ, Math.max(0, C.wo) * D2R); setQ(N.wing_r, D.q0, D.qa, D.qb);
+    },
+    mouths: [[0.023, 0.088, -0.021], [-0.023, 0.088, -0.021]], mouth: [0, 0.088, -0.021], nose: [[0.0086, 0.093, 0.0086], [-0.0086, 0.093, 0.0086]], fwd: [0, 0.05, 0],
+    seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'],
+    seamS: [0.92, 0.8, 0.68, 0.56, 0.44, 0.33, 0.22, 0.12, 0.03], emberDir: [-0.7, 0, 0.7],
+    ev: {
+      Draw: [[0.18, 'snort'], [0.45, 'roar'], [0.8, 'chomp'], [0.95, 'puff']],
+      Reload: [[0.24, 'growl'], [1.33, 'chomp'], [1.5, 'chomp', 0.8], [1.5, 'spark'], [1.66, 'chomp', 0.8], [1.66, 'spark'], [1.82, 'chomp', 0.8], [1.82, 'spark'], [2.0, 'snort']],
+      ReloadEmpty: [[0.24, 'growl'], [1.33, 'chomp'], [1.5, 'chomp', 0.8], [1.5, 'spark'], [1.66, 'roar'], [2.15, 'chomp', 0.8], [2.15, 'spark'], [2.31, 'chomp', 0.8], [2.31, 'spark'], [2.45, 'snort']],
+      Inspect: [[0.2, 'growl'], [1.42, 'roar'], [2.66, 'chomp'], [2.66, 'spark'], [2.91, 'chomp'], [2.91, 'spark'], [3.25, 'snort']],
+    },
+    poses: { Draw: tempestDraw, Reload: (t, p) => tempestReload(t, p, false), ReloadEmpty: (t, p) => tempestReload(t, p, true), Inspect: tempestInspect },
+  },
+  dragon_rail: {
+    breath: 3.8, pitch: 0.9, vol: 1, fxk: 0.9, burst: 3, showDraw: 1.15, showLen: 10,
+    rates: { hp: 7, hy: 6, hr: 6, np: 5, ny: 5, jaw: 22, wo: 8, wu: 8, bz: 8, tl: 8 },
+    breathe(p, br) { p.hp += 1.0 * br; p.jaw += 1.2 * br; p.glow *= 0.8 + 0.4 * br; },
+    idle: railIdle, look: railLook,
+    fire(D, p, f) { p.jaw += 3 * f; },
+    wings() {},
+    mouth: [0, 0.047, -0.0035], nose: [[0.0043, 0.0474, 0.0074], [-0.0043, 0.0474, 0.0074]], fwd: [0, 0.05, 0],
+    seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5'],
+    seamS: [0.95, 0.8, 0.65, 0.5, 0.35, 0.2], emberDir: [0, 0, 1],
+    ev: {
+      Draw: [[0.2, 'snort'], [0.55, 'roar'], [0.95, 'puff']],
+      Fire: [[0.45, 'puff2']], Shot: [[0.45, 'puff2']],
+      Reload: [[0.26, 'growl'], [1.45, 'snort']],
+      ReloadEmpty: [[0.26, 'growl'], [1.45, 'snort'], [2.55, 'roar']],
+      Inspect: [[0.5, 'growl'], [2.95, 'roar'], [3.8, 'snort']],
+    },
+    poses: { Draw: railDraw, Fire: railFire, Shot: railFire, Reload: (t, p) => railReload(t, p, false), ReloadEmpty: (t, p) => railReload(t, p, true), Inspect: railInspect },
+  },
 };
 export const isDragonSkin = (key) => !!(key && SPEC[key]);
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
@@ -252,14 +373,14 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     headOff: head.map(() => new THREE.Vector3()), jawOff: jaw.map(() => new THREE.Vector3()), qn: new THREE.Quaternion(), qh: new THREE.Quaternion(), qa: new THREE.Quaternion(), qb: new THREE.Quaternion(),
     t: Math.random() * 3, act: '', ct: 0, done: new Set(), lastShot: 0, shotAt: -9,
     blinkT: 1.5 + Math.random() * 2, blinkAt: -9, blink2: false, lookT: 4 + Math.random() * 3, lookAt: -9, lookDir: 1, snort: false,
-    sacT: 0.5, sac: null, buzzT: 3, buzzAt: -9, flickT: 2, flickAt: -9, chirpT: 6 + Math.random() * 4, idleW: 0, glanceT: 3 + Math.random() * 3, glanceAt: -9,
+    puffT: 2 + Math.random() * 2, sacT: 0.5, sac: null, buzzT: 3, buzzAt: -9, flickT: 2, flickAt: -9, chirpT: 6 + Math.random() * 4, idleW: 0, glanceT: 3 + Math.random() * 3, glanceAt: -9,
     showT: 0, showSound: false, thumpAt: -9, hb: 0, flAcc: 0, emAcc: 0, smAcc: 0, smokeT: 0,
     C: { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0 },
   };
   const P = { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0, eye: 1, glow: 1, wave: 0, wavek: 0, flame: 0 };
   const qB = head[0].quaternion.clone(), qBi = qB.clone().invert(); // 뼈 기준 ↔ 노드(=root 축) 기준
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), vel = new THREE.Vector3(), qt = new THREE.Quaternion(), qu = new THREE.Quaternion();
-  const MOUTH = new THREE.Vector3().fromArray(S.mouth), NOSE = S.nose.map((a) => new THREE.Vector3().fromArray(a)), FWD = new THREE.Vector3().fromArray(S.fwd);
+  const MOUTHS = (S.mouths || [S.mouth]).map((a) => new THREE.Vector3().fromArray(a)), MOUTH = new THREE.Vector3(), NOSE = S.nose.map((a) => new THREE.Vector3().fromArray(a)), FWD = new THREE.Vector3().fromArray(S.fwd);
   const rotB = (out, q) => out.applyQuaternion(qt.copy(qB).multiply(q).multiply(qBi)); // root 축 회전을 뼈 좌표 벡터에
 
   // 목 → 머리 → 턱: 회전 중심을 따라 위치를 옮기고 돌림 (파츠가 위치를 옮겨도 지금 위치 기준으로: 지난 프레임 이동분만 빼고 다시 계산)
@@ -283,7 +404,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
       o.quaternion.copy(q0.get(o)).multiply(qu).multiply(qa);
     }
   }
-  function mouthW(out, dir) { head[0].localToWorld(out.copy(MOUTH)); if (dir) { head[0].localToWorld(dir.copy(MOUTH).add(FWD)); dir.sub(out).normalize(); } return out; }
+  function mouthW(out, dir) { MOUTH.copy(MOUTHS[MOUTHS.length > 1 ? (Math.random() * MOUTHS.length) | 0 : 0]); head[0].localToWorld(out.copy(MOUTH)); if (dir) { head[0].localToWorld(dir.copy(MOUTH).add(FWD)); dir.sub(out).normalize(); } return out; }
   function flame(k) { // 입에서 앞으로 뿜는 불꽃 한 조각
     mouthW(v1, v2); vel.copy(v2).multiplyScalar(0.7 + Math.random() * 0.7);
     vel.x += (Math.random() - 0.5) * 0.22; vel.y += (Math.random() - 0.5) * 0.22 + 0.05; vel.z += (Math.random() - 0.5) * 0.22;
@@ -304,6 +425,8 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
   function doEvent(k, quiet, vol = 1) {
     if (k === 'thump') { D.thumpAt = D.t; return; }
     if (k === 'puff') { if (fx) for (let i = 0; i < 4; i++) smoke(true); return; }
+    if (k === 'puff2') { if (fx && head[0].visible) for (let i = 0; i < 2; i++) smoke(true); return; } // 숨 쉴 때 콧김 (소리 없음)
+    if (k === 'spark') { if (fx && head[0].visible) burst(0.75); return; }                         // 씹을 때 입가 불티
     if (k === 'snort' && fx) for (let i = 0; i < 5; i++) smoke(true);
     if (!quiet && sound) sound(k, S.vol * vol, S.pitch);
   }
@@ -343,6 +466,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     const f = Math.min(1, fire * 1.4), h = heat * heat * (3 - 2 * heat);
     S.fire(D, p, f); p.glow += 1.1 * h;
     if (S.clampYaw !== undefined) { p.hy = Math.max(S.clampYaw, p.hy); p.ny = Math.max(S.clampYaw, p.ny); }
+    if (S.limits) for (const c in S.limits) p[c] = Math.min(S.limits[c][1], Math.max(S.limits[c][0], p[c]));
     // 부드럽게 따라감 (끊긴 동작도 튀지 않게)
     const C = D.C, R = S.rates, k = (r) => 1 - Math.exp(-dt * r);
     for (const c in C) C[c] += (p[c] - C[c]) * k(R[c]);
