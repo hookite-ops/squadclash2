@@ -19,7 +19,7 @@ const ADSZ = { trit: -0.42, pistol: -0.34, dot_lens: -0.2, lens_f: -0.28, none: 
 const SIGHT_FIX = { titan: [0, 0.4242, 0.1265], hammer: [0, 0.5742, 0.1205] };
 // 동작 박자에 붙는 기계음 (무기고 19 와 같은 표) — click·clunk·slide·shell
 const SND = {
-  pistol: { Draw: [[0.42, 'slide']], Reload: [[0.16, 'click'], [0.22, 'clunk'], [1.10, 'click'], [1.17, 'clunk']], ReloadEmpty: [[0.16, 'click'], [0.22, 'clunk'], [1.10, 'click'], [1.17, 'clunk'], [1.47, 'slide'], [1.63, 'clunk']] },
+  pistol: { Draw: [[0.27, 'slide']], Reload: [[0.14, 'click'], [0.18, 'clunk'], [1.0, 'click'], [1.06, 'clunk']], ReloadEmpty: [[0.14, 'click'], [0.18, 'clunk'], [1.0, 'click'], [1.06, 'clunk'], [1.31, 'slide'], [1.38, 'clunk']] },
   rifle: { Draw: [[0.57, 'clunk'], [0.62, 'click']], Reload: [[0.22, 'click'], [0.26, 'clunk'], [1.30, 'clunk'], [1.36, 'click']], ReloadEmpty: [[0.22, 'click'], [0.26, 'clunk'], [1.30, 'clunk'], [1.36, 'click'], [1.62, 'slide']] },
   pump: { Fire: [[0.30, 'slide'], [0.43, 'clunk']], Draw: [[0.57, 'clunk']], Reload: [[0.84, 'shell'], [1.46, 'shell'], [2.08, 'shell']], ReloadEmpty: [[0.70, 'shell'], [0.86, 'clunk'], [1.39, 'shell'], [2.01, 'shell'], [2.63, 'shell']] },
   bolt_rail: { Fire: [[0.54, 'click'], [0.657, 'slide'], [0.68, 'click'], [0.92, 'clunk'], [1.06, 'slide'], [1.23, 'clunk'], [1.3, 'shell'], [1.34, 'click']], ReloadEmpty: [[0.22, 'click'], [0.26, 'clunk'], [1.3, 'clunk'], [1.8, 'click'], [1.917, 'slide'], [1.94, 'click'], [2.18, 'clunk'], [2.32, 'slide'], [2.49, 'clunk'], [2.6, 'click']], Reload: [[0.22, 'click'], [0.26, 'clunk'], [1.3, 'clunk'], [1.36, 'click']], Draw: [[0.57, 'clunk']] },
