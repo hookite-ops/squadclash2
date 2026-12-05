@@ -11,7 +11,7 @@ const D2R = Math.PI / 180;
 // 허리 자세 (무기고 19 갤러리와 같은 값: 총 뼈 위치·기울기)
 const PIS = { pos: [0.088, -0.092, -0.285], rot: [1.5, 4, -2] }, SMG = { pos: [0.106, -0.12, -0.245], rot: [1.5, 4, -3] };
 const RIF = { pos: [0.13, -0.14, -0.25], rot: [1.5, 4, -3] }, BIG = { pos: [0.14, -0.15, -0.25], rot: [1.5, 4, -3] };
-const KNF = { pos: [0.1, -0.11, -0.3], rot: [8, 6, -6] };
+const KNF = { pos: [0.105, -0.092, -0.3], rot: [8, 6, -6] };
 const HIP = { hx9: PIS, swarm: PIS, whisper: PIS, punk: PIS, highnoon: PIS, wasp: SMG, mist: SMG, hammer: BIG, tempest: BIG, sentinel: RIF, nightfall: RIF, titan: RIF, hail: RIF, falcon: RIF, rail: BIG, storm: BIG, blitz: BIG, razor: KNF };
 // 정조준 때 조준점이 오는 깊이 (화면 앞쪽 거리, m): 가늠쇠는 멀리, 도트·조준경은 가까이
 const ADSZ = { trit: -0.42, pistol: -0.34, dot_lens: -0.2, lens_f: -0.28, none: -0.62, dot: -0.235, holo: -0.245, dot_p: -0.36, x3: -0.085 };
