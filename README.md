@@ -1,5 +1,9 @@
 # SQUAD CLASH 2 (스쿼드 클래시 2)
 
+## ▶ [게임 하러 가기](https://squadclash2-394173969859.asia-northeast3.run.app)
+
+https://squadclash2-394173969859.asia-northeast3.run.app
+
 [SQUAD CLASH](https://github.com/hookite-ops/SquadClash) 의 후속작 — 노트북 브라우저에서 바로 하는 멀티플레이 FPS.
 폭탄전 · 팀 데스매치 · 생존전(배틀로얄), 방 목록·빠른 참가·방 코드, 상점, 무기고(스킨·파츠·스킨 코드)는 전작 그대로이고,
 
