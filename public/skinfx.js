@@ -82,7 +82,7 @@ void skinMain(vec3 base, float met, float rgh, float edge, float ao){
   else if (uMode == 10) { vec3 q = P - V * 8.; float x = s.x + 26. * sin(s.y * .03 + t * .5) + 40. * n3(vec3(s * .012, t * .13)); e = vec3(0.); for (int k = 0; k < 3; k++) { float fk = float(k), u = x * (.013 + .006 * fk) + t * (.12 + .07 * fk) + fk * 2.3, b = pow(.5 + .5 * sin(u * 6.2832 * .5), 5.), ray = .55 + .45 * n3(vec3(x * .25 + fk * 9., t * .6, 0.)); e += b * ray * mix(uG, uH, smoothstep(15., 90., s.y + 26. * sin(u * 1.7)) ) * uGI * (.62 - .12 * fk); } vec3 sp = q / 4.2, si = floor(sp); e += vec3(1.8) * step(.97, h3(si)) * smoothstep(.4, 0., length(fract(sp) - .5)) * (.5 + .5 * sin(t * 2. + h3(si) * 300.)); c = uA; r = .1; m = .35; }
   else if (uMode == 11) { c = mix(uA, uC, n3(P * .06)); r = .3; m = .25; float wb = abs(n3(P * .07) - .5); e += uH * uGI * .5 * smoothstep(.02, 0., wb) * (.6 + .4 * sin(t * 2. + s.x * .05)); vec2 q = s / 40. + vec2(0., .5 * mod(floor(s.x / 40.), 2.)), i = floor(q), z = h2(i); if (z.x > .3) { vec2 d = (fract(q) - .5 - (z - .5) * .15) * 2.7; float l = length(d * vec2(.92, 1.08)), f = smoothstep(.03, -.03, l - .78); float rib = abs(sin(asin(clamp(d.x / .95, -1., 1.)) * 4.)); vec3 pc = uB * (.35 + .6 * rib); float ex = abs(d.x), eye = step(abs(ex - .32) * 1.5 + abs(d.y - .16) * 1.05 + max(0., .16 - d.y) * .8, .21), nose = step(ex * 1.7 + abs(d.y + .06), .09), mo = -.3 + ex * ex * .5 + .085 * sign(sin(ex * 19.)) , mouth = step(abs(d.y - mo + .02), .1 * smoothstep(.62, .5, ex)); float cut = max(max(eye, nose), mouth) * f; float fl = .7 + .3 * sin(t * 9. + z.y * 40.) * sin(t * 5.3 + z.x * 20.); c = mix(c, pc, f); r = mix(r, .4, f); m = mix(m, 0., f); h = f * (.5 + .5 * rib - cut); c = mix(c, vec3(.02), cut); e = mix(e, vec3(0.), f) + mix(uG, vec3(1., .85, .35), .45) * uGI * cut * fl + uG * .16 * f; float stem = smoothstep(.02, 0., max(abs(d.x - .05 * d.y) - .07, abs(d.y - .84) - .13)); c = mix(c, vec3(.05, .16, .03), stem); } }
   else if (uMode == 12) { vec4 q = hexa(s / 15.); float wv = exp(-pow((mod(s.x - t * 110. + 40. * q.w, 520.) - 200.) / 34., 2.)), ln = smoothstep(.055, .025, q.z); vec3 ir = spec(ndv * 1.15 + s.x * .0022 + q.w * .16 + t * .03); c = mix(uA, uB, q.w * .45); c = mix(c, c * (.55 + ir * .9), .55); m = 1.; r = .13 + .1 * q.w; h = -ln * .5 + dot(q.xy, h2(vec2(q.w * 91., 3.)) - .5) * .9; e += (uG * ln * 1.2 + mix(uG, uH, q.w) * .3 * step(.4, q.w)) * uGI * wv; e += uG * uGI * ln * .12; }
-  else if (uMode == 13) { float f = fb(P * vec3(.03, .012, .04)) * 2.4 + fb(P * vec3(.09, .03, .1) + 6.) * .5, u = fract(f * 7.5), l = smoothstep(.0, .18, u) * smoothstep(1., .55, u); c = mix(uB, uA, l); m = .95; r = mix(.42, .16, l); h = l * .22; float hm = s.y - 47. - 5. * sin(s.x * .11) - 3. * sin(s.x * .27 + 1.); c = mix(c, uA * 1.12, .75 * smoothstep(1.5, -1.5, hm) * step(an.z, .72)); r = mix(r, .12, smoothstep(1.5, -1.5, hm) * .6); e += hot(.7) * uGI * smoothstep(1.4, 0., abs(hm)) * step(an.z, .72) * exp(-pow((mod(s.x - t * 150., 700.) - 260.) / 40., 2.)); }
+  else if (uMode == 13) { float f = fb(P * vec3(.03, .012, .04)) * 2.4 + fb(P * vec3(.09, .03, .1) + 6.) * .5, u = fract(f * 7.5), l = mix(smoothstep(.0, .18, u) * smoothstep(1., .55, u), .62, smoothstep(.18, .75, fw)); c = mix(uB, uA, l); m = .95; r = mix(.42, .16, l); h = l * .22; float hm = s.y - 47. - 5. * sin(s.x * .11) - 3. * sin(s.x * .27 + 1.); c = mix(c, uA * 1.12, .75 * smoothstep(1.5, -1.5, hm) * step(an.z, .72)); r = mix(r, .12, smoothstep(1.5, -1.5, hm) * .6); e += hot(.7) * uGI * smoothstep(1.4, 0., abs(hm)) * step(an.z, .72) * exp(-pow((mod(s.x - t * 150., 700.) - 260.) / 40., 2.)); }
   else if (uMode == 14) { vec3 q = cells(vec2(s.x * .028 + s.y * .02, s.y * .055)); vec2 z = h2(q.yz + 2.) - .5; h = dot(vD, z) * 13.; float b = h1(q.yz + 8.); c = mix(uA, uB, b * b); r = .05 + .1 * b; m = .25; float ed = smoothstep(.055, 0., q.x), w = .5 + .5 * sin(t * 1.5 - s.x * .022 + b * 4.); e += mix(uG, uH, w * w) * uGI * ed * (.18 + .95 * w); e += uG * uGI * .16 * step(.8, b) * w; h -= ed * .8; }
   else if (uMode == 15) { vec2 g = s / 17.; g.x += g.y * .5; vec2 i = floor(g), f = fract(g); float up = step(f.x + f.y, 1.); vec2 z = h2(i + up * 13.) - .5; vec2 o = f - (up > .5 ? vec2(.3333) : vec2(.6667)); h = dot(o, z) * 15.; float el = min(min(f.x, f.y), abs(1. - f.x - f.y)); vec3 nf = normalize(N + vec3(z.x, z.y, z.x * z.y) * 1.5); float ang = dot(nf, V); vec3 ir = spec(ang * 2.6 + z.x + s.x * .001); c = mix(uC * .55, uB, smoothstep(-.3, .5, dot(nf, V) - .35 + z.y * .5)) * (.55 + .6 * ir); r = .05; m = .6; e += ir * .3 * pow(max(ang, 0.), 3.) * uGI; float gl = pow(max(0., sin(ang * 34. + z.x * 40. + t * .5)), 40.); e += vec3(2.4) * gl * near; e += uG * uGI * .35 * smoothstep(.03, 0., el); }
   else if (uMode == 16) { vec3 q = P * .013; float R = length(q.yz - vec2(1.2, .8)); q += .9 * vec3(fb(q * 1.1 + t * .05) - .5, fb(q * 1.1 + 7. - t * .04) - .5, fb(q + 2.) - .5); float g1 = 0., g2 = 0.; for (int k = 0; k < 3; k++) { vec3 z = q - V * (.1 + .24 * float(k)); float n = fb(z * 1.9 + vec3(0., t * .07, float(k) * 5.)); g1 += smoothstep(.055, 0., abs(n - .5)) * (1. - .27 * float(k)); g2 += smoothstep(.45, .8, n) * .3; } c = uA; r = .06; m = .2; e += uG * uGI * (g1 * .5 + g2 * .3) + uH * uGI * pow(g1 * .5, 3.) * .7; vec3 sp = (P - V * 12. + vec3(0., t * 7., 0.)) / 5., si = floor(sp); e += uH * 2. * step(.965, h3(si)) * smoothstep(.35, 0., length(fract(sp) - .5)); }
@@ -133,4 +133,53 @@ skinMain(diffuseColor.rgb, skM, skR, skE, skO); diffuseColor.rgb = gC;`)
   };
   m.customProgramCacheKey = () => 'sc2skin2';
   return m;
+}
+
+// ── 스킨 전용 총 (모양까지 스킨마다 다른 총: tools/blender/skins/forms.py) ─────────────────────────
+// 텍스처 없이 꼭짓점 값 fdat = (그늘, 모서리, 재질 번호, 조각마다 다른 값)으로 그림. 재질 0 은 살아 있는 스킨 표면(skinMain), 나머지는 스킨 색을 쓰는 금속 · 빛 · 수정
+const GEMC = { ice: ['#3f9fe0', 0.5], diamond: ['#dff0ff', 0.6], gold: ['#ff1f3c', 0.8], aurora: ['#1fd6a4', 0.75], obsidian: ['#120a1c', 0.55], darkmatter: ['#1a0830', 0.75], atomic: ['#8effa0', 0.6], aqua: ['#4fdcff', 0.7], crimson: ['#ff4a2a', 0.7], dragon: ['#ff3a14', 0.8], phoenix: ['#ff6a1a', 0.8], galaxy: ['#b48cff', 0.7], orion: ['#8fc0ff', 0.7], sakura: ['#ff9cc4', 0.5], tiger: ['#ffb02a', 0.8], halloween: ['#a23cff', 0.8] };
+const FORME = { ice: 0.2, lava: 0.15, neon: 0.55, galaxy: 0.6, aurora: 0.5, halloween: 0.4, atomic: 0.6, darkmatter: 0.32, obsidian: 0.3, phoenix: 0.35, dragon: 0.55, diamond: 0.4, sakura: 0.7, tiger: 0.6, aqua: 0.4, platinum: 0.6 }; // 표면 무늬의 빛: 총 모양이 읽히게 낮춤
+const FORMP = { ice: [0.5, '#3f9fe0'], lava: [0.75, '#1c1310'], aurora: [0.75, '#0a6a50'], halloween: [0.45, '#8a3408'], atomic: [0.6, '#1c241f'], darkmatter: [0.32, '#0c0716'], obsidian: [0.34, '#100c18'], phoenix: [0.42, '#f2a62a'], dragon: [0.8, '#3c0b0b'], diamond: [0.22, '#cfe4f6'], aqua: [0.34, '#2290b4'], platinum: [0.5, '#d6dee8'], gold: [0.8, '#f0b33c'], crimson: [0.85, '#b40d18'], tiger: [0.9, '#ee7a14'], sakura: [0.8, '#f6c4d4'] }; // [무늬 세기, 바탕색]: 약할수록 모양이 먼저 보임
+const FORM = /* glsl */`
+varying vec4 vFo; uniform vec3 uGc, uGa; uniform float uGk, uGq, uGp; float gX = 0.;
+void formMain(){
+  int id = int(vFo.b * 15.9375); float ao = vFo.r, ed = vFo.g, rn = vFo.a;
+  if (id == 0) { skinMain(vec3(.8), 0., .36, ed, ao); gE *= uGq; gC = mix(mix(uGa * (.88 + .24 * n3(vSkP * .09 + rn * 30.)), uTr, ed * uTk * .8), gC, uGp); gC *= mix(.42, 1., smoothstep(0., .85, ao)); gR = max(gR, .16); return; }
+  vec3 P = vSkP, N = normalize(vSkN), V = normalize(vSkV); float ndv = abs(dot(N, V)), t = uT, near = 1. - smoothstep(.5, 2.2, length(fwidth(P))); gH = 0.; gFl = 1.; gE = vec3(0.);
+  vec3 c; float m = 0., r = .5, n = n3(P * .11 + rn * 40.), br = n3(P * vec3(1.6, .12, 1.6) + rn * 9.);
+  if (id == 1) { c = uF * 1.7 + .006; m = .72; r = .36 + .16 * n; c *= .86 + .28 * br; }
+  else if (id == 2) { c = uTr; m = .96; r = .27 + .12 * br; c *= .9 + .2 * n; }
+  else if (id == 3) { c = uB; m = .4; r = .34 + .14 * n; c *= .9 + .2 * br; }
+  else if (id == 4) { c = uC; m = .45; r = .34 + .14 * n; c *= .9 + .2 * br; }
+  else if (id == 5 || id == 6) { vec3 g = id == 5 ? uG : uH; float w = pow(.5 + .5 * sin(P.y * .055 + P.z * .03 - t * 2.6 + rn * 2.), 3.); c = g * .06; r = .4; gE = g * (1.0 + uGI * .42) * (.55 + .85 * w + .25 * (fb(P * .06 + vec3(0., t * .5, 0.)) - .5)) * mix(.7, 1., ao); }
+  else if (id == 7) { c = uF * .55 + .007; r = .74; vec2 q = fract(vec2(P.y + P.z, P.y - P.z) / 2.4) - .5; gH = -smoothstep(.16, .02, min(abs(q.x), abs(q.y))) * .35 * near; }
+  else if (id == 8) { float d = fb((P - V * 9.) * .07 + rn * 20.); vec3 fq = floor(N * 24. + .37); float fc = h3(fq + 11.); c = uGc * (.12 + .5 * d + .55 * fc * fc); m = .12; r = .10 + .10 * fc; gX = 1.; }
+  else if (id == 9) { c = vec3(.30, .31, .33) * (.85 + .3 * br); m = .95; r = .30 + .12 * n; }
+  else if (id == 10) { c = vec3(.006); r = .85; }
+  else if (id == 11) { c = mix(vec3(.80, .70, .52), vec3(.42, .30, .18), smoothstep(.35, .8, fb(P * vec3(.16, .05, .16))) * .7); r = .44; c *= .8 + .25 * ao; }
+  else { float f = pow(1. - ndv, 2.); c = vec3(.004, .010, .022); m = .2; r = .04; gE = (uG * .25 + vec3(.02, .05, .10)) * (.25 + f); }
+  if (id < 5 && id != 2 || id == 9) { float e = ed * uTk * (id == 9 ? .3 : .85); c = mix(c, uTr, e); m = mix(m, .95, e); r = mix(r, .2, e); }
+  float dk = mix(.30, 1., smoothstep(0., .9, ao)); if (id != 5 && id != 6) c *= dk; gC = c; gM = m; gR = clamp(r + (1. - ao) * .22, .04, 1.);
+  if (id < 5 && ao < .55) gE += uG * uGI * .10 * smoothstep(.5, .12, ao) * (.4 + .6 * pow(.5 + .5 * sin(P.y * .03 - t * 1.8), 3.)) * step(1.5, float(uMode));
+  if (id != 10 && id != 7) gE += uG * uRim * (id == 8 ? .6 : .4) * pow(1. - ndv, 3.2); gE *= 1. + uPulse * 1.4;
+}
+`;
+const FMAT = {};
+export function formMat(id, c = null) { // 스킨 하나에 재질 하나 (모든 총이 같이 씀). c: 흐려지게 할 복제본에 다시 입힘
+  if (!c && FMAT[id]) return FMAT[id];
+  const m = c || new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.4 }), [gc, gk] = GEMC[id] || ['#cfe8ff', 0.5], K = SKDEF[id] || SKDEF.std, [gp, ga] = FORMP[id] || [1, '#888888'];
+  const U = { ...uniformsOf(id), uGc: { value: new THREE.Color(gc) }, uGk: { value: gk * Math.max(1, K.gi || 0) * 0.5 }, uGq: { value: FORME[id] || 1 }, uGp: { value: gp }, uGa: { value: new THREE.Color(ga) } }; m.name = 'form'; m.userData.form = id;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = VERT + 'attribute vec4 fdat; varying vec4 vFo;\n' + sh.vertexShader.replace('#include <begin_vertex>', VBODY + '\nvFo = fdat;');
+    sh.fragmentShader = GLSL + FORM + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\nformMain(); diffuseColor.rgb = gC;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gR;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = gM;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = skinBump(-vViewPosition, normal, faceDirection);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (gX > .5) { vec3 kv = normalize(vViewPosition); float nv = abs(dot(normal, kv)); vec3 rr = refract(-kv, normal, .45); float a = pow(.5 + .5 * sin(dot(rr, vec3(15., 11., 19.)) + vSkP.y * .05), 5.), b = pow(.5 + .5 * sin(dot(rr, vec3(-9., 23., 7.)) * 1.7 + uT * .8), 9.); gE += (uG * (.05 + .34 * a) + uH * (b * .7 + .45 * pow(1. - nv, 3.))) * uGk * mix(.4, 1., vFo.r) * (1. + uPulse); }
+totalEmissiveRadiance += gE;`);
+  };
+  m.customProgramCacheKey = () => 'sc2form4'; if (!c) FMAT[id] = m; return m;
 }

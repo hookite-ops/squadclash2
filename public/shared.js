@@ -71,36 +71,40 @@ export const penK = (m) => (PEN_SOFT.has(m) ? 0.2 : PEN_EASY.has(m) ? 0.5 : PEN_
 // 방탄 — 발로란트: 피해의 66%를 대신 받다가 다 닳으면 깨짐
 export const ARMOR = [null, { name: '경량 방탄', v: 25, price: 400 }, { name: '중량 방탄', v: 50, price: 1000 }];
 // 스킨 — free 는 누구나, 나머지는 코드로 해금. 순서(번호)가 저장·전송에 쓰이니 뒤에만 추가할 것
+// guns: 이 시리즈가 들어 있는 무기 (모델 이름). 시리즈마다 몇 자루씩만 있고, 그 총은 모양 전체가 새로 만들어짐
 export const SKINS = [
   { id: 'std', name: '기본', free: true },
-  { id: 'desert', name: '디지털 사막', free: true },
-  { id: 'forest', name: '우드랜드', free: true },
-  { id: 'carbon', name: '카본 레드', tier: '희귀', bundle: true },
-  { id: 'tiger', name: '맹호', tier: '희귀', bundle: true },
-  { id: 'sakura', name: '벚꽃', tier: '희귀', bundle: true },
-  { id: 'ice', name: '빙결', tier: '영웅', bundle: true },
-  { id: 'neon', name: '네온 회로', tier: '영웅', bundle: true },
-  { id: 'lava', name: '용암', tier: '영웅', bundle: true },
-  { id: 'gold', name: '황금', tier: '전설', bundle: true },
-  { id: 'galaxy', name: '은하', tier: '전설', bundle: true },
-  { id: 'aurora', name: '오로라', tier: '전설', bundle: true },
-  { id: 'halloween', name: '할로윈', tier: '한정', bundle: true },
+  { id: 'desert', name: '디지털 사막', free: true, guns: 'razor highnoon hammer hail falcon storm' },
+  { id: 'forest', name: '우드랜드', free: true, guns: 'punk swarm tempest sentinel titan rail' },
+  { id: 'carbon', name: '카본 레드', tier: '희귀', bundle: true, guns: 'hx9 mist tempest nightfall' },
+  { id: 'tiger', name: '맹호', tier: '희귀', bundle: true, guns: 'punk hammer falcon storm' },
+  { id: 'sakura', name: '벚꽃', tier: '희귀', bundle: true, guns: 'whisper wasp sentinel rail' },
+  { id: 'ice', name: '빙결', tier: '영웅', bundle: true, guns: 'hx9 hail sentinel rail' },
+  { id: 'neon', name: '네온 회로', tier: '영웅', bundle: true, guns: 'swarm wasp nightfall blitz' },
+  { id: 'lava', name: '용암', tier: '영웅', bundle: true, guns: 'highnoon hammer titan storm' },
+  { id: 'gold', name: '황금', tier: '전설', bundle: true, guns: 'razor highnoon titan falcon blitz' },
+  { id: 'galaxy', name: '은하', tier: '전설', bundle: true, guns: 'razor whisper mist nightfall rail' },
+  { id: 'aurora', name: '오로라', tier: '전설', bundle: true, guns: 'swarm wasp hail sentinel falcon' },
+  { id: 'halloween', name: '할로윈', tier: '한정', bundle: true, guns: 'razor punk tempest hail storm' },
   // 번호가 바뀌지 않게 새 스킨은 항상 끝에 붙인다
-  { id: 'urban', name: '디지털 도심', free: true },
+  { id: 'urban', name: '디지털 도심', free: true, guns: 'hx9 whisper wasp mist nightfall blitz' },
   // 얼티밋 번들 (발로란트식): 총 모양 · 총소리·꺼내는 소리·처치 소리 · 궤적·총구 불꽃·착탄·처치 효과 · 처치 엠블럼이 모두 바뀌고, 레벨과 상관없이 처음부터 다 켜짐
-  { id: 'platinum', name: '플래티넘 프라임', tier: '얼티밋', bundle: true },
-  { id: 'damascus', name: '다마스커스 사무라이', tier: '얼티밋', bundle: true },
-  { id: 'obsidian', name: '흑요석 리퍼', tier: '얼티밋', bundle: true },
-  { id: 'diamond', name: '다이아몬드 크라운', tier: '얼티밋', bundle: true },
-  { id: 'atomic', name: '아토믹 리액터', tier: '얼티밋', bundle: true },
-  { id: 'orion', name: '오리온 성좌', tier: '얼티밋', bundle: true },
-  { id: 'darkmatter', name: '다크 매터 보이드', tier: '얼티밋', bundle: true },
+  { id: 'platinum', name: '플래티넘 프라임', tier: '얼티밋', bundle: true, guns: 'razor hx9 mist titan falcon' },
+  { id: 'damascus', name: '다마스커스 사무라이', tier: '얼티밋', bundle: true, guns: 'razor highnoon hammer sentinel nightfall' },
+  { id: 'obsidian', name: '흑요석 리퍼', tier: '얼티밋', bundle: true, guns: 'razor punk whisper nightfall rail' },
+  { id: 'diamond', name: '다이아몬드 크라운', tier: '얼티밋', bundle: true, guns: 'razor hx9 wasp sentinel rail' },
+  { id: 'atomic', name: '아토믹 리액터', tier: '얼티밋', bundle: true, guns: 'razor swarm tempest hail blitz' },
+  { id: 'orion', name: '오리온 성좌', tier: '얼티밋', bundle: true, guns: 'razor whisper mist titan falcon' },
+  { id: 'darkmatter', name: '다크 매터 보이드', tier: '얼티밋', bundle: true, guns: 'razor swarm hail nightfall storm' },
   // 레전드: 장갑판·날개·가시로 총의 윤곽부터 바뀌는 최상위 스킨
-  { id: 'crimson', name: '크림슨 메카', tier: '레전드', bundle: true },
-  { id: 'dragon', name: '흑룡', tier: '레전드', bundle: true },
-  { id: 'phoenix', name: '황금 불사조', tier: '레전드', bundle: true },
-  { id: 'aqua', name: '아쿠아 메카', tier: '레전드', bundle: true },
+  { id: 'crimson', name: '크림슨 메카', tier: '레전드', bundle: true, guns: 'razor hx9 wasp titan blitz' },
+  { id: 'dragon', name: '흑룡', tier: '레전드', bundle: true, guns: 'razor swarm tempest titan rail' },
+  { id: 'phoenix', name: '황금 불사조', tier: '레전드', bundle: true, guns: 'razor highnoon hammer nightfall falcon' },
+  { id: 'aqua', name: '아쿠아 메카', tier: '레전드', bundle: true, guns: 'razor punk mist sentinel storm' },
 ];
+for (const k of SKINS) if (k.guns) k.guns = k.guns.split(' ');
+export const skinOn = (si, wi) => !!SKINS[si] && !!WEAPONS[wi] && (!SKINS[si].guns || SKINS[si].guns.includes(WEAPONS[wi].vm2)); // 이 무기에 그 스킨이 있는가
+export const skinGuns = (si) => WEAPONS.map((_, i) => i).filter((i) => !WEAPONS[i].off && skinOn(si, i));
 // ───────────── 파츠(부착물) ─────────────
 // 무기마다 자리(slot)별로 하나씩, 모두 합쳐 PART_MAX 개까지 단다. 수치는 곱하는 값 (1 = 그대로):
 // range 사거리 · spread 정조준 탄퍼짐 · hip 지향사격 탄퍼짐 · ads 정조준 걸리는 시간 · kv 위로 튀는 반동 · kh 옆으로 튀는 반동 · move 이동 속도 · mag 탄창 · reload 장전 시간

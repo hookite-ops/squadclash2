@@ -6,7 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { ARENA, PLAYER, WEAPONS, SKINS, OPS, OP_BASE, NADES, ECON, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, W_DEFAULT_PRIM, MAPS, ARENA_MAPS, setMap, MAP, floorAt, buildNav, SPAWNS, SPAWNS_TDM, SITES, siteAt, dirFrom, rayWorld, rayPlayer, segHitsSphere, groundAt, boxesNear, cleanParts, effWeapon, dmgAt, penTrace, penMul, PEN, ARMOR } from './public/shared.js';
+import { ARENA, PLAYER, WEAPONS, SKINS, skinOn, OPS, OP_BASE, NADES, ECON, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, W_DEFAULT_PRIM, MAPS, ARENA_MAPS, setMap, MAP, floorAt, buildNav, SPAWNS, SPAWNS_TDM, SITES, siteAt, dirFrom, rayWorld, rayPlayer, segHitsSphere, groundAt, boxesNear, cleanParts, effWeapon, dmgAt, penTrace, penMul, PEN, ARMOR } from './public/shared.js';
 
 const PORT = process.env.PORT || 8080;
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -96,7 +96,7 @@ function skinsFor(codes) { // 코드들로 쓸 수 있는 스킨 번호 모음
   if (Array.isArray(codes)) for (const c of codes.slice(0, 24)) { const ids = CODES.get(normCode(c)); if (ids) for (const i of ids) set.add(i); }
   return set;
 }
-function cleanSkins(sk, owned) { return WEAPONS.map((_, i) => (Array.isArray(sk) && owned.has(sk[i]) ? sk[i] : 0)); }
+function cleanSkins(sk, owned) { return WEAPONS.map((_, i) => (Array.isArray(sk) && owned.has(sk[i]) && skinOn(sk[i], i) ? sk[i] : 0)); }
 const redeemLog = new Map(); // 주소별 시도 횟수 (마구 찍어 맞히기 방지)
 
 // 봇 이름: 실제 사람이 쓸 법한 이름·별명 (방마다 섞어서 겹치지 않게 고름)

@@ -1,6 +1,6 @@
 // SQUAD CLASH — 클라이언트
 import * as THREE from './vendor/three.module.js';
-import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
+import { ARENA, PLAYER, WEAPONS, SKINS, skinOn, skinGuns, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
 import { dressOp, tickOps, opDraw } from './operators.js';
 import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId, pinGun, showAmmo } from './guns.js';
 import { createFpv } from './fpv.js';
@@ -53,7 +53,7 @@ function present(draw, now, grade) { // 그리기 함수를 후처리를 거쳐(
 }
 // 스킨: 무기마다 고른 스킨 번호, 등록한 코드, 쓸 수 있는 스킨
 const jget = (k, d) => { try { const v = JSON.parse(store.get(k, '')); return v ?? d; } catch { return d; } };
-let mySk = WEAPONS.map((_, i) => { const v = jget('sk', [])[i]; return SKINS[v] ? v : 0; });
+let mySk = WEAPONS.map((_, i) => { const v = jget('sk', [])[i]; return skinOn(v, i) ? v : 0; });
 // 파츠: 무기마다 단 파츠 번호 목록. ew(무기) = 파츠를 반영한 수치
 let myParts = WEAPONS.map((_, i) => cleanParts(i, jget('parts', [])[i]));
 const EW = [];
@@ -1782,7 +1782,8 @@ function lkRefresh() {
   const k = SKINS[lkSkin];
   $('lkName').textContent = WEAPONS[lkW].name;
   $('lkSkin').textContent = `${k.name} · ${k.free ? '무료' : k.tier + (k.bundle ? ' · 형태·이펙트·소리 전부 변경' : ' · 형태 변경')}${unlocked.has(lkSkin) ? '' : ' · 잠김'}`; $('lkSkin').className = 't' + (TIERN[k.tier] || 0);
-  for (const b of $('lkSkins').children) { const i = +b.dataset.s; b.classList.toggle('on', i === lkSkin); b.classList.toggle('eq', mySk[lkW] === i); b.classList.toggle('lock', !unlocked.has(i)); }
+  for (const b of $('lkSkins').children) { const i = +b.dataset.s; b.classList.toggle('on', i === lkSkin); b.classList.toggle('eq', mySk[lkW] === i); b.classList.toggle('lock', !unlocked.has(i)); b.classList.toggle('hide', !skinOn(i, lkW)); }
+  { const L = skinGuns(lkSkin), box = $('lkSer'); box.textContent = ''; box.classList.toggle('hide', !lkSkin); if (lkSkin) { const t = document.createElement('b'); t.textContent = `${k.name} 시리즈 · 무기 ${L.length}종`; box.append(t); for (const w of L) { const b = document.createElement('button'); b.textContent = WEAPONS[w].name; b.classList.toggle('on', w === lkW); b.classList.toggle('eq', mySk[w] === lkSkin); b.onclick = () => { lkW = w; sfxSample('ui', 0.5); lkRefresh(); }; box.append(b); } } $('lkAll').textContent = lkSkin ? '시리즈 적용' : '모두 기본'; }
   for (const b of $('lkTabs').children) b.classList.toggle('on', b.dataset.tab === lkTab);
   $('lkTabSkin').classList.toggle('hide', lkTab !== 'skin'); $('lkTabPart').classList.toggle('hide', lkTab !== 'part'); $('lkTabOp').classList.toggle('hide', lkTab !== 'op');
   if (lkTab === 'op') { // 요원 스킨
@@ -1923,7 +1924,7 @@ $('menuExit').onclick = () => { // 메뉴에서 나가기: 전체화면을 풀�
 };
 $('lkAll').onclick = () => {
   if (!unlocked.has(lkSkin)) { $('lkMsg').textContent = '잠긴 스킨은 적용할 수 없어요.'; return; }
-  mySk = mySk.map(() => lkSkin); saveSkins(); lkRefresh(); $('lkMsg').textContent = `모든 무기에 '${SKINS[lkSkin].name}' 적용`;
+  mySk = mySk.map((v, i) => (skinOn(lkSkin, i) ? lkSkin : v)); saveSkins(); lkRefresh(); $('lkMsg').textContent = lkSkin ? `'${SKINS[lkSkin].name}' 시리즈 ${skinGuns(lkSkin).length}종에 모두 적용` : '모든 무기를 기본으로';
 };
 async function redeem(codes, quiet) { // 서버에 코드를 확인받아 스킨을 연다
   try {
@@ -1933,7 +1934,7 @@ async function redeem(codes, quiet) { // 서버에 코드를 확인받아 스킨
     for (const i of j.skins || []) if (SKINS[i] || (i > OP_BASE && OPS[i - OP_BASE])) unlocked.add(i);
     if (j.ok) { myCodes = [...new Set([...myCodes, ...j.codes])].slice(0, 24); store.set('codes', JSON.stringify(myCodes)); }
     if (quiet) { mySk = mySk.map((v) => (unlocked.has(v) ? v : 0)); if (myOp && !unlocked.has(OP_BASE + myOp)) myOp = 0; return; } // 시작할 때: 더는 쓸 수 없는 스킨은 기본으로
-    const got = (j.skins || []).filter((i) => !before.has(i)).map((i) => (i >= OP_BASE ? OPS[i - OP_BASE] : SKINS[i])).filter(Boolean).map((k) => k.name);
+    const got = (j.skins || []).filter((i) => !before.has(i)).map((i) => (i >= OP_BASE ? OPS[i - OP_BASE] : SKINS[i])).filter(Boolean).map((k) => k.name + (k.guns ? ` (무기 ${k.guns.length}종)` : ''));
     $('lkMsg').textContent = !j.ok ? '없는 코드예요. 다시 확인해 주세요.' : got.length ? `해금: ${got.join(', ')}` : '이미 등록한 코드예요.';
     if (j.ok) { $('lkInput').value = ''; sfxUI('level'); }
     lkRefresh();
