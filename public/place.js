@@ -97,6 +97,7 @@ export function placer(props, boxes, o = {}) {
     cloth(b) { const [L, h, W, ax] = dims(b), c = mid(b); put('town', 'stall', c, b.min[1] - 2.3, ax ? 0 : H, [L / 4.6, 1, W / 2.2], CLOTH[(hash(c[0], c[1]) * 41 | 0) & 3]); },
     tentCloth(b) { const w = b.max[0] - b.min[0], c = mid(b), h = b.max[1] - gy(b); put('town', 'tent', c, b.max[1] - h, face(b, false), [w / 5, h / 2.3, w / 5], isle ? 0xb9c08e : [0xd6c39a, 0xc7cfb0, 0xcdb8a0][(hash(c[0], c[1]) * 41 | 0) % 3]); },
     well(b) { const w = b.max[0] - b.min[0]; if (w > 2.9) put('civic', 'fount', mid(b), b.max[1] - 0.62, 0, [w / 3, 1, w / 3]); else put('town', 'well', mid(b), b.max[1] - 1.12, 0, [w / 2.6, 1, w / 2.6]); },
+    shipHull() { }, whitePaint() { }, // 예인선은 담장 밖 풍경(outskirts.js)이 통째로 세움
     hay(b) { const w = b.max[0] - b.min[0], h = b.max[1] - gy(b), d = b.max[2] - b.min[2]; put('town', 'hay', mid(b), b.max[1] - h, hash(b.min[0], b.min[2]) < 0.5 ? 0 : H, [w / 2.02, h / 1.39, d / 2.02], null, isle ? 220 : 0); },
     log(b) { const [L, h, W, ax] = dims(b); if (h < 1) return fit('town', 'logb', b, 3, 0.5, 0.5); const n = Math.round(L), k = L / n; for (let i = 0; i < n; i++) put('town', 'pal', ax ? [b.min[0] + (i + 0.5) * k, mid(b)[1]] : [mid(b)[0], b.min[2] + (i + 0.5) * k], b.max[1] - 3, (ax ? 0 : H) + (hash(b.min[0] + i, b.min[2]) < 0.5 ? PI : 0), [k, 0.96 + 0.06 * hash(i, b.min[0]), W / 0.5]); },
     shelf(b) { fit('civic', 'rack', b, 4.5, 3.04, 1, null, isle ? 130 : 0); }, shelfLow(b) { fit('civic', 'gond', b, 4, 1.1, 0.8, null, 90); },
@@ -142,6 +143,14 @@ export function placer(props, boxes, o = {}) {
     spire(d) { put('town', 'spire', [d.x, d.z], d.y, 0, [d.r / 4.6, d.h / 4.5, d.r / 4.6], 0x4a6a86); },
     deco(d) {
       if (d.k === 'glassLit' || d.k === 'glass') return true;
+      if (d.k === 'steel' && o.night && d.b[0][4] > 5) return true; // 신호등 기둥 (건물 속에 묻혀 안 보이던 것): 아래 벽걸이 신호등이 대신함
+      if (d.k === 'lanternB') { // 네거리 신호등: 건물 모서리 벽에서 팔이 자기 길 쪽으로 나감. 세로 길은 초록, 가로 길은 빨강
+        for (const b of d.b) {
+          const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2, up = x * z < 0, ry = up ? (x > 0 ? PI : 0) : x > 0 ? H : -H, c = Math.cos(ry), s = Math.sin(ry), G = 0x35ff9a, R = 0xff4030;
+          put('gear', 'sig', [x, z], 0, ry, 1, null, 160); put('gear', 'sigl', [x + 1.9 * c, z - 1.9 * s], up ? 4.76 : 5.4, ry, 1, up ? G : R, 160);
+        }
+        return true;
+      }
       if (d.k === 'lamp') { for (const [x0, y0, z0, x1, y1, z1] of d.b) { const ax = x1 - x0 > z1 - z0; put('civic', 'ceil', [(x0 + x1) / 2, (z0 + z1) / 2], y0, ax ? 0 : H, [Math.max(x1 - x0, z1 - z0) / 1.8, 1, 1]); } return true; }
       if (d.k === 'lanternA') { d.b.forEach(([x0, y0, z0, x1, y1, z1], i) => put('town', 'lant', [(x0 + x1) / 2, (z0 + z1) / 2], y1, 0, 1.1, LANT[i % 3])); return true; }
       return false;

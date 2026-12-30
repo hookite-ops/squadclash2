@@ -11,7 +11,7 @@ function unpack(src, M) { // 압축(정수) 자리값을 실수로 풂
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', a.normal); g.setAttribute('uv', a.uv); if (a.color) g.setAttribute('pm', a.color); g.setIndex(src.index); g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
 }
-function loadSet(id) {
+export function loadSet(id) {
   if (SETS.has(id)) return SETS.get(id);
   const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
   const pr = ld.loadAsync(`assets/props/${id}.glb`).then((g) => {
@@ -60,13 +60,17 @@ function patchLeaf(m, U) { // 나무·풀. 꼭짓점 색 = (그늘, 줄기 흔�
   return m;
 }
 const half = new Map(); // 텍스처 절반 크기 사본 (화질 '중간')
-function shrink(t, k) {
+export function shrink(t, k) { // k 배로 줄인 텍스처 (같은 것은 한 번만 만듦)
   if (!t || k >= 1) return t;
   const key = t.uuid + k; if (half.has(key)) return half.get(key);
   const im = t.image, cv = document.createElement('canvas'); cv.width = Math.max(1, im.width * k); cv.height = Math.max(1, im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-  const n = t.clone(); n.source = new THREE.Source(cv); n.needsUpdate = true; half.set(key, n); return n;
+  const n = t.clone(); n.source = new THREE.TextureSource(cv); n.needsUpdate = true; half.set(key, n); return n;
 }
 
+export function solidMat(S, { quality: q, env, glow = 1 }) { // 묶음 하나를 따로 세울 때 쓰는 재질
+  const k = q === 'high' ? 1 : 0.5, T = S.tex, map = shrink(T.map, k), orm = shrink(T.orm, k);
+  return patch(q === 'low' ? new THREE.MeshLambertMaterial({ map, aoMap: orm }) : new THREE.MeshStandardMaterial({ map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, normalMap: shrink(T.nrm, k), envMap: env || null, envMapIntensity: 0.9 }), { glow: { value: glow } });
+}
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
 const AWAY = new Set(['sky', 'terra']); // 담장 밖 먼 것: 그림자 없음
 const LOD = { low: [0, 0, 26], mid: [0, 15, 60], high: [0, 26, 90] }; // 화질마다 중간·멀리용 모델로 바꾸는 거리 m (반지름 1m 물체 기준)

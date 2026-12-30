@@ -40,6 +40,9 @@ def wheel(x, y, r=33, w=22, hub='gm', ring=True, seg=28, spokes=7, side=1): # �
     if ring: glow(xf(g, M4), 'rim', 'glow_white')
 def grow(sx, sy, sz=1, at=(0, 0, 0)): # 지금 소품에 쌓인 것 모두 늘리기 (얹는 디테일을 붙이기 전에)
     T = Matrix.Translation(at) @ Matrix.Diagonal((sx, sy, sz, 1)) @ Matrix.Translation(-Vector(at)); [xf(o, T) for o in GROUPS[Part.cur]]; [xf(g[3], T) for g in GLOWS if g[0] == Part.cur[0]]
+_fvent, _fgroove = fvent, fgroove # 소품에서는 파인 바닥이 표면 아래로 숨지 않게 깊이를 띄운 높이 안으로 (넘으면 테두리만 보임)
+def fvent(side, u0, v0, u1, v1, r, mat='dark', d=.45, n=8): return _fvent(side, u0, v0, u1, v1, r, mat, min(d, kit.OFF * .9), n)
+def fgroove(side, pts, w=.8, d=.42, *a, **k): return _fgroove(side, pts, w, min(d, kit.OFF * .9), *a, **k)
 def lit(side, txt, u, v, h, mat='glow_amber', fnt='Orbitron', lift=.8, **kw): # 빛나는 글자
     o = ftext(side, txt, u, v, h, 'x', fnt, **kw); [L.remove(o) for L in FLOATS.values() if o in L]; n = Vector(sd(side).n) if hasattr(sd(side), 'n') else Vector(SIDES[side][0]); xf(o, Matrix.Translation(n * lift)); return glow(o, 'txt', mat)
 def decim(o, k): m = o.modifiers.new('d', 'DECIMATE'); m.ratio = k; return o

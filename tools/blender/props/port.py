@@ -22,7 +22,7 @@ def ship():
     def hw(s, z): q = sec(*s)[5:]; return float(np.interp(z, [p[2] for p in q[::-1]], [p[1] for p in q[::-1]]))
     for m, za, zb in (('boot', -20, 14), ('wht', 14, 17), ('hul', 17, 80), ('wht', 80, 82.6), ('hul', 82.6, None)): # 색 띠마다 한 덩어리
         R = []
-        for s in st: z = np.linspace(za, zb if zb is not None else s[3], 5 if m != 'wht' else 2); L = [(s[0], hw(s, q), q) for q in z]; R.append([(x, -y, q) for x, y, q in L] + L[::-1])
+        for s in st: z = np.linspace(za, zb if zb is not None else s[3], 5 if m != 'wht' else 2); L = [(s[0], hw(s, q) + (.35 if m == 'wht' else 0), q) for q in z]; R.append([(x, -y, q) for x, y, q in L] + L[::-1])
         add(loft(R, m, 'hull'))
     for s in (1, -1): # 판 이음선·글씨
         d = Side('F' if s > 0 else 'K'); [fgroove(d, [(x, 26), (x, 80)], .7, .5) for x in range(-320, 541, 62)]; fgroove(d, [(-330, 52), (540, 52)], .6, .5); ftext(d, 'SQUAD LINE', -40, 30, 26, 'inkw', 'Orbitron'); [ftext(d, str(n), 470 if s > 0 else 470, 20 + i * 6, 3.4, 'inkw', 'Orbitron') for i, n in enumerate((86, 90, 94, 98))]

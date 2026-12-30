@@ -3,7 +3,7 @@
 // 정조준하면 모델의 실제 조준점(가늠쇠 야광점·도트 렌즈·조준경 렌즈)과 총열 방향을 화면 한가운데에 맞춘다.
 import * as THREE from './vendor/three.module.js';
 import { WEAPONS } from './shared.js';
-import { loadModel, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, wearSkin, skinNodesOf } from './guns.js';
+import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, wearSkin, skinNodesOf } from './guns.js';
 import { fitParts, loadParts, MOUNT, unfit, mountOf } from './attach.js';
 import { makeDragon, makeDragonFx } from './dragon.js';
 
@@ -140,7 +140,7 @@ export function createFpv(vmScene, onSound = () => {}) {
   async function setWeapon(wi, si = 0, fast = true, parts = null, lv = 1, eq = 0) { // eq: 꺼내서 쏠 수 있을 때까지 초 (주면 꺼내는 동작을 거기에 맞춤)
     const W = WEAPONS[wi]; if (!W) return;
     const req = ++S.req; S.wi = wi; S.ready = false;
-    const id = W.vm2, knife = !!W.melee;
+    const id = W.vm2, knife = !!W.melee; pinGun('fp', id); if (S.id) pinGun('fq', S.id); // 바뀌는 동안은 들고 있던 총도 그대로
     let m; const skey = skinModelId(si, id); // 칼도 구조 스킨 (흑룡 레이저 나이프)
     try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) await loadSkinModel(skey).catch(() => {}); } catch { return; }
     if (req !== S.req) return; // 받는 사이 다른 무기로 바뀜
@@ -155,7 +155,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     S.scr = ammoScreen(S.root, id); if (S.scr && S.scr.n < 0) drawScreen(S.scr, WEAPONS[wi].mag || 0, WEAPONS[wi].mag || 0);
     const fx = skinFx(si), fi = !knife && S.root ? fitParts(S.root, id, wi, parts, { skin: si, lv, bundle: !!(fx && fx.bundle) }) : null; // 파츠 (내장 부품 숨기기·옮기기 포함)
     applySkin(m.scene, si);
-    S.id = id; S.knife = knife; S.clips = m.clips;
+    S.id = id; S.knife = knife; S.clips = m.clips; pinGun('fq', null);
     S.mixer = mixers.get(m.scene) || new THREE.AnimationMixer(m.scene); mixers.set(m.scene, S.mixer);
     S.action = null; S.actName = '';
     S.camRest.copy(S.cam ? S.cam.quaternion : new THREE.Quaternion()).invert();

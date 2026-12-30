@@ -5,7 +5,8 @@ import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
 import { WEAPONS, SKINS } from './shared.js';
-import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, MOUNT } from './attach.js';
+import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, flat, MOUNT } from './attach.js';
+import { shrink } from './props.js';
 
 // 모델마다 잰 값 (총 뼈 'root' 기준, x 오른쪽 · y 총구 방향 · z 위): 오른손·왼손 손바닥, 총구, 조준점(가늠쇠·도트·조준경 렌즈), 크기
 export const FIT = {"hx9":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.1788,0.063],"sight":[-0.0,0.0649,0.0822],"min":[-0.0156,-0.0372,-0.0752],"max":[0.0156,0.1788,0.0856],"sk":"trit_front"},"swarm":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.235,0.063],"sight":[0,0.1038,0.0825],"min":[-0.0156,-0.0372,-0.1221],"max":[0.0156,0.235,0.0856],"sk":"front_trit"},"whisper":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.317,0.062],"sight":[-0.0,0.0708,0.0815],"min":[-0.0159,-0.0372,-0.0752],"max":[0.0159,0.317,0.0837],"sk":"front_trit"},"wasp":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.129,-0.0272],"muzzle":[0,0.284,0.0581],"sight":[0,0.142,0.1056],"min":[-0.0234,-0.1989,-0.1083],"max":[0.0189,0.284,0.1145],"sk":"front_trit"},"mist":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0259,0.116,-0.0092],"muzzle":[0,0.336,0.0601],"sight":[0,0.0326,0.113],"min":[-0.0226,-0.2468,-0.1067],"max":[0.0222,0.336,0.1249],"sk":"dot_lens"},"hammer":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0019,0.2825,0.0135],"muzzle":[0,0.5742,0.0698],"sight":[0,0.548,0.1171],"min":[-0.0326,-0.2509,-0.066],"max":[0.021,0.5742,0.1268],"sk":"front_trit"},"tempest":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.2771,-0.0152],"muzzle":[0,0.42,0.062],"sight":[0,0.0126,0.117],"min":[-0.0264,-0.2399,-0.085],"max":[0.0256,0.42,0.1293],"sk":"dot_lens"},"sentinel":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0013,0.2625,0.0323],"muzzle":[0,0.65,0.062],"sight":[0,0.05,0.12],"min":[-0.0229,-0.2749,-0.099],"max":[0.0229,0.65,0.1448],"sk":"lens_f"},"nightfall":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0007,0.2525,0.0331],"muzzle":[0,0.606,0.062],"sight":[0,0.004,0.119],"min":[-0.0203,-0.2499,-0.1032],"max":[0.0203,0.606,0.1313],"sk":"dot_lens"},"titan":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0047,0.2825,0.0284],"muzzle":[0,0.594,0.0626],"sight":[0,0.404,0.1211],"min":[-0.0196,-0.2619,-0.1061],"max":[0.0196,0.594,0.1308],"sk":"front_trit"},"falcon":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0001,0.2825,0.0344],"muzzle":[0,0.7,0.062],"sight":[0,0.051,0.12],"min":[-0.0224,-0.2749,-0.0811],"max":[0.049,0.7,0.1444],"sk":"lens_f"},"rail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0076,0.3025,0.0253],"muzzle":[0,0.867,0.064],"sight":[0,0.058,0.132],"min":[-0.0287,-0.2809,-0.0927],"max":[0.055,0.867,0.1614],"sk":"lens_f"},"storm":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.3591,-0.0172],"muzzle":[0,0.636,0.064],"sight":[0,0.462,0.1211],"min":[-0.0493,-0.2669,-0.0896],"max":[0.027,0.652,0.1308],"sk":"front_trit"},"blitz":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0199,0.3791,-0.0222],"muzzle":[0,0.664,0.0659],"sight":[0,-0.007,0.129],"min":[-0.0346,-0.2769,-0.112],"max":[0.0346,0.664,0.1418],"sk":"dot_lens"},"razor":{"grip":[0.0308,-0.0013,0.0015],"fore":[0.0308,-0.0013,0.0015],"muzzle":[0,0.0713,0.2281],"sight":null,"min":[-0.0136,-0.0178,-0.083],"max":[0.0136,0.075,0.2294],"sk":""},"punk":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.25,0.0591],"sight":[0,0.228,0.0834],"min":[-0.0186,-0.033,-0.078],"max":[0.0186,0.25,0.086],"sk":"front_trit"},"highnoon":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.236,0.06],"sight":[0,0.217,0.0906],"min":[-0.0194,-0.0305,-0.075],"max":[0.0194,0.2362,0.0928],"sk":"front_trit"},"hail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.003,0.3425,0.0419],"muzzle":[0,0.607,0.0742],"sight":[0,0.47,0.1461],"min":[-0.021,-0.3259,-0.1292],"max":[0.0216,0.607,0.1558],"sk":"trit_front"}};
@@ -14,9 +15,12 @@ const toG = (v) => (v ? [v[0], v[2], -v[1]] : null);
 
 // ── 불러오기 ─────────────────────────────────────────────
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-const cache = {}, loading = {};
-let ENV = null;
+const cache = {}, loading = {}; // 1인칭·무기고: 팔과 동작까지 든 모델
+const lite = {}, liteP = {}; // 3인칭·바닥: 가벼운 모델 (assets/vm/lo)
+let GQ = 'high'; // 화질: 낮으면 텍스처를 줄여 그래픽 메모리를 아낌
+let ENV = null, RD = null;
 export function initGunEnv(renderer) {
+  RD = renderer;
   const pm = new THREE.PMREMGenerator(renderer);
   ENV = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
   for (const k in cache) envOf(cache[k].scene);
@@ -36,14 +40,35 @@ function wearArms(scene, id) {
     g.add(c); bone.add(g);
   }
 }
+const TEX = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'], LRU = [], PIN = {};
+function smaller(root, k) { if (k < 1) root.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.sm) { o.material.userData.sm = 1; for (const t of TEX) if (o.material[t]) o.material[t] = shrink(o.material[t], k); } }); }
+const texK = () => (GQ === 'high' ? 1 : GQ === 'mid' ? 0.5 : 0.25);
+export const pinGun = (k, id) => { PIN[k] = id; }; // 지금 화면에 있는 총 (fp 1인칭 · lk 무기고): 메모리에서 내리지 않음
+function touch(id) { // 자세한 모델은 최근에 든 6개만 메모리에 둠. 내린 것은 다시 들 때 브라우저가 받아 둔 파일에서 읽음
+  let i = LRU.indexOf(id); if (i >= 0) LRU.splice(i, 1); LRU.push(id);
+  for (i = 0; LRU.length > 6 && i < LRU.length;) { const q = LRU[i]; if (!cache[q] || Object.values(PIN).includes(q)) i++; else { LRU.splice(i, 1); drop(q); } }
+}
+function drop(id) {
+  const m = cache[id], seen = new Set(); delete cache[id]; delete loading[id];
+  m.pristine.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); seen.add(BASE.get(o.material) || o.material); });
+  for (const a of seen) { for (const t of TEX) if (a[t]) { a[t].dispose(); const im = a[t].image; if (im && im.close) im.close(); } a.dispose(); for (const [k, c] of MATS) if (k.startsWith(a.uuid)) { c.dispose(); MATS.delete(k); } }
+}
+function loadLite(id) { // 가벼운 모델. 없으면 원래 모델로
+  if (lite[id]) return Promise.resolve(lite[id]);
+  return liteP[id] || (liteP[id] = loader.loadAsync(`assets/vm/lo/${id}.glb`).then((g) => {
+    const root = g.scene.getObjectByName('root'); root.traverse((o) => { if (o.isMesh) { flat(o); o.frustumCulled = o.castShadow = o.receiveShadow = false; } }); envOf(root); smaller(root, GQ === 'low' ? 0.5 : 1); noteRest(root);
+    return (lite[id] = { pristine: root });
+  }).catch((e) => { console.warn('가벼운 무기 모델을 못 불러옴', id, e); delete liteP[id]; return loadModel(id); }));
+}
 export function loadModel(id) {
+  touch(id);
   if (cache[id]) return Promise.resolve(cache[id]);
   if (loading[id]) return loading[id];
-  loading[id] = Promise.all([loader.loadAsync(`assets/vm/${id}.glb`), loadArms()]).then(([g]) => {
+  loading[id] = Promise.all([loader.loadAsync(`assets/vm/${id}.glb`), loadArms()]).then(async ([g]) => {
     const scene = g.scene; wearArms(scene, id);
-    scene.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; } });
-    envOf(scene);
-    scene.traverse((o) => { if (o.isMesh && /_mat$/.test(o.material.name || '')) o.material.userData.ps = SKIN_K * o.scale.x; }); // 스킨 무늬 크기: 총마다 다르지 않게 실제 길이로 맞춤
+    scene.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (/_mat$/.test(o.material.name || '')) flat(o); } });
+    envOf(scene); smaller(scene, texK());
+    for (const o of texOf(scene)) { RD.initTexture(o); await new Promise((r) => setTimeout(r, 16)); } // 큰 텍스처를 한 장씩 미리 올려 둠 (총을 꺼낼 때 끊기지 않게)
     const clips = {}; for (const c of g.animations) clips[c.name] = c;
     // 3인칭·무기고용 총은 동작이 묻기 전의 원본(root 아래 부품만)에서 복제
     const src = FIT[id] && FIT[id].knife ? scene : scene.getObjectByName('root');
@@ -54,11 +79,12 @@ export function loadModel(id) {
   }).catch((e) => { console.warn('무기 모델을 못 불러옴', id, e); delete loading[id]; throw e; });
   return loading[id];
 }
+function texOf(root) { const S = new Set(); root.traverse((o) => { if (o.isMesh && /_mat$/.test(o.material.name || '')) for (const t of TEX) if (o.material[t]) S.add(o.material[t]); }); return S; }
 export const modelReady = (id) => !!cache[id];
-export function preloadGuns(ids) { // 차례로 받아 둠 (한꺼번에 받으면 첫 화면이 늦어짐)
-  let p = Promise.resolve();
-  for (const id of ids) p = p.then(() => loadModel(id).catch(() => {}));
-  return p;
+export async function preloadGuns(ids, near = 3) { // 차례로 받아 둠 (한꺼번에 받으면 첫 화면이 늦어짐): 처음 쓸 near 개는 바로 쓰게, 나머지는 파일만 받아 두고 들 때 풂
+  const L = [...new Set(ids)];
+  for (const id of L.slice(0, near)) await loadModel(id).catch(() => {});
+  for (const id of L) { await loadLite(id).catch(() => {}); if (!cache[id]) await fetch(`assets/vm/${id}.glb`).then((r) => r.arrayBuffer()).catch(() => {}); }
 }
 
 // ── 스킨 ─────────────────────────────────────────────────
@@ -130,8 +156,8 @@ function skinMat(m, si) {
   const k = SKDEF[SKINS[si].id] || SKDEF.std, U = uniformsOf(si);
   cm = m.clone(); cm.metalness = k.metal ?? m.metalness; cm.roughness = k.rough ?? m.roughness;
   cm.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U, { uPS: { value: m.userData.ps || 1 } });
-    sh.vertexShader = 'uniform float uPS;\nvarying vec3 vSkinP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinP = position * uPS;');
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vSkinP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvSkinP = position * ${SKIN_K.toFixed(2)};`);
     sh.fragmentShader = GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = skinCol(diffuseColor.rgb, vSkinP);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += skinGlow(vSkinP);');
@@ -213,7 +239,7 @@ export function tickSkins(t) { T.value = t; PULSE.value *= 0.92; }
 export function pulseSkin(k = 1) { PULSE.value = Math.max(PULSE.value, k); }
 export function skinFire(k = 0.35) { PULSE.value = Math.min(1.2, PULSE.value + k * 0.3); }
 export function setGunAds() {}
-export function setGunQuality() {}
+export function setGunQuality(q) { GQ = q; } // 불러오기 전에 정함
 // 스킨의 궤적·총구 불꽃 색과 효과 종류 (전작과 같은 표)
 const FX_FREE = { desert: { tracer: 0xffd08a, flash: 0xffb45a }, forest: { tracer: 0xbfff8a, flash: 0xd9ff9a }, urban: { tracer: 0xdfe8f2, flash: 0xfff0d0 } };
 const FX = {
@@ -233,7 +259,7 @@ export function skinFx(skin) { const id = SKINS[skin] && SKINS[skin].id; return 
 
 // ── 3인칭·무기고용 총 ─────────────────────────────────────
 // 바로 돌려주고, 모델이 아직 없으면 다 받는 대로 채운다. grip·fore·muzzle·sight 는 총 묶음 기준 [x, y, z] (총구 -Z)
-export function makeGun(wi, skin = 0, parts = null, lv = 1) {
+export function makeGun(wi, skin = 0, parts = null, lv = 1, hi = false) { // hi: 무기고처럼 크게 보는 곳은 1인칭과 같은 모델
   const W = WEAPONS[wi] || WEAPONS[1], id = W.vm2, f = FIT[id] || FIT.hx9;
   const group = new THREE.Group(), inner = new THREE.Group(); group.add(inner);
   const conv = f.knife ? (v) => v : toG;
@@ -266,7 +292,7 @@ export function makeGun(wi, skin = 0, parts = null, lv = 1) {
     };
     if (key && !skinModelReady(key)) { applySkin(cl, skin); loadSkinModel(key).then(go, go); } else go();
   }; // 총구 불꽃 모델은 숨김 (3인칭 불꽃은 avatar.js 의 그림)
-  if (cache[id]) fill(cache[id]); else if (id) loadModel(id).then(fill, () => resolve(info));
+  const have = hi ? cache[id] : lite[id]; if (have) { if (hi) touch(id); fill(have); } else if (id) (hi ? loadModel : loadLite)(id).then(fill, () => resolve(info));
   return info;
 }
 // 모델 크기 (모델을 아직 못 받았어도 잰 값으로)

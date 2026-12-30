@@ -1,6 +1,7 @@
 // SQUAD CLASH — 멀티플레이 FPS 서버: 폭탄전·팀 데스매치·생존전 (정적 파일 + WebSocket 한 프로세스)
 import http from 'node:http';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -136,7 +137,7 @@ function loadFile(rel) {
     const raw = fs.readFileSync(full);
     const ext = path.extname(full);
     const text = ['.html', '.js', '.css', '.json', '.svg', '.bin'].includes(ext); // .bin: 총 모델 (압축이 잘 됨)
-    entry = { raw, gz: text ? zlib.gzipSync(raw) : null, type: MIME[ext] || 'application/octet-stream', vendor: rel.startsWith('vendor/') };
+    entry = { raw, gz: text ? zlib.gzipSync(raw) : null, type: MIME[ext] || 'application/octet-stream', vendor: rel.startsWith('vendor/'), tag: crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20) };
   } catch { entry = null; }
   cache.set(rel, entry);
   return entry;
@@ -168,6 +169,8 @@ const server = http.createServer((req, res) => {
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('없는 페이지'); }
   const gz = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
   const head = { 'content-type': f.type, 'cache-control': f.vendor ? 'public, max-age=604800' : 'no-cache' };
+  head.etag = `W/"${f.tag}"`; // 다시 왔을 때 바뀌지 않은 파일(모델·텍스처)은 받지 않음
+  if (String(req.headers['if-none-match'] || '').includes(f.tag)) { res.writeHead(304, head); return res.end(); }
   if (gz) head['content-encoding'] = 'gzip';
   res.writeHead(200, head);
   res.end(gz ? f.gz : f.raw);

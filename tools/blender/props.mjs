@@ -1,7 +1,7 @@
 // 구운 맵 소품 묶음 → assets/props/<묶음>.glb. node props.mjs <구운 폴더> <assets 폴더> <묶음> [가까이 오차 m] [중간 오차 m] (멀리는 그 3.4배)
 // 노드 = 소품 이름 (중간 거리 @lo, 멀리 @far). 한 소품 = 메시 하나. 색 자리(COLOR_0): rgb = 스스로 빛나는 색, a = 인스턴스 색을 입힐 곳
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
-import { io, matOf, finish } from './assemble.mjs';
+import { io, matOf, finish } from './assemble.mjs'; import { Atlas, texel } from './lod.mjs';
 const req = createRequire(path.join(process.env.GT || process.cwd(), 'x.js')), imp = (n) => import(pathToFileURL(req.resolve(n))); const { Document } = await imp('@gltf-transform/core'); const { MeshoptSimplifier: MS } = await imp('meshoptimizer'); await MS.ready;
 const [dir, assets, id] = process.argv.slice(2), info = JSON.parse(fs.readFileSync(`${dir}/p_${id}.json`)), src = await io.read(`${dir}/p_${id}_mesh.glb`), U = info.unit || .01, [e1 = U * .2, e2 = U * 3] = process.argv.slice(5);
 const hex = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
@@ -17,15 +17,17 @@ for (const n of src.getRoot().listNodes()) {
     for (const i of I) o.idx.push(i + b0);
   }
 }
+const UVK = +(process.env.UVK || .5);
 function simp(d, err, flags) {
   const pos = Float32Array.from(d.pos), n = pos.length / 3, W = 9, at = new Float32Array(n * W); for (let i = 0; i < n; i++) at.set([d.nor[i * 3], d.nor[i * 3 + 1], d.nor[i * 3 + 2], d.uv[i * 2], d.uv[i * 2 + 1], ...d.pm.slice(i * 4, i * 4 + 4)], i * W);
-  let I = Uint32Array.from(d.idx); const sc = MS.getScale(pos, 3); [I] = MS.simplifyWithAttributes(I, pos, 3, at, W, [.3, .3, .3, 1, 1, 1, 1, 1, 1], null, 12, err / sc, flags);
+  let I = Uint32Array.from(d.idx); const sc = MS.getScale(pos, 3), uw = UVK * texel(d) / sc; [I] = MS.simplifyWithAttributes(I, pos, 3, at, W, [.3, .3, .3, uw, uw, 1, 1, 1, 1], null, 12, err / sc, flags); // 무늬가 미끄러지는 거리도 모양 오차처럼 잼
   const map = new Map(), o = { pos: [], nor: [], uv: [], pm: [], idx: [] }; for (const v of I) { let k = map.get(v); if (k === undefined) { k = map.size; map.set(v, k); for (const [q, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['pm', 4]]) for (let j = 0; j < w; j++) o[q].push(d[q][v * w + j]); } o.idx.push(k); } return o;
 }
+const AT = new Atlas(); for (const d of Object.values(P)) d.at = AT.add({ pos: d.pos, uv: d.uv, idx: d.idx }); // 무늬 조각 지도
 const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('props'), mat = await matOf(doc, dir, 'p_' + id, 'body', { qc: 82, qr: 78 }), log = []; let last = 0;
 for (const [b, d0] of Object.entries(P)) for (const [tag, err, fl] of [['', +e1, []], ['@lo', +e2, ['Permissive', 'Prune']], ['@far', +e2 * 3.4, ['Permissive', 'Prune']]]) {
-  const d = simp(d0, err * ((info.err || {})[b] || (info.err || {})['*'] || 1), fl), a = (ty, v, norm) => doc.createAccessor().setType(ty).setArray(v).setNormalized(!!norm).setBuffer(buf); if (!d.idx.length || (tag === '@far' && d.idx.length > last * .72)) continue; last = d.idx.length;
+  const d = simp(d0, err * ((info.err || {})[b] || (info.err || {})['*'] || 1), fl), a = (ty, v, norm) => doc.createAccessor().setType(ty).setArray(v).setNormalized(!!norm).setBuffer(buf); if (!d.idx.length || (tag === '@far' && d.idx.length > last * .72)) continue; last = d.idx.length; const nf = tag ? AT.fix(d0.at, d) : 0;
   const p = doc.createPrimitive().setMaterial(mat).setAttribute('POSITION', a('VEC3', Float32Array.from(d.pos))).setAttribute('NORMAL', a('VEC3', Float32Array.from(d.nor))).setAttribute('TEXCOORD_0', a('VEC2', Float32Array.from(d.uv))).setAttribute('COLOR_0', a('VEC4', Uint8Array.from(d.pm, (v) => Math.round(v * 255)), true)).setIndices(a('SCALAR', Uint32Array.from(d.idx)));
-  sc.addChild(doc.createNode(b + tag).setMesh(doc.createMesh(b + tag).addPrimitive(p))); log.push(`${b}${tag} ${d.idx.length / 3}`);
+  sc.addChild(doc.createNode(b + tag).setMesh(doc.createMesh(b + tag).addPrimitive(p))); log.push(`${b}${tag} ${d.idx.length / 3}${nf ? `(${nf})` : ''}`);
 }
 fs.mkdirSync(`${assets}/props`, { recursive: true }); const r = await finish(doc, `${assets}/props/${id}.glb`, { volume: 'mesh' }); console.log(`${id}.glb ${r.kb}KB ·`, log.join(' · '));

@@ -33,6 +33,12 @@ const pt = (a) => V(a[0], a[2], -a[1]); // 파츠 표식 [x,u,v] → 파츠 모�
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 let LIB = null, LIBP = null, ENVF = () => null, MAT_MAIN = null, MAT_SKIN = null, MAT_LENS = null, GLOW_SRC = null;
 const GLOWS = new Map(), BOX = {};
+const FLAT = new WeakSet();
+export function flat(o) { // 압축(정수) 자리값을 실제 길이(m)로 풂 → 스킨 무늬 크기가 메시마다 달라지지 않음
+  const g = o.geometry, s = o.scale; if (s.x === 1 && s.y === 1 && s.z === 1) return;
+  if (!FLAT.has(g)) { const a = g.attributes.position, f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i) * s.x; f[i * 3 + 1] = a.getY(i) * s.y; f[i * 3 + 2] = a.getZ(i) * s.z; } g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.boundingBox = g.boundingSphere = null; FLAT.add(g); }
+  s.set(1, 1, 1);
+}
 export function loadParts(envFn) {
   if (envFn) ENVF = envFn;
   if (LIBP) return LIBP;
@@ -40,7 +46,7 @@ export function loadParts(envFn) {
     const lib = {};
     for (const o of g.scene.children) if (o.name.startsWith('p_')) {
       lib[o.name.slice(2)] = o;
-      o.traverse((m) => { if (!m.isMesh) return; m.frustumCulled = false; const n = m.material && m.material.name; if (n === 'parts_plain') { MAT_MAIN = m.material; MAT_MAIN.userData.ps = 4.2 * m.scale.x; } else if (n === 'pt_glow') GLOW_SRC = m.material; });
+      o.traverse((m) => { if (!m.isMesh) return; m.frustumCulled = false; flat(m); const n = m.material && m.material.name; if (n === 'parts_plain') MAT_MAIN = m.material; else if (n === 'pt_glow') GLOW_SRC = m.material; });
     }
     MAT_LENS = new THREE.MeshStandardMaterial({ name: 'pt_glass', color: 0xa8d8ff, metalness: 0, roughness: 0.08, transparent: true, opacity: 0.1, depthWrite: false, emissive: 0x1d4f6a, emissiveIntensity: 0.12, envMapIntensity: 0.35 });
     MAT_SKIN = MAT_MAIN.clone(); MAT_SKIN.name = 'parts_mat'; // 파츠 스킨(Lv.3): 총 스킨 무늬가 입혀지는 재질

@@ -2,13 +2,14 @@
 import * as THREE from './vendor/three.module.js';
 import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
 import { dressOp, tickOps, opDraw } from './operators.js';
-import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId } from './guns.js';
+import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId, pinGun } from './guns.js';
 import { createFpv } from './fpv.js';
 import { makeDragon, makeDragonFx, isDragonSkin } from './dragon.js';
 import { tickParts } from './attach.js';
 import { paintTex, isPaint, initPaintEditor, paintUI } from './paint.js';
 import { makeRig, rigHold, rigShot, rigFlinch, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
 import { loadRobot } from './robot.js';
+import { gear, dropGear, setGearQuality } from './gear.js';
 import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sfxTone, sfxImpact as playImpact, sfxWhiz, sfxReload, sfxUI, setAmbient, engineSound, sfxSkin, sfxSample } from './audio.js';
 import { initFx, flashTex, addTracer, hole, clearHoles, spark, emitSpark, emitChip, puff, lightFlash, explode, addSmoke, clearSmokes, smokes, glow, shock, updateFx as tickFx } from './fx.js';
 import { buildWorld, blobShadow, MOODS, setWorldQuality } from './world.js';
@@ -38,6 +39,7 @@ renderer.autoClear = false;
 renderer.info.autoReset = false; // 한 프레임에 그린 양을 모두 더해서 셈 (frame 에서 직접 초기화)
 renderer.toneMapping = TONE; // 밝은 곳이 하얗게 날아가지 않고 부드럽게 눌림
 setGunQuality(gfx);
+setGearQuality(gfx);
 initGunEnv(renderer);
 loadRobot(); // 휴머노이드 로봇 몸 모델 (robot.js) — 메뉴에 있는 동안 받아 둠
 setWorldQuality(gfx, renderer);
@@ -128,11 +130,8 @@ resize();
 
 // ───────────── 캐릭터 ─────────────
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
-const darkMat = lam(0x23262c), skinMat = lam(0xe9bf99), uniMat = lam(0x4a4f45), strapMat = lam(0x2f3338);
 const teamMat = TEAM_COL.map((c) => lam(c));
-const teamDark = TEAM_COL.map((c) => lam(new THREE.Color(c).multiplyScalar(0.62)));
-const brMat = BR_COL.map((c) => lam(c)), brDark = BR_COL.map((c) => lam(new THREE.Color(c).multiplyScalar(0.62)));
-const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
+const brMat = BR_COL.map((c) => lam(c));
 
 function nameSprite(text, team) {
   const cv = document.createElement('canvas');
@@ -228,11 +227,11 @@ function buildSites() { // 맵이 바뀌면 다시 만든다
 }
 buildSites();
 const bombMesh = new THREE.Group();
-const bombLight = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
-bombLight.position.set(0.09, 0.2, 0);
+const bombLight = gear('bombL'); // 깜빡이는 빨간 등
+bombLight.position.set(0.09, 0.179, 0);
 const bombTag = labelSprite('폭탄', '#ff5a4d', 0.9);
 bombTag.position.y = 1.5;
-bombMesh.add(box(0.36, 0.16, 0.24, darkMat, 0, 0.08, 0), box(0.2, 0.05, 0.12, lam(0xc8a24a), -0.04, 0.18, 0), bombLight, bombTag);
+bombMesh.add(gear('bomb'), bombLight, bombTag);
 bombMesh.visible = false;
 scene.add(bombMesh);
 
@@ -405,8 +404,11 @@ function whiz(a, e) { // 적의 총알이 귀 옆을 스치면 휙 소리
   me.shake = Math.max(me.shake, 0.08 + k * 0.1);
 }
 const nadeMeshes = new Map(), dropMeshes = new Map();
-const nadeGeo = new THREE.SphereGeometry(0.09, 10, 8);
-const nadeMats = [lam(0x44552f), lam(0x8d939a), lam(0xe6e6e6)];
+const NADE_GEAR = ['frag', 'smoke', 'flash'];
+function makeNade(k) { const g = gear(NADE_GEAR[k]); g.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); return g; }
+function spinNade(ms, v, dt) { // 날아가는 동안 구름: 빠를수록 빨리 돎
+  const s = v * dt * 3.2; ms.rotation.x += s; ms.rotation.z += s * 0.45;
+}
 
 // ───────────── 생존전: 안전 구역 벽 · 낙하산 · 바닥 아이템 ─────────────
 const zoneTex = (() => {
@@ -421,27 +423,18 @@ const zoneTex = (() => {
 const zoneWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), new THREE.MeshBasicMaterial({ map: zoneTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false }));
 zoneWall.visible = false; zoneWall.renderOrder = 3; zoneWall.frustumCulled = false;
 scene.add(zoneWall);
-function makeChute(col) { // 낙하산: 반구 덮개와 줄
-  const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.3), new THREE.MeshLambertMaterial({ color: col, side: THREE.DoubleSide }));
-  top.scale.y = 0.6; top.position.y = 3.6;
-  g.add(top);
-  const lm = new THREE.LineBasicMaterial({ color: 0xdddddd });
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(Math.cos(a) * 2.5, 3.75, Math.sin(a) * 2.5)]), lm)); }
-  return g;
-}
-const myChute = makeChute(0xffd23f);
+const makeChute = (col) => gear('chute', col, 40); // 낙하산: 덮개와 줄 (아래 줄 끝이 어깨 높이)
+const myChute = new THREE.Group(); // 내 낙하산. 모델은 생존전에 들어갈 때 붙임 (brGear)
 myChute.visible = false; scene.add(myChute);
-const medMat = lam(0xf2f2f2), medRed = lam(0xd83a3a), vestMat = lam(0x3f6fb0), vestMat2 = lam(0x25446e);
 function lootMesh(it) {
   const g = new THREE.Group();
   let ringCol = 0xffffff;
   if (it.k === 0) {
     const gun = makeGun(it.v).group; gun.rotation.z = Math.PI / 2; gun.position.y = 0.07; gun.scale.setScalar(1.3); g.add(gun);
     const pr = WEAPONS[it.v].price; ringCol = pr >= 2900 ? 0xffb02e : pr >= 1600 ? 0xb07cff : pr >= 900 ? 0x5ab8ff : 0xe8edf3;
-  } else if (it.k === 1) { g.add(box(0.46, 0.5, 0.2, it.v >= 50 ? vestMat2 : vestMat, 0, 0.3, 0), box(0.14, 0.14, 0.2, it.v >= 50 ? vestMat2 : vestMat, -0.17, 0.6, 0), box(0.14, 0.14, 0.2, it.v >= 50 ? vestMat2 : vestMat, 0.17, 0.6, 0)); ringCol = 0x7fc0ff; }
-  else if (it.k === 2) { const m = new THREE.Mesh(nadeGeo, nadeMats[it.v]); m.scale.setScalar(1.6); m.position.y = 0.16; g.add(m); ringCol = 0xd0d6dd; }
-  else { g.add(box(0.42, 0.26, 0.3, medMat, 0, 0.14, 0), box(0.2, 0.02, 0.07, medRed, 0, 0.28, 0), box(0.07, 0.02, 0.2, medRed, 0, 0.28, 0)); ringCol = 0x4ade80; }
+  } else if (it.k === 1) { const v = gear(it.v >= 50 ? 'vestB' : 'vestA'); v.rotation.y = Math.PI; g.add(v); ringCol = 0x7fc0ff; }
+  else if (it.k === 2) { const m = gear(NADE_GEAR[it.v]); m.scale.setScalar(1.6); m.position.y = 0.17; m.rotation.y = Math.PI; g.add(m); ringCol = 0xd0d6dd; }
+  else { const m = gear('med'); m.rotation.y = Math.PI; g.add(m); ringCol = 0x4ade80; }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.55, 20), new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6, 1, true), new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -452,19 +445,28 @@ function lootMesh(it) {
   return g;
 }
 // 탈것 (사륜차)
-const carBody = [lam(0x9aa34a), lam(0xb85c38), lam(0x4a7fa8), lam(0xd9d2c0)], carDark = lam(0x202327), carTire = lam(0x151617), carSeat = lam(0x4a3626), carLamp = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
-function makeCar(id) {
-  const g = new THREE.Group(), b = carBody[id % carBody.length];
-  g.rotation.order = 'YXZ';
-  g.add(box(1.7, 0.35, 3.3, b, 0, 0.62, 0), box(1.5, 0.3, 1.0, b, 0, 0.92, -1.1), box(1.7, 0.12, 0.5, carDark, 0, 0.5, -1.72), box(1.7, 0.12, 0.4, carDark, 0, 0.5, 1.7));
-  g.add(box(0.5, 0.5, 0.55, carSeat, -0.42, 1.0, 0.3), box(0.5, 0.5, 0.55, carSeat, 0.42, 1.0, 0.3), box(1.4, 0.5, 0.5, b, 0, 0.95, 1.25));
-  for (const x of [-0.8, 0.8]) for (const z of [-0.4, 1.0]) g.add(box(0.07, 1.0, 0.07, carDark, x, 1.3, z));
-  g.add(box(1.67, 0.07, 1.47, carDark, 0, 1.82, 0.3), box(0.07, 0.07, 1.4, carDark, -0.8, 1.82, 0.3));
-  for (const x of [-0.5, 0.5]) g.add(box(0.26, 0.14, 0.05, carLamp, x, 0.86, -1.63));
-  for (const x of [-0.92, 0.92]) for (const z of [-1.1, 1.15]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12), carTire); w.rotation.z = Math.PI / 2; w.position.set(x, 0.42, z); g.add(w); }
-  g.add(box(0.4, 0.04, 0.4, carDark, -0.42, 1.25, -0.25)); // 운전대
+const CAR_COL = [0x9aa34a, 0xc05a32, 0x4a86b8, 0xe4ded0];
+function makeCar(id) { // 차체 하나와 바퀴 넷. 바퀴 = 꺾이는 축(앞바퀴) 안에 구르는 바퀴
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(gear('buggy', CAR_COL[id % CAR_COL.length], 22));
+  g.userData.wh = [];
+  for (const x of [-0.92, 0.92]) for (const z of [-1.1, 1.15]) { const ax = new THREE.Group(), w = gear('bwh', null, 18), side = new THREE.Group(); side.rotation.y = x < 0 ? Math.PI : 0; side.add(w); ax.add(side); ax.position.set(x, 0.42, z); g.add(ax); g.userData.wh.push({ ax, w, dir: x < 0 ? 1 : -1, front: z < 0 }); }
   scene.add(g);
   return g;
+}
+const SEAT = new THREE.Vector3(0, 0.25, 0); // 운전석: 엉덩이가 방석에 닿는 높이
+let myRig = null; // 차를 모는 내 모습 (차 뒤에서 따라가는 시점이라 보임)
+function driverRig(dt) {
+  if (!car.id || !me.alive || matchEnded) { if (myRig) myRig.g.visible = false; return null; }
+  if (!myRig) { if (lastJoin && isPaint(lastJoin.paint) && !paints.has(myId)) paints.set(myId, lastJoin.paint); myRig = makeAvatar({ id: myId, name: '', team: 0, ci: myId % BR_COL.length, op: myOp }); myRig.tag.visible = myRig.mark.visible = myRig.shadow.visible = false; }
+  myRig.g.visible = true; animRig(myRig, dt, { speed: 0, seated: true, pitch: 0 });
+  return myRig;
+}
+function dropCar(v) { scene.remove(v.g); dropGear(v.g); }
+function rollWheels(v, dt) { // 움직인 거리만큼 바퀴를 굴리고, 도는 만큼 앞바퀴를 꺾음
+  const m = v.mv || (v.mv = { x: v.x, z: v.z, yaw: v.yaw, st: 0 }), ds = (v.x - m.x) * -Math.sin(v.yaw) + (v.z - m.z) * -Math.cos(v.yaw); let dy = (v.yaw - m.yaw) % (Math.PI * 2); if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2;
+  m.x = v.x; m.z = v.z; m.yaw = v.yaw; if (Math.abs(ds) > 4) return;
+  if (Math.abs(ds) > 0.004) m.st += (clamp(Math.atan((2.25 * dy) / ds), -0.5, 0.5) - m.st) * Math.min(1, dt * 9);
+  for (const w of v.g.userData.wh) { w.w.rotation.x += (w.dir * ds) / 0.42; if (w.front) w.ax.rotation.y = m.st; }
 }
 function syncVehs(list) {
   const seen = new Set();
@@ -474,16 +476,17 @@ function syncVehs(list) {
     if (!v) { v = { g: makeCar(a[0]), x: a[1], y: a[2], z: a[3], yaw: a[4], driver: 0 }; vehs.set(a[0], v); }
     v.tx = a[1]; v.ty = a[2]; v.tz = a[3]; v.tyaw = a[4]; v.driver = a[5];
   }
-  for (const [id, v] of vehs) if (!seen.has(id)) { scene.remove(v.g); vehs.delete(id); }
+  for (const [id, v] of vehs) if (!seen.has(id)) { dropCar(v); vehs.delete(id); }
 }
-function clearVehs() { for (const v of vehs.values()) scene.remove(v.g); vehs.clear(); car.id = 0; nearVeh = null; }
+function clearVehs() { for (const v of vehs.values()) dropCar(v); vehs.clear(); car.id = 0; nearVeh = null; }
 function updateVehs(dt) {
-  nearVeh = null; let nd = 3.8;
+  nearVeh = null; let nd = 3.8; const mine = driverRig(dt);
   for (const [id, v] of vehs) {
     if (id === car.id) { v.x = me.x; v.y = me.y; v.z = me.z; v.yaw = car.yaw; }
     else {
-      const k = Math.min(1, dt * 12);
-      v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k; v.z += (v.tz - v.z) * k;
+      const k = Math.min(1, dt * 12), o = v.driver && others.get(v.driver);
+      if (o && o.alive && o.buf.length) { v.x = o.x; v.y = o.y; v.z = o.z; } // 누가 몰면 그 사람 자리에 맞춤 (맞는 자리와 보이는 자리가 같게)
+      else { v.x += (v.tx - v.x) * k; v.y += (v.ty - v.y) * k; v.z += (v.tz - v.z) * k; }
       let dy = (v.tyaw - v.yaw) % (Math.PI * 2); if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2;
       v.yaw += dy * k;
       if (!v.driver && me.alive && !car.id) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < nd && Math.abs(v.y - me.y) < 2.5) { nd = d; nearVeh = v; } }
@@ -491,7 +494,9 @@ function updateVehs(dt) {
     const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); // 땅 기울기에 맞춰 차체를 기울임
     const pitch = Math.atan2(groundAt(v.x + fx * 1.3, v.z + fz * 1.3) - groundAt(v.x - fx * 1.3, v.z - fz * 1.3), 2.6), roll = Math.atan2(groundAt(v.x - fz * 0.9, v.z + fx * 0.9) - groundAt(v.x + fz * 0.9, v.z - fx * 0.9), 1.8);
     v.g.position.set(v.x, v.y, v.z); v.g.rotation.set(pitch, v.yaw, roll);
+    const d = id === car.id ? mine : v.driver ? others.get(v.driver) : null; if (d && d.g.visible) { d.g.position.copy(SEAT).applyEuler(v.g.rotation).add(v.g.position); d.g.rotation.copy(v.g.rotation); } // 차와 함께 기울어짐
     v.g.visible = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 260;
+    if (v.g.visible) rollWheels(v, dt);
   }
 }
 // 차 몰기: 이동 조작 앞뒤 = 가속·후진, 좌우 = 방향
@@ -514,10 +519,13 @@ function driveCar(dt) {
 }
 // 보급 상자
 const crate = new THREE.Group();
+function brGear() { // 생존전에서만 쓰는 모델은 그때 받음
+  if (myChute.children.length) return;
+  myChute.add(makeChute(0xffd23f)); crate.add(gear('supc', null, 30));
+  const ch = makeChute(0xe04a3a); ch.scale.setScalar(1.5); ch.position.y = -0.6; crate.userData.chute.add(ch);
+}
 {
-  const cm = lam(0x3f6b52), cs = lam(0xd9a52a);
-  crate.add(box(1.5, 1.2, 1.5, cm, 0, 0.6, 0), box(1.56, 0.16, 1.56, cs, 0, 0.3, 0), box(1.56, 0.16, 1.56, cs, 0, 0.9, 0));
-  const ch = makeChute(0xe04a3a); ch.scale.setScalar(1.5); ch.position.y = -0.6; crate.add(ch); crate.userData.chute = ch;
+  crate.userData.chute = new THREE.Group(); crate.add(crate.userData.chute);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 60, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   beam.position.y = 31; crate.add(beam); crate.userData.beam = beam;
   crate.visible = false; scene.add(crate);
@@ -602,7 +610,7 @@ function connect() {
 function onMsg(m) {
   switch (m.t) {
     case 'welcome':
-      mode = m.mode;
+      mode = m.mode; if (mode === 'br') brGear();
       myId = m.id; myTeam = mode === 'br' ? 0 : m.team; killLimit = m.limit; joined = true; matchEnded = false; syncKbLock();
       loadMap(m.map || 0);
       if (Array.isArray(m.sk)) mySk = m.sk.slice();
@@ -672,10 +680,10 @@ function onMsg(m) {
       if (m.n) for (const n of m.n) {
         seen.add(n[0]);
         let ms = nadeMeshes.get(n[0]);
-        if (!ms) { ms = new THREE.Mesh(nadeGeo, nadeMats[n[1]]); scene.add(ms); nadeMeshes.set(n[0], ms); ms.position.set(n[2], n[3], n[4]); }
+        if (!ms) { ms = makeNade(n[1]); scene.add(ms); nadeMeshes.set(n[0], ms); ms.position.set(n[2], n[3], n[4]); }
         ms.userData.to = [n[2], n[3], n[4]];
       }
-      for (const [id, ms] of nadeMeshes) if (!seen.has(id)) { scene.remove(ms); nadeMeshes.delete(id); }
+      for (const [id, ms] of nadeMeshes) if (!seen.has(id)) { scene.remove(ms); dropGear(ms); nadeMeshes.delete(id); }
       seen.clear(); // 바닥에 떨어진 무기
       if (m.d) for (const d of m.d) {
         seen.add(d[0]);
@@ -862,7 +870,7 @@ function onMsg(m) {
     case 'loot':
       if (m.all) { clearLoot(); for (const l of m.all) loot.set(l[0], { k: l[1], v: l[2], x: l[3], y: l[4], z: l[5], mesh: null }); }
       if (m.add) for (const l of m.add) loot.set(l[0], { k: l[1], v: l[2], x: l[3], y: l[4], z: l[5], mesh: null });
-      if (m.rm) for (const id of m.rm) { const it = loot.get(id); if (it) { if (it.mesh) scene.remove(it.mesh); loot.delete(id); } }
+      if (m.rm) for (const id of m.rm) { const it = loot.get(id); if (it) { if (it.mesh) { scene.remove(it.mesh); dropGear(it.mesh); } loot.delete(id); } }
       break;
     case 'veh': // 차에 탔거나(id) 내렸음(0)
       if (m.id) { car.id = m.id; car.at = performance.now(); car.yaw = m.yaw; car.sp = 0; me.x = m.x; me.z = m.z; me.y = groundAt(me.x, me.z); me.yaw = m.yaw; me.pitch = -0.25; setScope(false); if (me.crouch) toggleCrouch(); sfxTone(110, 0.25, 0.14, 'sawtooth', 160); }
@@ -1020,7 +1028,7 @@ function hitBurst(x, y, z) {
   for (let i = 0; i < 3; i++) spark(x + (Math.random() - 0.5) * 0.3, y + (Math.random() - 0.5) * 0.3, z + (Math.random() - 0.5) * 0.3, 0.22 + Math.random() * 0.2, 0xffd890, 0.12);
   emitChip([x, y, z], [0, 0.4, 0], 5, 2.2, 0xe9e4da, 0.4, 9, 1); puff([x, y, z], [0, 0.5, 0], 0xd8d2c8, 0.5, 0.3, 0.35);
 }
-function clearLoot() { for (const it of loot.values()) if (it.mesh) scene.remove(it.mesh); loot.clear(); nearLoot = null; }
+function clearLoot() { for (const it of loot.values()) if (it.mesh) { scene.remove(it.mesh); dropGear(it.mesh); } loot.clear(); nearLoot = null; }
 function loadMap(i) { // 다른 맵으로 바꾸기
   if (MAPS[i] && MAPS.indexOf(MAPS[i]) === curMap) return;
   curMap = MAPS[i] ? i : 0;
@@ -1264,8 +1272,8 @@ function leaveGame() {
   setScope(false); openShop(false);
   for (const id of ['radio', 'board', 'leave', 'net', 'dead', 'hud']) $(id).classList.add('hide');
   for (const o of others.values()) scene.remove(o.g);
-  others.clear(); clearLoot(); clearVehs();
-  for (const ms of nadeMeshes.values()) scene.remove(ms); nadeMeshes.clear();
+  others.clear(); clearLoot(); clearVehs(); if (myRig) { scene.remove(myRig.g); myRig = null; }
+  for (const ms of nadeMeshes.values()) { scene.remove(ms); dropGear(ms); } nadeMeshes.clear();
   for (const g of dropMeshes.values()) scene.remove(g); dropMeshes.clear();
   clearSmokes();
   zoneWall.visible = false; myChute.visible = false; crate.visible = false; bombMesh.visible = false;
@@ -1755,7 +1763,7 @@ function lkBuild() { // 가운데에 띄울 모델
   if (key === lkKey) return;
   lkKey = key;
   if (lkGun) lkGroup.remove(lkGun);
-  const info = makeGun(lkW, lkSkin, myParts[lkW], myLv(lkSkin)), box3 = gunBox(info.group), c = box3.getCenter(new THREE.Vector3()), sz = box3.getSize(new THREE.Vector3());
+  pinGun('lk', WEAPONS[lkW].vm2); const info = makeGun(lkW, lkSkin, myParts[lkW], myLv(lkSkin), true), box3 = gunBox(info.group), c = box3.getCenter(new THREE.Vector3()), sz = box3.getSize(new THREE.Vector3());
   info.group.position.sub(c);
   { const f = skinFx(lkSkin); lkTheme.setHex(f ? f.flash : 0xbfd0e8); lkTint.setRGB(1, 1, 1).lerp(lkTheme, f ? 0.65 : 0.1); }
   lkGun = new THREE.Group(); lkGun.add(info.group); lkGun.userData.len = Math.max(sz.z, sz.y * 1.7, 0.3);
@@ -2171,8 +2179,8 @@ function tryFire(now) {
   if (flash.visible) { vmFlash.color.setHex(myFx.flash); vmFlash.intensity = W.quiet ? 0.5 : 2.4; lightFlash(muzzle[0], muzzle[1], muzzle[2], myFx.flash, W.quiet ? 6 : 24, 13, 0.07); }
   if (!scopeOn) { // 탄피가 오른쪽으로 튀어나감
     let c = casings.find((q) => q.life <= 0);
-    if (!c && casings.length < 10) { c = { m: new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.034), new THREE.MeshStandardMaterial({ color: 0xc89b3c, metalness: 0.6, roughness: 0.4 })), v: [0, 0, 0], life: 0 }; vmScene.add(c.m); casings.push(c); }
-    if (c) { c.m.position.copy(fpv.eject); c.m.rotation.set(0, 0, 0); c.v = [0.9 + Math.random() * 0.6, 1.1 + Math.random() * 0.6, 0.2 + Math.random() * 0.3]; c.life = 0.55; c.m.visible = true; }
+    if (!c && casings.length < 10) { c = { m: new THREE.Group(), v: [0, 0, 0], life: 0 }; c.kinds = ['casR', 'casS'].map((n) => { const q = gear(n); q.rotation.x = -Math.PI / 2; c.m.add(q); return q; }); vmScene.add(c.m); casings.push(c); }
+    if (c) { const sg = W.pellets > 1, k = 0.1 * (W.slot === 'side' ? 0.8 : W.scope || W.cat === 'mg' ? 1.2 : 1); c.kinds.forEach((q, i) => { q.visible = (i === 1) === sg; q.scale.set(k, W.slot === 'side' ? k * 0.7 : k, k); }); c.m.position.copy(fpv.eject); c.m.rotation.set(0, 0, 0); c.v = [0.9 + Math.random() * 0.6, 1.1 + Math.random() * 0.6, 0.2 + Math.random() * 0.3]; c.life = 0.55; c.m.visible = true; }
   }
   sfxShot(me.w, 0.55, 0, 0, 0, !!W.quiet);
   if (myOp && !W.melee && performance.now() - opShotAt > 110) { opShotAt = performance.now(); sfxSample('shot', W.quiet ? 0.1 : 0.2, 0, 0.94 + Math.random() * 0.12); } // 요원 스킨: 총소리에 겹치는 소리
@@ -2219,13 +2227,13 @@ function updateOthers(dt, now) {
       if (o.chute) o.chute.visible = air;
       o.tag.visible = Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 28;
     } else if (o.chute) o.chute.visible = false;
-    o.g.position.set(o.x, o.y, o.z); o.g.rotation.y = o.yaw;
+    o.g.position.set(o.x, o.y, o.z); o.g.rotation.set(0, o.yaw, 0);
     // 움직이는 빠르기 (앞뒤·좌우·위아래) → 걷기·기울임·점프 자세
     const idt = 1 / (dt || 0.016), kv = Math.min(1, dt * 10);
     o.vx += ((o.x - px) * idt - o.vx) * kv; o.vy += ((o.y - py) * idt - o.vy) * kv; o.vz += ((o.z - pz) * idt - o.vz) * kv;
     const sp = Math.hypot(o.vx, o.vz), sy = Math.sin(o.yaw), cy = Math.cos(o.yaw);
     let seated = false;
-    if (vehs.size) for (const v of vehs.values()) if (v.driver === o.id) { seated = true; o.g.position.y = o.y + 0.25; o.g.rotation.y = v.yaw; break; }
+    if (vehs.size) for (const v of vehs.values()) if (v.driver === o.id) { seated = true; break; } // 자리는 updateVehs 에서 차에 맞춤
     const camD = Math.hypot(o.x - camera.position.x, o.z - camera.position.z), far = camD > 120; // 멀리 있는 캐릭터는 자세 계산을 건너뜀
     { // 적: 빨간 윤곽광 (멀수록 진하게) + 보이는 적 머리 위 표식 (0.12초마다 시야를 다시 재고, 연막·섬광 중엔 숨김)
       const foe = mode === 'br' || o.team !== myTeam, k = foe ? clamp(camD / 30, 0.28, 0.85) : 0;
@@ -2241,7 +2249,7 @@ function updateOthers(dt, now) {
     if (!far || !o.posed) { o.posed = true; animRig(o, dt, { speed: seated ? 0 : sp, vf: -sy * o.vx - cy * o.vz, vs: cy * o.vx - sy * o.vz, pitch: o.pitch, crouch: o.c && !seated, air: Math.abs(o.vy) > 2.4 && !(o.chute && o.chute.visible), sprint: sp > 6.3 && now - o.shotAt > 600, seated }); }
     const sc0 = o.prot ? 1.04 : 1;
     o.g.scale.set(sc0, sc0, sc0);
-    if (sp > 2.2 && !o.c && !o.wk) { // 발소리 (걷기·앉기는 소리 없음)
+    if (sp > 2.2 && !o.c && !o.wk && !seated) { // 발소리 (걷기·앉기는 소리 없음)
       o.stepT += dt * sp;
       if (o.stepT > 2.7) { o.stepT = 0; const [v, pan] = heard(o.x, o.z, 22); sfxStep(v * 0.3, pan, SURF); if (DUST && sp > 6 && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 45) puff([o.x, o.y + 0.08, o.z], [-o.vx * 0.08, 0.4, -o.vz * 0.08], DUST, 0.6, 0.5, 0.3); }
     }
@@ -2250,7 +2258,7 @@ function updateOthers(dt, now) {
 let fxHold = false; // 테스트용: 효과를 멈춰 두고 한 걸음씩 넘김
 function updateFx(dt) {
   if (!fxHold) tickFx(dt);
-  for (const ms of nadeMeshes.values()) { const t = ms.userData.to; ms.position.x += (t[0] - ms.position.x) * Math.min(1, dt * 18); ms.position.y += (t[1] - ms.position.y) * Math.min(1, dt * 18); ms.position.z += (t[2] - ms.position.z) * Math.min(1, dt * 18); }
+  for (const ms of nadeMeshes.values()) { const t = ms.userData.to, k = Math.min(1, dt * 18), dx = (t[0] - ms.position.x) * k, dy = (t[1] - ms.position.y) * k, dz = (t[2] - ms.position.z) * k; ms.position.x += dx; ms.position.y += dy; ms.position.z += dz; spinNade(ms, Math.min(12, Math.hypot(dx, dy, dz) / (dt || 0.016)), dt); }
 }
 
 let lastT = performance.now(), lastSend = 0, menuAng = 0, perfT = 0, perfN = 0, perfFrom = 0, perfFast = 0;

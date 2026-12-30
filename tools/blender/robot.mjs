@@ -2,7 +2,7 @@
 // node robot.mjs <구운 폴더> <assets 폴더> <holds.json>   ·   node robot.mjs <구운 폴더> <assets 폴더> --op <요원>
 // 노드 이름 = 마디__재질 (armor 그림이 입혀지는 장갑 · mech 뼈대 · visor · glow). 몸은 선 자세(m, y 위, 앞 -z), 손 마디는 뼈 좌표. 왼쪽은 오른쪽을 뒤집어 만듦
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
-import { io, matOf, finish } from './assemble.mjs';
+import { io, matOf, finish } from './assemble.mjs'; import { Atlas, texel } from './lod.mjs';
 const req = createRequire(path.join(process.env.GT || process.cwd(), 'x.js')), imp = (n) => import(pathToFileURL(req.resolve(n))); const { Document } = await imp('@gltf-transform/core'); const { MeshoptSimplifier: MS } = await imp('meshoptimizer'); await MS.ready;
 const [dir, assets, holdf, opid] = process.argv.slice(2), op = holdf === '--op' ? opid : null, src = await io.read(`${dir}/${op ? 'op_' + op : 'robot'}_mesh.glb`);
 const HANDS = /^(hand|index[123]|middle[123]|ring[123]|pinky[123]|thumb[123])$/;
@@ -18,16 +18,18 @@ for (const n of src.getRoot().listNodes()) {
     if (sided) { const q = { pos: d.pos.slice(), nor: d.nor.slice(), uv: d.uv, idx: d.idx.slice() }; for (let i = 0; i < c; i++) { q.pos[i * 3] *= -1; q.nor[i * 3] *= -1; } for (let i = 0; i < q.idx.length; i += 3) { const t = q.idx[i]; q.idx[i] = q.idx[i + 1]; q.idx[i + 1] = t; } put(`${base}L__${kind}`, q); }
   }
 }
+// 무늬 조각 지도 (왼쪽은 오른쪽과 같은 자리를 쓰므로 따로)
+const AT = [new Atlas(), new Atlas()], atlas = (k) => AT[/L__/.test(k) ? 1 : 0]; for (const [k, d] of Object.entries(P)) if (/__(armor|mech|body)$/.test(k)) d.at = atlas(k).add({ pos: d.pos, uv: d.uv, idx: d.idx });
 // 줄이기: 텍스처 자리·법선을 지키면서. err = 허용 오차 (m)
 function simp(d, ratio, err, flags = []) {
   const pos = Float32Array.from(d.pos), n = pos.length / 3, at = new Float32Array(n * 5); for (let i = 0; i < n; i++) { at.set([d.nor[i * 3], d.nor[i * 3 + 1], d.nor[i * 3 + 2], d.uv[i * 2], d.uv[i * 2 + 1]], i * 5); }
   let I = Uint32Array.from(d.idx); const sc = MS.getScale(pos, 3), want = Math.max(12, Math.floor(I.length * ratio / 3) * 3);
-  [I] = MS.simplifyWithAttributes(I, pos, 3, at, 5, [.35, .35, .35, 1.2, 1.2], null, want, err / sc, flags);
+  const uw = flags.length && d.at !== undefined ? .5 * texel(d) / sc : 1.2; [I] = MS.simplifyWithAttributes(I, pos, 3, at, 5, [.35, .35, .35, uw, uw], null, want, err / sc, flags);
   const map = new Map(), o = { pos: [], nor: [], uv: [], idx: [] }; for (const v of I) { let k = map.get(v); if (k === undefined) { k = map.size; map.set(v, k); o.pos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); o.nor.push(d.nor[v * 3], d.nor[v * 3 + 1], d.nor[v * 3 + 2]); o.uv.push(d.uv[v * 2], d.uv[v * 2 + 1]); } o.idx.push(k); } return o; }
 async function write(out, levels, o = {}) { // levels = [{ratio, err, flags, tag}]
   const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('robot'), M = {}; const by = {}, T = levels.map(() => 0);
   const mat = async (k) => M[k] || (M[k] = o.tex && !Object.keys(M).some((x) => x === 'armor' || x === 'body') && (k === 'armor' || k === 'body') ? await matOf(doc, dir, o.tex, k, { qc: 84, qr: 80 }) : doc.createMaterial(k));
-  for (const [li, L] of levels.entries()) for (const [k, d0] of Object.entries(P)) { const [seg, kind] = k.split('__'), d = simp(d0, L.ratio, L.err, L.flags), a = (ty, v) => doc.createAccessor().setType(ty).setArray(v).setBuffer(buf); if (!d.idx.length) continue;
+  for (const [li, L] of levels.entries()) for (const [k, d0] of Object.entries(P)) { const [seg, kind] = k.split('__'), d = simp(d0, L.ratio, L.err, L.flags), nf = (L.flags || []).length && d0.at !== undefined && d.idx.length ? atlas(k).fix(d0.at, d) : 0, a = (ty, v) => doc.createAccessor().setType(ty).setArray(v).setBuffer(buf); if (!d.idx.length) continue;
     const p = doc.createPrimitive().setMaterial(await mat(kind)).setAttribute('POSITION', a('VEC3', Float32Array.from(d.pos))).setAttribute('NORMAL', a('VEC3', Float32Array.from(d.nor))).setIndices(a('SCALAR', Uint32Array.from(d.idx))); if (/^(armor|mech|body)$/.test(kind)) p.setAttribute('TEXCOORD_0', a('VEC2', Float32Array.from(d.uv)));
     const n = k + (L.tag || ''); sc.addChild(doc.createNode(n).setMesh(doc.createMesh(n).addPrimitive(p))); T[li] += d.idx.length / 3; const b = seg.replace(/[RL]$/, ''); if (!li) by[b] = (by[b] || 0) + d.idx.length / 3; }
   if (o.extras) sc.setExtras(o.extras);

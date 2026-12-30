@@ -83,6 +83,7 @@ function solveArm(arm, hand, S, H, q, free, side) {
   if (q) hand.quaternion.copy(q).slerp(Q1, free); else hand.quaternion.copy(Q1);
 }
 
+const WHEEL = { r: new THREE.Vector3(0.166, -0.25, -0.225), l: new THREE.Vector3(-0.166, -0.25, -0.225), rq: null, lq: null, twist: 0 }; // 차에 앉아 운전대를 잡은 두 손 (팔 묶음 기준)
 // 매 프레임 자세 잡기.
 // s = { speed 빠르기(m/s), vf 앞으로·vs 오른쪽으로 가는 빠르기, pitch 올려다보는 각, crouch, air 공중, sprint 달리기, seated 차에 탐, dead 쓰러짐 }
 export function animate(o, dt, s) {
@@ -90,30 +91,31 @@ export function animate(o, dt, s) {
   a.t += dt;
   if (o.flash && o.flash.visible) { o.flashT -= dt; if (o.flashT <= 0) o.flash.visible = false; }
   if (s.dead) {
-    if (!a.dead) { a.dead = 1; a.deadT = 0; a.fall = s.fall === undefined ? ((o.id || 0) * 7 + Math.floor(a.t * 10)) % 3 : s.fall; for (const g of o.guns) if (g) g.visible = false; if (o.flash) o.flash.visible = false; }
+    if (!a.dead) { a.dead = 1; a.deadT = 0; a.fall = s.fall === undefined ? ((o.id || 0) * 7 + Math.floor(a.t * 10)) % 3 : s.fall; if (o.flash) o.flash.visible = false; }
     a.deadT += dt;
-  } else if (a.dead) { a.dead = 0; a.deadT = 0; o.body.rotation.set(0, 0, 0); o.body.position.y = 0; if (o.guns[o.w]) o.guns[o.w].visible = true; }
+  } else if (a.dead) { a.dead = 0; a.deadT = 0; o.body.rotation.set(0, 0, 0); o.body.position.y = 0; }
   if (o.gripped !== o.w) takeGrip(o);
-  const H = o.hands[o.w] || NOH, sp = s.dead ? 0 : s.speed || 0, f = a.dead ? ease(Math.min(1, a.deadT / 0.5)) : 0; // f = 쓰러진 정도
+  const seat = !!s.seated && !s.dead, gun = o.guns[o.w]; if (gun) gun.visible = !s.dead && !seat; // 쓰러지거나 운전하는 동안은 총을 치움
+  const H = seat ? WHEEL : o.hands[o.w] || NOH, sp = s.dead || seat ? 0 : s.speed || 0, f = a.dead ? ease(Math.min(1, a.deadT / 0.5)) : 0; // f = 쓰러진 정도
   a.cr += ((s.crouch && !s.dead ? 1 : 0) - a.cr) * Math.min(1, dt * 12);
-  a.air += ((s.air && !s.dead ? 1 : 0) - a.air) * Math.min(1, dt * 9);
-  a.spr += ((s.sprint && !s.dead ? 1 : 0) - a.spr) * Math.min(1, dt * 7);
+  a.air += ((s.air && !s.dead && !seat ? 1 : 0) - a.air) * Math.min(1, dt * 9);
+  a.spr += ((s.sprint && !s.dead && !seat ? 1 : 0) - a.spr) * Math.min(1, dt * 7);
   a.kick = Math.max(0, a.kick - dt * 9); a.flinch = Math.max(0, a.flinch - dt * 4.5);
-  a.lean += (clampN((s.vf || 0) * 0.024, -0.1, 0.2) * (1 - f) - a.lean) * Math.min(1, dt * 8);
-  a.roll += (clampN(-(s.vs || 0) * 0.03, -0.14, 0.14) * (1 - f) - a.roll) * Math.min(1, dt * 8);
+  a.lean += ((seat ? -0.09 : clampN((s.vf || 0) * 0.024, -0.1, 0.2) * (1 - f)) - a.lean) * Math.min(1, dt * 8);
+  a.roll += ((seat ? 0 : clampN(-(s.vs || 0) * 0.03, -0.14, 0.14) * (1 - f)) - a.roll) * Math.min(1, dt * 8);
   a.tw += (H.twist * (1 - f) - a.tw) * Math.min(1, dt * 10);
   if (sp > 0.5) a.walk += dt * (5.2 + sp * 1.1) * ((s.vf || 0) < -0.5 ? -1 : 1);
   else a.walk += (Math.round(a.walk / Math.PI) * Math.PI - a.walk) * Math.min(1, dt * 9); // 멈추면 두 발을 모은 자세로
 
   // 다리: 걸을 때 허벅지가 앞뒤로 흔들리고, 앞으로 내딛는 쪽 무릎이 굽는다. 엉덩이 높이는 발이 땅에 닿게 맞춤
-  const amp = Math.min(1, sp / 6) * (1 - a.air) * (s.seated ? 0 : 1), A = 0.72 * amp * (1 - a.cr * 0.3), K = 1.2 * amp, still = (1 - amp) * (1 - a.cr) * (1 - f);
+  const amp = Math.min(1, sp / 6) * (1 - a.air) * (seat ? 0 : 1), A = 0.72 * amp * (1 - a.cr * 0.3), K = 1.2 * amp, still = (1 - amp) * (1 - a.cr) * (1 - f);
   let foot = 0;
   for (let i = 0; i < 2; i++) {
     const ph = a.walk + i * Math.PI, side = i ? 1 : -1;
     let th = A * Math.sin(ph) + (i ? -0.1 : 0.12) * still, kn = -K * Math.max(0, Math.cos(ph)) - 0.1 * (1 - f) - 0.06 * amp;
     th += a.cr * (i ? 0.9 : 1.35); kn -= a.cr * (i ? 2.2 : 2.0);          // 앉기: 오른 무릎을 꿇음
     th += a.air * (i ? 0.15 : 0.6); kn -= a.air * (i ? 0.55 : 0.95);      // 점프: 다리를 당겨 올림
-    if (s.seated) { th = 1.35; kn = -1.25; }
+    if (seat) { th = 1.35; kn = -1.25; }
     th += f * (i ? 0.25 : 0.5); kn -= f * (i ? 0.5 : 0.95);               // 쓰러짐: 다리가 풀림
     const L = o.legs[i]; L.thigh.rotation.set(th, 0, side * (0.035 * still + 0.12 * f)); L.knee.rotation.x = kn;
     foot = Math.max(foot, TH * Math.cos(th) + SHIN * Math.cos(th + kn));
@@ -127,7 +129,7 @@ export function animate(o, dt, s) {
   const pitch = (s.pitch || 0) * (1 - f);
   o.head.rotation.set(pitch * 0.75 + lean * 0.8 + a.flinch * 0.2 - f * 0.25, a.tw - sway, -a.roll * 0.6 + f * 0.3);
   // 조준 묶음(팔·총): 몸통의 비틀림·기울임을 되돌려 조준 방향만 남긴다. 달릴 때는 총을 비스듬히 내림
-  o.arms.rotation.set(pitch + lean - a.spr * 0.55 + a.kick * 0.05, a.tw + a.spr * 0.5 - sway, 0);
+  o.arms.rotation.set((seat ? 0 : pitch) + lean - a.spr * 0.55 + a.kick * 0.05, a.tw + a.spr * 0.5 - sway, 0);
   o.arms.position.z = a.kick * 0.045;
   // 팔: 손은 총을 따라가고(쓰러지면 옆으로 벌어짐), 어깨는 몸통에 붙어 있다
   a.hr.copy(H.r).lerp(RAG_R, f); a.hl.copy(H.l).lerp(RAG_L, f);
