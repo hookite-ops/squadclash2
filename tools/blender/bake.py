@@ -125,6 +125,12 @@ def build(name, floater=False):
         o = t.sep(P); a_ = t.ma('PINGPONG', t.mul(t.add(o[1], t.add(o[2], o[0])), .62), .5); b_ = t.ma('PINGPONG', t.mul(t.sub(o[1], t.add(o[2], o[0])), .62), .5); bump = t.mn(a_, b_); bd = .5; col = t.scalec(col, t.add(.6, t.mul(bump, 1.2)))
     elif mic == 'heat':
         o = t.sep(P); col = t.mix(t.step(t.noise(P, .03, 3), .35, .65), lin('#5a4a68'), lin('#7a5b3d')); b = t.noise(t.vec(P, (1, .05, 1)), 3, 3); bump = b; bd = .015
+    elif mic == 'straw': # 짚: 한쪽으로 누운 가는 줄기
+        w_ = t.noise(P, .05, 3, .6); g = t.noise(t.vec(P, (.05, 1, 1)), 2.6, 4, .7); g2 = t.noise(t.vec(t.rotv(P, (12, 24, 0)), (.07, 1, 1)), 1.7, 3, .65); h_ = t.mx(g, t.mul(g2, .96)); col = t.scalec(t.mix(t.step(g2, .35, .65), A, B), t.add(.42, t.mul(t.mul(h_, t.add(.8, t.mul(w_, .4))), 1.05))); bump = h_; bd = .5
+    elif mic == 'bark': # 나무껍질: 세로로 갈라진 골
+        q = t.vec(P, (1, 1, .13)); v = t.vor(t.vec(q, (1, 1, 1)), .34, 'F1'); g = t.noise(q, .8, 5, .65); h_ = t.add(t.mul(t.step(v, .05, .6), .6), t.mul(g, .5)); col = t.scalec(t.mix(t.step(g, .35, .65), A, B), t.add(.5, t.mul(h_, .75))); bump = h_; bd = .7
+    elif mic == 'rock': # 돌: 크고 작은 결 + 이끼 낀 듯한 얼룩
+        g = t.noise(P, .10, 7, .66); g2 = t.noise(P, .55, 5, .7); h_ = t.add(t.mul(g, .7), t.mul(g2, .4)); col = t.scalec(t.mix(t.step(t.noise(P, .035, 4), .4, .62), A, B), t.add(.62, t.mul(h_, .7))); bump = h_; bd = .55
     elif mic == 'ink':
         w = t.mx(t.step(t.noise(P, .5, 5, .7), .58, .66), t.step(t.noise(t.rotv(t.vec(P, (1, .12, 1)), (35, 0, 0)), 1.1, 3), .66, .72)); col = t.mix(t.mul(w, .8 * CLEAN), A, lin(sp['under']))
     # 잔 긁힘

@@ -2329,7 +2329,7 @@ function frame(now) {
     camera.position.set(Math.cos(menuAng) * ARENA.hx * (big ? 0.7 : 0.95), big ? ARENA.hx * 0.36 : 30, Math.sin(menuAng) * ARENA.hz * (big ? 0.7 : 1.05));
     camera.lookAt(4, big ? 6 : 0, 0);
     applyDbgCam();
-    world.update(camera.position, dt);
+    world.update(camera.position, dt, Math.max(0.15, Math.tan(camera.fov * D2R / 2) / 0.72));
     if (UIL) applyTheme();
     updateVmLight(dt, now); updateFx(dt);
     present(drawWorld, now, world.grade);
@@ -2423,7 +2423,7 @@ function frame(now) {
   updateOthers(dt, now);
   updateFx(dt);
   applyDbgCam();
-  world.update(camera.position, dt);
+  world.update(camera.position, dt, Math.max(0.15, Math.tan(camera.fov * D2R / 2) / 0.72));
   if (audioOn()) setAmbient(world.tkey === 'isle' && world.mood === 2 ? 'dock' : world.tkey); // 맵마다 다른 배경음 (안개 낀 섬은 바람과 물소리만)
   if (mode === 'br') {
     updateLoot(dt); updateVehs(dt);

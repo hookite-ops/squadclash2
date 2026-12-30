@@ -8,6 +8,17 @@ SPEC['glk'] = dict(col='#0a0e13', c2='#0a0d12', r=.06, m=0, wear=None, micro='no
 SPEC['tyre'] = dict(col='#121315', c2='#101113', r=.86, m=0, wear=('#26282b', .8, 0, .3), micro='rubber', grime=('#1f1d1a', .4), rub=1.3)
 SPEC['con'] = dict(col='#8f9294', c2='#85888a', r=.82, m=0, wear=('#b3b5b5', .8, 0, .6), micro='poly', grime=('#4c4d4c', .7), rub=1.08)      # 매끈한 콘크리트
 SPEC['galv'] = dict(col='#8d949b', c2='#838a92', r=.42, m=.75, wear=('#c2c8ce', .3, 1, .5), micro='brush', grime=('#3a3d40', .6), rub=1.1)   # 아연 도금
+SPEC['plas'] = dict(col='#e9dec8', c2='#e0d3b8', r=.92, m=0, wear=('#f6efe0', .9, 0, .4), micro='stipple', grime=('#9c8560', .6), rub=1.05)
+SPEC['wdn'] = {**SPEC['wood'], 'col': '#8d6142', 'c2': '#6f472c', 'r': .62, 'wear': ('#b58d68', .6, 0, .45), 'grime': ('#33200f', .6)}
+SPEC['sol'] = dict(col='#13264a', c2='#0e1c38', r=.14, m=.15, wear=None, micro='none', grime=('#0a1224', .4), rub=1)
+SPEC['ptp'] = {**SPEC['plas'], 'col': '#dcdcd8', 'c2': '#d2d2cd', 'wear': ('#f0f0ec', .9, 0, .4), 'grime': ('#8f8c84', .5)}               # 색 입히는 회벽
+SPEC['ptc'] = dict(col='#d8d8d4', c2='#cfcfca', r=.88, m=0, wear=('#f2f2ee', .9, 0, .2), micro='weave', grime=('#8c8a84', .5), rub=1.04)  # 색 입히는 천
+SPEC['clw'] = {**SPEC['ptc'], 'col': '#efece2', 'c2': '#e6e2d6'}                                                                          # 흰 천
+SPEC['straw'] = dict(col='#e0bd6c', c2='#c79c49', r=.95, m=0, wear=None, micro='straw', grime=('#5c4420', .7), rub=1.05)
+SPEC['bark'] = dict(col='#7a5a40', c2='#5e4431', r=.94, m=0, wear=None, micro='bark', grime=('#241811', .7), rub=1.12)
+SPEC['cutw'] = {**SPEC['wood'], 'col': '#d3a974', 'c2': '#bb8c56', 'r': .8, 'wear': None}                                                  # 나무 자른 면
+SPEC['stn'] = dict(col='#b9b2a5', c2='#a39b8d', r=.9, m=0, wear=('#d6d0c4', .9, 0, .5), micro='rock', grime=('#57503f', .7), rub=1.08)
+SPEC['ptr'] = {**SPEC['stn'], 'col': '#c4c3bf', 'c2': '#b1b0ab', 'wear': ('#dedcd8', .9, 0, .5), 'grime': ('#5b5952', .7)}                # 색 입히는 돌
 def half(P, k=3, sharp=()): # 오른쪽 반 조절점 (아래 → 위) 을 부드럽게 이어 좌우 대칭 고리로. 뾰족하게 둘 점 번호는 sharp
     P = [tuple(map(float, p)) for p in P]; out = []; cuts = [0] + sorted(sharp) + [len(P) - 1]
     for a, b in zip(cuts[:-1], cuts[1:]):
@@ -42,7 +53,7 @@ def pv(path, names=None, W=640, H=520, cols=4, views=VW, fov=26): # 소품마다
             d = np.array(d, float); d /= np.linalg.norm(d); f = -d; r = np.cross(f, (0, 0, 1)); r /= np.linalg.norm(r); u = np.cross(r, f); q = T - c; t = math.tan(fov / 2 * D2R); a = W / H; dep = q @ d; R = max((np.abs(q @ r) / (t * a) + dep).max(), (np.abs(q @ u) / t + dep).max()) * 1.06 / z
             im = Image.fromarray((np.clip(render(c + d * R, c, fov, W, H, G=G), 0, 1) * 255).astype(np.uint8)); ImageDraw.Draw(im).text((8, 6), f'{b}  {hi[0]-lo[0]:.0f}x{hi[1]-lo[1]:.0f}x{hi[2]-lo[2]:.0f}  z{lo[2]:.0f}  tri {n}', fill=(255, 255, 255)); ims.append(im)
     rows = -(-len(ims) // cols); S = Image.new('RGB', (W * min(cols, len(ims)), H * rows)); [S.paste(im, (W * (i % cols), H * (i // cols))) for i, im in enumerate(ims)]; S.save(path, quality=88)
-def run(id, PR, acc='#38bdf8', size=2048, orm=1024, grain=None, fn=None, dens=None): # PR = {소품 이름: 함수}. python3 props/<묶음>.py <out> [fast|full]
+def run(id, PR, acc='#38bdf8', size=2048, orm=1024, grain=None, fn=None, dens=None, unit=.01, glows=None, ex=None): # PR = {소품 이름: 함수}. python3 props/<묶음>.py <out> [fast|full]
     t0 = time.time(); reset(); accent(acc); kit.OFF = .5; kit.FAR = 3000; out = sys.argv[1]; mode = sys.argv[2] if len(sys.argv) > 2 else ''; only = os.environ.get('ONLY'); names = [n for n in PR if not only or n in only.split(',')]
     for n in names:
         with Part(n, 'p'): PR[n]()
@@ -54,7 +65,7 @@ def run(id, PR, acc='#38bdf8', size=2048, orm=1024, grain=None, fn=None, dens=No
         if n not in NOFLOOR: mesh([(at[n][0] + x * 900, at[n][1] + y * 900, -1.5) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)], 'dark', 'floor')
     GRAIN.update({'k': .55, 'bevel': .8, 'edge': 1.6, 'ao': 34, **(grain or {})})
     def dn(c, n, nm): b = nm.split('|')[0]; f = (dens or {}).get(b, 1); return f * (fn(b, c - Vector((*at[b], 0)), n) if fn else 1) * (.35 if c.z < 3 and n.z < -.7 and b not in NOFLOOR else 1)
-    process_kinds('p_' + id, out, size, lambda m: 'paint' if m.startswith('pt') else 'body', acc, fast=mode == 'fast', ext=1.4, fn=dn, orm=orm, info={'at': at})
+    process_kinds('p_' + id, out, size, lambda m: 'paint' if m.startswith('pt') else 'body', acc, fast=mode == 'fast', ext=1.4, fn=dn, orm=orm, info={'at': at, 'unit': unit, 'glow': glows or {}, **(ex or {})})
 NOFLOOR = set() # 땅에 놓이지 않는 소품
 JOINT = {}      # 이어 붙이는 소품: {이름: [(축, 자리)]} — 맞닿는 면은 안 보이므로 버림
 def _low(**kw):
