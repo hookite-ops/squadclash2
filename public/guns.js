@@ -19,6 +19,7 @@ const toG = (v) => (v ? [v[0], v[2], -v[1]] : null);
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = {}, loading = {}; // 1인칭·무기고: 팔과 동작까지 든 모델
 const lite = {}, liteP = {}; // 3인칭·바닥: 가벼운 모델 (assets/vm/lo)
+let HALF = false; // 이미 절반 크기 그림인 모델(assets/m)을 받는가
 let GQ = 'high'; // 화질: 낮으면 텍스처를 줄여 그래픽 메모리를 아낌
 let ENV = null, RD = null;
 export function initGunEnv(renderer) {
@@ -45,7 +46,7 @@ function wearArms(scene, id) {
 }
 const TEX = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'], LRU = [], PIN = {};
 function smaller(root, k) { if (k < 1) root.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.sm) { o.material.userData.sm = 1; for (const t of TEX) if (o.material[t]) o.material[t] = shrink(o.material[t], k); } }); }
-const texK = () => (GQ === 'high' ? 1 : GQ === 'mid' ? 0.5 : 0.25);
+const texK = () => (GQ === 'high' ? 1 : GQ === 'mid' ? 0.5 : 0.25) * (HALF ? 2 : 1);
 export const pinGun = (k, id) => { PIN[k] = id; }; // 지금 화면에 있는 총 (fp 1인칭 · lk 무기고): 메모리에서 내리지 않음
 function touch(id) { // 자세한 모델은 최근에 든 6개만 메모리에 둠. 내린 것은 다시 들 때 브라우저가 받아 둔 파일에서 읽음
   let i = LRU.indexOf(id); if (i >= 0) LRU.splice(i, 1); LRU.push(id);
@@ -204,7 +205,7 @@ export function tickSkins(t) { T.value = t; PULSE.value *= 0.92; }
 export function pulseSkin(k = 1) { PULSE.value = Math.max(PULSE.value, k); }
 export function skinFire(k = 0.35) { PULSE.value = Math.min(1.2, PULSE.value + k * 0.3); }
 export function setGunAds() {}
-export function setGunQuality(q) { GQ = q; } // 불러오기 전에 정함
+export function setGunQuality(q, half) { GQ = q; HALF = !!half; } // 불러오기 전에 정함
 // 스킨의 궤적·총구 불꽃 색과 효과 종류 (전작과 같은 표)
 const FX_FREE = { desert: { tracer: 0xffd08a, flash: 0xffb45a }, forest: { tracer: 0xbfff8a, flash: 0xd9ff9a }, urban: { tracer: 0xdfe8f2, flash: 0xfff0d0 } };
 const FX = {

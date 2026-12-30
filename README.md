@@ -56,6 +56,11 @@ https://squadclash2-394173969859.asia-northeast3.run.app
 - `tools/blender/` — 모든 모델을 만드는 Blender(bpy 5.x) 스크립트. `kit.py` 모델링 도구 · `bake.py` 텍스처 굽기 · `guns/` `skins/` `props/` 모델 · `*.mjs` 게임용 압축(GT = gltf-transform 이 깔린 폴더). 각인 글꼴은 넣지 않았으니 `SC2_FONTS` 로 폴더를 지정
 - 내 컴퓨터에서: `npm install && npm start` → http://localhost:8080
 
+## 휴대폰
+
+- 같은 주소를 폰 브라우저로 열면 터치 조작(이동 스틱·시점·사격·조준·장전)으로 바로 됨. **가로로 쥐는 것**을 권장, 세로로 쥐면 아래쪽 절반만 씀
+- 폰(화질 보통·낮음)은 그림만 절반 크기인 `public/assets/m/` 묶음을 받음 → 데이터·메모리 절약. 모델을 다시 만들면 `tools/blender/mobile.mjs` 도 다시 돌릴 것
+
 ## Cloud Run 설정 (한 번)
 방이 모두 서버 한 대에서 돌아야 같은 방 코드로 만날 수 있어요:
 ```

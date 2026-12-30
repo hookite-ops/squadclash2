@@ -334,6 +334,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 button.big{box-shadow:0 6px 18px rgba(0,0,0,.3);letter-spacing:.02em}
 #quick{background:linear-gradient(180deg,#ffe07a,#ffc928);box-shadow:0 8px 26px rgba(255,200,40,.32),inset 0 1px 0 rgba(255,255,255,.5)}
 #quick:hover{filter:brightness(1.06)}
+body.half .row:has(#quick){flex-wrap:wrap}body.half #quick{flex:1 0 100%}body.half #openLocker,body.half #openPaint{flex:1 1 40%!important}
 button.big:active,.chip:active,.item:active,.room:active,.sk:active{transform:scale(.97)}
 input[type=text]{transition:border-color .12s,background-color .12s}input[type=text]:hover{background:rgba(255,255,255,.1)}
 details.help{cursor:default}details.help summary{cursor:pointer;color:var(--txt);font-weight:700;font-size:12.5px;list-style:none;display:flex;align-items:center;gap:6px}

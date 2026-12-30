@@ -38,7 +38,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, gfx === 'low' ? 1 
 renderer.autoClear = false;
 renderer.info.autoReset = false; // 한 프레임에 그린 양을 모두 더해서 셈 (frame 에서 직접 초기화)
 renderer.toneMapping = TONE; // 밝은 곳이 하얗게 날아가지 않고 부드럽게 눌림
-setGunQuality(gfx);
+const phoneSet = isTouch && gfx !== 'high'; // 휴대폰: 그림만 절반 크기인 가벼운 모델 묶음(assets/m)을 받음 → 데이터·메모리 절약
+if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(/(^|\/)assets\/((?:props|ops|vm)\/[^/]+\.glb|(?:robot|parts)\.glb|skins\/(?:dragon_(?:titan|swarm|tempest|rail|razor)|crimson_titan)\.glb)$/, '$1assets/m/$2'));
+setGunQuality(gfx, phoneSet);
 setGearQuality(gfx);
 initGunEnv(renderer);
 loadRobot(); // 휴머노이드 로봇 몸 모델 (robot.js) — 메뉴에 있는 동안 받아 둠
