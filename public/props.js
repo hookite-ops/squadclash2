@@ -73,7 +73,7 @@ export function solidMat(S, { quality: q, env, glow = 1 }) { // 묶음 하나를
 }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
 const AWAY = new Set(['sky', 'terra']); // 담장 밖 먼 것: 그림자 없음
-const LOD = { low: [0, 0, 26], mid: [0, 15, 60], high: [0, 26, 90] }; // 화질마다 중간·멀리용 모델로 바꾸는 거리 m (반지름 1m 물체 기준)
+const LOD = { low: [0, 0, 17], mid: [0, 13, 42], high: [0, 24, 66] }; // 화질마다 중간·멀리용 모델로 바꾸는 거리 m (반지름 1m 물체 기준)
 export class PropLayer {
   // o: { group, renderer, quality: low|mid|high, env, shadows, glow, wind(시간 uniform), onReady(메시들), farK: 보이는 거리 배율 }
   constructor(o) { this.o = o; this.list = new Map(); this.meshes = []; this.mats = []; this.lods = []; this.dyns = []; this.dead = false; this.from = null; this.src = new Map(); this.c = new THREE.Vector3(1e9, 0, 0); this.z = 0; this.ready = new Promise((ok) => { this.done = ok; }); }

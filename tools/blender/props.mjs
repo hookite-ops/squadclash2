@@ -23,10 +23,17 @@ function simp(d, err, flags) {
   let I = Uint32Array.from(d.idx); const sc = MS.getScale(pos, 3), uw = UVK * texel(d) / sc; [I] = MS.simplifyWithAttributes(I, pos, 3, at, W, [.3, .3, .3, uw, uw, 1, 1, 1, 1], null, 12, err / sc, flags); // 무늬가 미끄러지는 거리도 모양 오차처럼 잼
   const map = new Map(), o = { pos: [], nor: [], uv: [], pm: [], idx: [] }; for (const v of I) { let k = map.get(v); if (k === undefined) { k = map.size; map.set(v, k); for (const [q, w] of [['pos', 3], ['nor', 3], ['uv', 2], ['pm', 4]]) for (let j = 0; j < w; j++) o[q].push(d[q][v * w + j]); } o.idx.push(k); } return o;
 }
+// 벽에 붙는 것: 벽을 보는 뒷면은 영영 안 보이므로 뺌. 멀리용에서는 점보다 가는 창살·덧문 살을 상자로 뺌 (m)
+const WALLED = /^(win\d|dn|sg\d|wt|dt)$/, FAR = { wt: [[-.47, .47, .04, 1.11, .019, .06], [-.96, -.62, .06, 1.08, .046, .1], [.62, .96, .06, 1.08, .046, .1]] };
+function keep(d, test) { const I = []; for (let i = 0; i < d.idx.length; i += 3) if (test(d.idx[i], d.idx[i + 1], d.idx[i + 2], i)) I.push(d.idx[i], d.idx[i + 1], d.idx[i + 2]); return { ...d, idx: I }; }
+const P3 = (d, i) => d.pos.slice(i * 3, i * 3 + 3);
+const faceOut = (d) => keep(d, (a, b, c) => { const A = P3(d, a), B = P3(d, b), C = P3(d, c), u = B.map((v, i) => v - A[i]), v = C.map((q, i) => q - A[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return n[2] < .75 * Math.hypot(...n); });
+const dropIn = (d, [x0, x1, y0, y1, z0, z1]) => keep(d, (...t) => !t.slice(0, 3).every((i) => { const [x, y, z] = P3(d, i); return x >= x0 && x <= x1 && y >= y0 && y <= y1 && -z >= z0 && -z <= z1; })); // 상자 안에 통째로 든 면을 뺌 (z 는 벽에서 나온 거리)
 const AT = new Atlas(); for (const d of Object.values(P)) d.at = AT.add({ pos: d.pos, uv: d.uv, idx: d.idx }); // 무늬 조각 지도
-const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('props'), mat = await matOf(doc, dir, 'p_' + id, 'body', { qc: 82, qr: 78 }), log = []; let last = 0;
-for (const [b, d0] of Object.entries(P)) for (const [tag, err, fl] of [['', +e1, []], ['@lo', +e2, ['Permissive', 'Prune']], ['@far', +e2 * 3.4, ['Permissive', 'Prune']]]) {
-  const d = simp(d0, err * ((info.err || {})[b] || (info.err || {})['*'] || 1), fl), a = (ty, v, norm) => doc.createAccessor().setType(ty).setArray(v).setNormalized(!!norm).setBuffer(buf); if (!d.idx.length || (tag === '@far' && d.idx.length > last * .72)) continue; last = d.idx.length; const nf = tag ? AT.fix(d0.at, d) : 0;
+const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('props'), mat = await matOf(doc, dir, 'p_' + id, 'body', { qc: 82, qr: 78, nsize: 1024 }), log = []; let last = 0;
+for (const [b, D0] of Object.entries(P)) for (const [tag, err, fl] of [['', +e1, []], ['@lo', +e2, ['Permissive', 'Prune']], ['@far', +e2 * 3.4, ['Permissive', 'Prune']]]) {
+  let d0 = WALLED.test(b) ? faceOut(D0) : D0; if (tag === '@far' && FAR[b]) d0 = FAR[b].reduce(dropIn, d0);
+  const d = simp(d0, err * ((info.err || {})[b] || (info.err || {})['*'] || 1), fl), a = (ty, v, norm) => doc.createAccessor().setType(ty).setArray(v).setNormalized(!!norm).setBuffer(buf); if (!d.idx.length || (tag === '@far' && d.idx.length > last * .72)) continue; last = d.idx.length; const nf = tag ? AT.fix(D0.at, d) : 0;
   const p = doc.createPrimitive().setMaterial(mat).setAttribute('POSITION', a('VEC3', Float32Array.from(d.pos))).setAttribute('NORMAL', a('VEC3', Float32Array.from(d.nor))).setAttribute('TEXCOORD_0', a('VEC2', Float32Array.from(d.uv))).setAttribute('COLOR_0', a('VEC4', Uint8Array.from(d.pm, (v) => Math.round(v * 255)), true)).setIndices(a('SCALAR', Uint32Array.from(d.idx)));
   sc.addChild(doc.createNode(b + tag).setMesh(doc.createMesh(b + tag).addPrimitive(p))); log.push(`${b}${tag} ${d.idx.length / 3}${nf ? `(${nf})` : ''}`);
 }
