@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three.module.js';
 import { ARENA, PLAYER, WEAPONS, SKINS, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
 import { dressOp, tickOps, opDraw } from './operators.js';
-import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId, pinGun } from './guns.js';
+import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId, pinGun, showAmmo } from './guns.js';
 import { createFpv } from './fpv.js';
 import { makeDragon, makeDragonFx, isDragonSkin } from './dragon.js';
 import { tickParts } from './attach.js';
@@ -46,7 +46,7 @@ setWorldQuality(gfx, renderer);
 // 후처리(빛 번짐·선명도·색 보정). 화질 '낮음'은 쓰지 않고 바로 화면에 그림
 const post = gfx === 'low' ? null : makePost(renderer, { samples: gfx === 'high' ? 4 : 2, levels: gfx === 'high' ? 5 : 3, ao: gfx === 'high' }); // '높음'은 화면 공간 그늘(SSAO)까지
 let postOn = !!post && post.active;
-const GRADE_UI = { bloom: 0.4, thresh: 1.0, sat: 1.04, con: 1.03, vig: 0.34, grain: 0.008 }; // 무기고·캐릭터 그리기 화면
+const GRADE_UI = { bloom: 0.26, thresh: 1.05, sat: 1.04, con: 1.03, vig: 0.34, grain: 0.008 }; // 무기고·캐릭터 그리기 화면
 function present(draw, now, grade) { // 그리기 함수를 후처리를 거쳐(또는 바로) 화면에 내보냄
   if (postOn) { post.setGrade(grade); post.begin(); draw(); post.end(now / 1000); }
   else { renderer.setRenderTarget(null); draw(); }
@@ -1772,6 +1772,7 @@ function lkBuild() { // 가운데에 띄울 모델
   info.ready.then(() => { // 모델·파츠가 다 붙으면 실제 크기로 다시 가운데 맞춤 (소음기·개머리판으로 길이가 바뀜)
     if (lkGun !== lg) return;
     info.group.traverse((o) => { if (o.name === 'laser_beam') o.scale.z = 0.16; }); // 무기고에서는 레이저 빛줄기를 짧게
+    if (WEAPONS[lkW].mag) showAmmo(info.group, WEAPONS[lkW].vm2, WEAPONS[lkW].mag, lkSkin);
     info.group.position.set(0, 0, 0); const b = gunBox(info.group), c2 = b.getCenter(new THREE.Vector3()), s2 = b.getSize(new THREE.Vector3());
     info.group.position.sub(c2); lg.userData.len = Math.max(s2.z, s2.y * 1.7, 0.3);
   });
@@ -2325,9 +2326,9 @@ function frame(now) {
     lkGroup.visible = true; vm.visible = false;
     { const D = d + 2.6, k = D / d; lkBack.position.set(lkGroup.position.x * k, lkGroup.position.y * k, -D); lkBack.scale.setScalar(D * 1.9); lkBack.visible = true; }
     tickSkins(now / 1000); tickOps(now / 1000); tickParts(now / 1000); lkDragonTick(dt);
-    uiLight();
-    vmRim.color.copy(lkTheme); vmRim.intensity = 2.4; lkBack.material.color.copy(lkTint).multiplyScalar(1.25);
-    lkGlow.visible = true; lkGlow.color.copy(lkTheme); lkGlow.intensity = 0.8 + Math.sin(now / 600) * 0.15; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25);
+    uiLight(); if (!opv) { vmHemi.intensity = 0.62; vmSun.intensity = 1.05; } // 흰 장갑판이 하얗게 날아가지 않게
+    vmRim.color.copy(lkTheme); vmRim.intensity = opv ? 2.4 : 1.5; lkBack.material.color.copy(lkTint).multiplyScalar(1.25);
+    lkGlow.visible = true; lkGlow.color.copy(lkTheme); lkGlow.intensity = (opv ? 0.8 : 0.3) + Math.sin(now / 600) * 0.08; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25);
     present(drawVm, now, GRADE_UI);
     return;
   }

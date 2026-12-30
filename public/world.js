@@ -842,9 +842,11 @@ export function buildWorld(scene, renderer, opt = {}) {
     rugA: lam({ color: 0x9c2f2a }),
   };
   const noShadow = new Set(['glassPane', 'rugA', 'wire']);
+  const FRONT = new Set(['stone', 'wood', 'barrier', 'metalStep', 'metal', 'sandCap', 'brick', 'car', 'fence']); // 다른 재질과 같은 자리에 겹친 면에서 앞에 보일 재질 (벽에 줄무늬가 번쩍이던 것 막기)
   for (const k of mg.by.keys()) {
     const md = MATS[k];
     const mat = mats[k] || tmat(md ? md.tex : 'concrete', { color: md ? md.color : 0xffffff });
+    if (FRONT.has(k)) { mat.polygonOffset = true; mat.polygonOffsetFactor = -0.5; mat.polygonOffsetUnits = -2; }
     const mesh = mg.build(k, mat, shadows);
     if (noShadow.has(k)) mesh.castShadow = false;
     group.add(mesh);

@@ -2,8 +2,9 @@
 // 무기고 19 로봇 팔 GLB 의 동작(꺼내기·대기·사격·장전·빈 탄창 장전·살펴보기)을 그대로 틀고, 걸음·달리기·관성은 game.js 가 넘겨준 값으로 얹는다.
 // 정조준하면 모델의 실제 조준점(가늠쇠 야광점·도트 렌즈·조준경 렌즈)과 총열 방향을 화면 한가운데에 맞춘다.
 import * as THREE from './vendor/three.module.js';
-import { WEAPONS } from './shared.js';
-import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, wearSkin, skinNodesOf } from './guns.js';
+import { WEAPONS, SKINS } from './shared.js';
+import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, wearSkin, skinNodesOf, ammoScreen, drawAmmo, tintAmmo, skinGlow } from './guns.js';
+import { fitKit, loadKits, hasKit, FOLD } from './kits.js';
 import { fitParts, loadParts, MOUNT, unfit, mountOf } from './attach.js';
 import { makeDragon, makeDragonFx } from './dragon.js';
 
@@ -64,54 +65,20 @@ export function createFpv(vmScene, onSound = () => {}) {
   function glassLens(scene) { // 렌즈 재질을 비치는 유리로 (처음 한 번)
     scene.traverse((o) => { if (!o.isMesh || !/lens/.test(o.name) || lensed.has(o)) return; lensed.add(o); const m = o.material.clone(); m.transparent = true; m.opacity = 0.16; m.depthWrite = false; m.metalness = 0.2; m.roughness = 0.05; if (m.emissive) m.emissiveIntensity = 0.15; o.material = m; o.renderOrder = 5; });
   }
-  // 구조 스킨의 움직이는 장치: 집게 총구(쏘면 벌어짐) · 열기 덮개(연사하면 열리고 빛남) · 외눈(정조준하면 밝아짐) · 탄약 표시창
+  // 구조 스킨의 움직이는 장치: 집게 총구(쏘면 벌어짐) · 열기 덮개(연사하면 열리고 빛남) · 외눈(정조준하면 어두워짐)
   const CLAW_A = { claw_u: 0, claw_l: 120, claw_r: -120 };
   function gimmicks(root) {
     const W = skinNodesOf(root), N = W && W.nodes; if (!N) return null;
-    const G = { fire: 0, heat: 0, claws: [], vents: [], glows: [], eyes: [], ammo: -1, scr: null };
+    const G = { fire: 0, heat: 0, claws: [], vents: [], glows: [], eyes: [] };
     const own = (o) => { o.traverse((m) => { if (m.isMesh && !m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; } }); return o; };
     for (const k in CLAW_A) for (const o of N[k] || []) { const a = CLAW_A[k] * D2R; G.claws.push({ o, q0: o.quaternion.clone(), ax: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) }); }
     G.dragon = makeDragon(root, { fx: dfx, sound: onSound }); // 흑룡: 숨·눈·머리·턱·날개·불빛·불꽃을 동작마다 (dragon.js)
     for (let i = 0; N['vent' + i]; i++) for (const o of N['vent' + i]) G.vents.push({ o, q0: o.quaternion.clone(), i });
     for (const o of N.heat || []) { own(o); o.traverse((m) => { if (m.isMesh) G.glows.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
     for (const o of N.eye || []) { own(o); o.traverse((m) => { if (m.isMesh) G.eyes.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
-    const scr = (N.screen || []).find((o) => { let e = false; o.traverse((m) => { if (m.isMesh && m.material.emissive && m.material.emissive.getHex() !== 0) e = true; }); return e; });
-    if (scr) { // 표시창 글자: 모델의 "30" 대신 남은 탄약을 그림
-      scr.visible = false;
-      const c = document.createElement('canvas'); c.width = 128; c.height = 96; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.029, 0.0218), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false }));
-      pl.position.copy(scr.position); pl.position.x -= 0.0001; pl.rotation.set(0, -Math.PI / 2, 0); pl.name = 'skin_ammo'; pl.renderOrder = 3; // 왼쪽 면(-x)을 봄
-      root.add(pl); W.added.push(pl);
-      G.scr = { c, g: c.getContext('2d'), tex };
-    }
     return G;
   }
-  function drawAmmo(G, n, mag) {
-    const { g, c, tex } = G.scr; g.clearRect(0, 0, c.width, c.height);
-    const low = mag > 0 && n <= Math.ceil(mag * 0.25);
-    g.font = '700 64px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.shadowColor = low ? 'rgba(255,40,30,0.9)' : 'rgba(255,140,40,0.9)'; g.shadowBlur = 10;
-    g.fillStyle = low ? '#ff4a3a' : '#ffb04a'; g.fillText(String(Math.max(0, n)).padStart(2, '0'), 64, 44);
-    g.shadowBlur = 0; g.fillStyle = 'rgba(255,170,80,0.55)'; const w = mag > 0 ? Math.round(104 * Math.max(0, n) / mag) : 0; g.fillRect(12, 80, w, 6);
-    tex.needsUpdate = true;
-  }
-  // 총마다 붙은 잔탄 화면 (모델의 ammo_screen 판): 남은 탄 수와 충전 막대
-  function ammoScreen(root, id) {
-    const o = root && root.getObjectByName('ammo_screen'); if (!o) return null; if (o.userData.scr) return o.userData.scr;
-    const c = document.createElement('canvas'); c.height = 96; c.width = Math.round(96 * (o.userData.w || 26) / (o.userData.h || 10)); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4;
-    o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); o.material.name = 'ammo_live';
-    return (o.userData.scr = { c, g: c.getContext('2d'), tex, acc: (MOUNT[id] && MOUNT[id].acc) || '#38bdf8', n: -1, mag: -1 });
-  }
-  function drawScreen(k, n, mag) {
-    if (k.n === n && k.mag === mag) return; k.n = n; k.mag = mag;
-    const { g, c } = k, W = c.width, H = c.height, low = mag > 0 && n <= Math.ceil(mag * 0.25), col = low ? '#ff5a48' : k.acc, f = mag > 0 ? Math.max(0, Math.min(1, n / mag)) : 0;
-    g.shadowBlur = 0; g.fillStyle = '#05080b'; g.fillRect(0, 0, W, H); g.globalAlpha = 0.14; g.fillStyle = col; for (let y = 2; y < H; y += 6) g.fillRect(0, y, W, 1.5); g.globalAlpha = 1;
-    g.font = `700 ${Math.round(H * 0.74)}px ui-monospace, Menlo, Consolas, monospace`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = 12; g.fillStyle = col; g.fillText(String(Math.max(0, n)).padStart(2, '0'), W * 0.06, H * 0.54);
-    const tw = g.measureText('00').width, x0 = W * 0.06 + Math.max(tw, g.measureText(String(n)).width) + W * 0.07, N = 8, bw = (W * 0.95 - x0) / N; g.shadowBlur = 6;
-    for (let i = 0; i < N; i++) { g.globalAlpha = i < Math.ceil(f * N) ? 1 : 0.18; g.beginPath(); g.moveTo(x0 + bw * i + H * 0.12, H * 0.22); g.lineTo(x0 + bw * (i + 0.62) + H * 0.12, H * 0.22); g.lineTo(x0 + bw * (i + 0.62), H * 0.78); g.lineTo(x0 + bw * i, H * 0.78); g.fill(); }
-    g.globalAlpha = 1; k.tex.needsUpdate = true;
-  }
-  function setAmmo(n, mag) { if (S.scr) drawScreen(S.scr, n, mag); const G = S.gk; if (!G || !G.scr || (G.ammo === n && G.mag === mag)) return; G.ammo = n; G.mag = mag; drawAmmo(G, n, mag); }
+  function setAmmo(n, mag) { if (S.scr) drawAmmo(S.scr, n, mag); }
   const _gq = new THREE.Quaternion();
   function tickGimmicks(dt, ads) {
     const G = S.gk; if (!G) return;
@@ -141,8 +108,8 @@ export function createFpv(vmScene, onSound = () => {}) {
     const W = WEAPONS[wi]; if (!W) return;
     const req = ++S.req; S.wi = wi; S.ready = false;
     const id = W.vm2, knife = !!W.melee; pinGun('fp', id); if (S.id) pinGun('fq', S.id); // 바뀌는 동안은 들고 있던 총도 그대로
-    let m; const skey = skinModelId(si, id); // 칼도 구조 스킨 (흑룡 레이저 나이프)
-    try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) await loadSkinModel(skey).catch(() => {}); } catch { return; }
+    let m; const skey = skinModelId(si, id), sid = SKINS[si] && SKINS[si].id, kit = !knife && hasKit(sid) ? sid : null; // 칼도 구조 스킨 (흑룡 레이저 나이프)
+    try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) await loadSkinModel(skey).catch(() => {}); if (kit) await loadKits().catch(() => {}); } catch { return; }
     if (req !== S.req) return; // 받는 사이 다른 무기로 바뀜
     if (S.model && S.model !== m.scene) wg.remove(S.model);
     if (S.mixer) S.mixer.stopAllAction();
@@ -151,10 +118,9 @@ export function createFpv(vmScene, onSound = () => {}) {
     S.root = m.scene.getObjectByName('root'); S.flash = m.scene.getObjectByName('flash'); S.cam = m.scene.getObjectByName('cam');
     if (S.root && wearSkin(S.root, skey)) unfit(S.root); // 구조 스킨 (모양이 바뀐 총): 파츠를 새 부품에 다시 맞춤
     const wn = skinNodesOf(S.root); S.gk = wn ? (wn.gk || (wn.gk = gimmicks(S.root))) : null; // 움직이는 장치는 모델마다 한 번만 만듦
-    if (S.gk && S.gk.scr && S.gk.ammo < 0) drawAmmo(S.gk, WEAPONS[wi].mag || 0, WEAPONS[wi].mag || 0);
-    S.scr = ammoScreen(S.root, id); if (S.scr && S.scr.n < 0) drawScreen(S.scr, WEAPONS[wi].mag || 0, WEAPONS[wi].mag || 0);
-    const fx = skinFx(si), fi = !knife && S.root ? fitParts(S.root, id, wi, parts, { skin: si, lv, bundle: !!(fx && fx.bundle) }) : null; // 파츠 (내장 부품 숨기기·옮기기 포함)
-    applySkin(m.scene, si);
+    S.scr = ammoScreen(S.root, id); tintAmmo(S.scr, S.root, id, si); if (S.scr && S.scr.n < 0) drawAmmo(S.scr, WEAPONS[wi].mag || 0, WEAPONS[wi].mag || 0);
+    const fx = skinFx(si), fi = !knife && S.root ? fitParts(S.root, id, wi, parts, { skin: si, lv, bundle: !!(fx && fx.bundle), acc: skinGlow(si) }) : null; // 파츠 (내장 부품 숨기기·옮기기 포함)
+    applySkin(m.scene, si); fitKit(S.root, id, wi, parts, kit, true, true, !!skey); // 스킨 장식 (날개·고리·결정)
     S.id = id; S.knife = knife; S.clips = m.clips; pinGun('fq', null);
     S.mixer = mixers.get(m.scene) || new THREE.AnimationMixer(m.scene); mixers.set(m.scene, S.mixer);
     S.action = null; S.actName = '';
@@ -241,7 +207,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     }
     _o.multiply(_h); _o.decompose(wg.position, wg.quaternion, _v);
     // 정조준: 조준점을 화면 한가운데로, 가늠자 선(조준경은 총열)을 화면 정면으로
-    const ads = m.ads || 0, K = S.kick;
+    const ads = m.ads || 0, K = S.kick; FOLD.value = ads;
     for (let n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, i = 0; i < n; i++) for (let c = 0; c < 4; c++) { const k = c ? 300 : 380, d = c ? 24 : 30; K[c + 4] += (-k * K[c] - d * K[c + 4]) * h; K[c] += K[c + 4] * h; } // 반동 용수철
     if (ads > 1e-3 && S.root && !S.knife) {
       wg.updateMatrixWorld(true);

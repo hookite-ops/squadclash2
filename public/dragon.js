@@ -278,9 +278,9 @@ const SPEC = {
       D.qa.setFromAxisAngle(AZ, -Math.max(0, C.wo) * D2R); setQ(N.wing_l, D.q0, D.qa, D.qb);
       D.qa.setFromAxisAngle(AZ, Math.max(0, C.wo) * D2R); setQ(N.wing_r, D.q0, D.qa, D.qb);
     },
-    mouth: [0, 0.132, -0.004], nose: [[0.0036, 0.122, 0.0085], [-0.0036, 0.122, 0.0085]], fwd: [0, 0.05, 0],
+    mouth: [0, 0.132, -0.004], nose: [[0.0115, 0.122, 0.009], [-0.0115, 0.122, 0.009]], fwd: [0, 0.05, 0],
     seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'],
-    seamS: [768, 748, 727, 706, 683, 660, 544, 522, 500].map((u) => (u - 500) / 268), emberDir: [0, 0, 1],
+    seamS: [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0], emberDir: [0, 0, 1],
     ev: {
       Draw: [[0.2, 'thump'], [0.42, 'roar'], [0.8, 'chomp'], [0.93, 'puff']],
       Reload: [[0.17, 'growl'], [1.32, 'chomp'], [1.43, 'snort']],
@@ -306,7 +306,7 @@ const SPEC = {
     },
     tail(N, D, C) { D.qa.setFromAxisAngle(AX, C.tl * D2R); setQ(N.tailtip, D.q0, D.qa); },
     clampYaw: -3,
-    mouth: [-0.001, 0.033, -0.0102], nose: [[0.0009, 0.0306, -0.0022], [-0.0029, 0.0306, -0.0022]], fwd: [0, 0.05, 0],
+    mouth: [0, 0.034, -0.0096], nose: [[0.0052, 0.0308, -0.0014], [-0.0052, 0.0308, -0.0014]], fwd: [0, 0.05, 0],
     seams: ['neck', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7'],
     seamS: [1, 0.86, 0.76, 0.66, 0.45, 0.32, 0.2, 0.05], emberDir: [-1, 0, 0.6],
     ev: {
@@ -329,7 +329,7 @@ const SPEC = {
       D.qa.setFromAxisAngle(AZ, -Math.max(0, C.wo) * D2R); setQ(N.wing_l, D.q0, D.qa, D.qb);
       D.qa.setFromAxisAngle(AZ, Math.max(0, C.wo) * D2R); setQ(N.wing_r, D.q0, D.qa, D.qb);
     },
-    mouths: [[0.023, 0.088, -0.021], [-0.023, 0.088, -0.021]], mouth: [0, 0.088, -0.021], nose: [[0.0086, 0.093, 0.0086], [-0.0086, 0.093, 0.0086]], fwd: [0, 0.05, 0],
+    mouths: [[0.027, 0.09, -0.022], [-0.027, 0.09, -0.022]], mouth: [0, 0.09, -0.022], nose: [[0.0245, 0.094, 0.012], [-0.0245, 0.094, 0.012]], fwd: [0, 0.05, 0],
     seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'],
     seamS: [0.92, 0.8, 0.68, 0.56, 0.44, 0.33, 0.22, 0.12, 0.03], emberDir: [-0.7, 0, 0.7],
     ev: {
@@ -347,7 +347,7 @@ const SPEC = {
     idle: railIdle, look: railLook,
     fire(D, p, f) { p.jaw += 3 * f; },
     wings() {},
-    mouth: [0, 0.047, -0.0035], nose: [[0.0043, 0.0474, 0.0074], [-0.0043, 0.0474, 0.0074]], fwd: [0, 0.05, 0],
+    mouth: [0, 0.075, -0.007], nose: [[0.011, 0.07, 0.0055], [-0.011, 0.07, 0.0055]], fwd: [0, 0.05, 0],
     seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5'],
     seamS: [0.95, 0.8, 0.65, 0.5, 0.35, 0.2], emberDir: [0, 0, 1],
     ev: {
@@ -371,7 +371,7 @@ const SPEC = {
       D.qa.setFromAxisAngle(AY, -Math.max(0, C.wo) * D2R); setQ(N.wing_l, D.q0, D.qa, D.qb);
       D.qa.setFromAxisAngle(AY, Math.max(0, C.wo) * D2R); setQ(N.wing_r, D.q0, D.qa, D.qb);
     },
-    mouth: [0, 0.04, 0.007], nose: [[0.0024, 0.0406, 0.0178], [-0.0024, 0.0406, 0.0178]], fwd: [0, 0.05, 0],
+    mouth: [0, 0.07, -0.005], nose: [[0.006, 0.064, 0.005], [-0.006, 0.064, 0.005]], fwd: [0, 0.05, 0],
     seams: ['seam4', 'seam3', 'seam2', 'seam1', 'seam0'],
     seamS: [0.1, 0.33, 0.55, 0.78, 1.0], emberDir: [-0.6, 0, 0.8],
     ev: {

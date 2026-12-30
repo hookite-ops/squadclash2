@@ -5,8 +5,10 @@ import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
 import { WEAPONS, SKINS } from './shared.js';
-import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, flat, MOUNT } from './attach.js';
+import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, flat, MOUNT, mountOf } from './attach.js';
 import { shrink } from './props.js';
+import { patchSkin, T, PULSE, SKDEF } from './skinfx.js';
+import { loadKits, fitKit, hasKit, kitsReady } from './kits.js';
 
 // 모델마다 잰 값 (총 뼈 'root' 기준, x 오른쪽 · y 총구 방향 · z 위): 오른손·왼손 손바닥, 총구, 조준점(가늠쇠·도트·조준경 렌즈), 크기
 export const FIT = {"hx9":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.1788,0.063],"sight":[-0.0,0.0649,0.0822],"min":[-0.0156,-0.0372,-0.0752],"max":[0.0156,0.1788,0.0856],"sk":"trit_front"},"swarm":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.235,0.063],"sight":[0,0.1038,0.0825],"min":[-0.0156,-0.0372,-0.1221],"max":[0.0156,0.235,0.0856],"sk":"front_trit"},"whisper":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.317,0.062],"sight":[-0.0,0.0708,0.0815],"min":[-0.0159,-0.0372,-0.0752],"max":[0.0159,0.317,0.0837],"sk":"front_trit"},"wasp":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.129,-0.0272],"muzzle":[0,0.284,0.0581],"sight":[0,0.142,0.1056],"min":[-0.0234,-0.1989,-0.1083],"max":[0.0189,0.284,0.1145],"sk":"front_trit"},"mist":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0259,0.116,-0.0092],"muzzle":[0,0.336,0.0601],"sight":[0,0.0326,0.113],"min":[-0.0226,-0.2468,-0.1067],"max":[0.0222,0.336,0.1249],"sk":"dot_lens"},"hammer":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0019,0.2825,0.0135],"muzzle":[0,0.5742,0.0698],"sight":[0,0.548,0.1171],"min":[-0.0326,-0.2509,-0.066],"max":[0.021,0.5742,0.1268],"sk":"front_trit"},"tempest":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.2771,-0.0152],"muzzle":[0,0.42,0.062],"sight":[0,0.0126,0.117],"min":[-0.0264,-0.2399,-0.085],"max":[0.0256,0.42,0.1293],"sk":"dot_lens"},"sentinel":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0013,0.2625,0.0323],"muzzle":[0,0.65,0.062],"sight":[0,0.05,0.12],"min":[-0.0229,-0.2749,-0.099],"max":[0.0229,0.65,0.1448],"sk":"lens_f"},"nightfall":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0007,0.2525,0.0331],"muzzle":[0,0.606,0.062],"sight":[0,0.004,0.119],"min":[-0.0203,-0.2499,-0.1032],"max":[0.0203,0.606,0.1313],"sk":"dot_lens"},"titan":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0047,0.2825,0.0284],"muzzle":[0,0.594,0.0626],"sight":[0,0.404,0.1211],"min":[-0.0196,-0.2619,-0.1061],"max":[0.0196,0.594,0.1308],"sk":"front_trit"},"falcon":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0001,0.2825,0.0344],"muzzle":[0,0.7,0.062],"sight":[0,0.051,0.12],"min":[-0.0224,-0.2749,-0.0811],"max":[0.049,0.7,0.1444],"sk":"lens_f"},"rail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0076,0.3025,0.0253],"muzzle":[0,0.867,0.064],"sight":[0,0.058,0.132],"min":[-0.0287,-0.2809,-0.0927],"max":[0.055,0.867,0.1614],"sk":"lens_f"},"storm":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.3591,-0.0172],"muzzle":[0,0.636,0.064],"sight":[0,0.462,0.1211],"min":[-0.0493,-0.2669,-0.0896],"max":[0.027,0.652,0.1308],"sk":"front_trit"},"blitz":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0199,0.3791,-0.0222],"muzzle":[0,0.664,0.0659],"sight":[0,-0.007,0.129],"min":[-0.0346,-0.2769,-0.112],"max":[0.0346,0.664,0.1418],"sk":"dot_lens"},"razor":{"grip":[0.0308,-0.0013,0.0015],"fore":[0.0308,-0.0013,0.0015],"muzzle":[0,0.0713,0.2281],"sight":null,"min":[-0.0136,-0.0178,-0.083],"max":[0.0136,0.075,0.2294],"sk":""},"punk":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.25,0.0591],"sight":[0,0.228,0.0834],"min":[-0.0186,-0.033,-0.078],"max":[0.0186,0.25,0.086],"sk":"front_trit"},"highnoon":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.236,0.06],"sight":[0,0.217,0.0906],"min":[-0.0194,-0.0305,-0.075],"max":[0.0194,0.2362,0.0928],"sk":"front_trit"},"hail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.003,0.3425,0.0419],"muzzle":[0,0.607,0.0742],"sight":[0,0.47,0.1461],"min":[-0.021,-0.3259,-0.1292],"max":[0.0216,0.607,0.1558],"sk":"trit_front"}};
@@ -25,6 +27,7 @@ export function initGunEnv(renderer) {
   ENV = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
   for (const k in cache) envOf(cache[k].scene);
   loadParts(() => ENV).catch(() => {}); // 파츠 모델도 같은 반사 환경으로 (작아서 바로 받아 둠)
+  loadKits(() => ENV).catch(() => {}); // 스킨 장식
 }
 export const gunEnv = () => ENV; // 로봇 몸(robot.js)도 같은 반사 환경을 씀
 function envOf(root) { root.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) { if (ENV && m.isMeshStandardMaterial) { m.envMap = ENV; m.envMapIntensity = 0.85; m.needsUpdate = true; } } }); }
@@ -79,7 +82,7 @@ export function loadModel(id) {
   }).catch((e) => { console.warn('무기 모델을 못 불러옴', id, e); delete loading[id]; throw e; });
   return loading[id];
 }
-function texOf(root) { const S = new Set(); root.traverse((o) => { if (o.isMesh && /_mat$/.test(o.material.name || '')) for (const t of TEX) if (o.material[t]) S.add(o.material[t]); }); return S; }
+function texOf(root) { const S = new Set(); root.traverse((o) => { if (o.isMesh && /_mat$|^skin_/.test(o.material.name || '')) for (const t of TEX) if (o.material[t]) S.add(o.material[t]); }); return S; }
 export const modelReady = (id) => !!cache[id];
 export async function preloadGuns(ids, near = 3) { // 차례로 받아 둠 (한꺼번에 받으면 첫 화면이 늦어짐): 처음 쓸 near 개는 바로 쓰게, 나머지는 파일만 받아 두고 들 때 풂
   const L = [...new Set(ids)];
@@ -89,80 +92,15 @@ export async function preloadGuns(ids, near = 3) { // 차례로 받아 둠 (한�
 
 // ── 스킨 ─────────────────────────────────────────────────
 // mode: 0 그대로 1 색 2 위장 3 줄무늬 4 카본 5 은하 6 그라데이션 · glow: 0 없음 1 회로 2 균열 3 맥동
-const c = (r, g, b) => [r, g, b];
-export const SKIN_K = 4.2; // 1m 에 무늬가 몇 벌 들어가나 (정점 좌표 → 무늬 좌표)
-const SKDEF = {
-  std: { mode: 0 },
-  desert: { mode: 2, a: c(0.78, 0.66, 0.46), b: c(0.6, 0.5, 0.33), c: c(0.44, 0.36, 0.24), s: 38 },
-  forest: { mode: 2, a: c(0.34, 0.42, 0.26), b: c(0.2, 0.26, 0.16), c: c(0.44, 0.37, 0.25), s: 34 },
-  urban: { mode: 2, a: c(0.62, 0.64, 0.68), b: c(0.36, 0.38, 0.42), c: c(0.18, 0.19, 0.22), s: 40 },
-  carbon: { mode: 4, a: c(0.07, 0.07, 0.08), b: c(0.17, 0.17, 0.19), s: 160, metal: 0.45, rough: 0.32, glow: 1, g: c(1, 0.12, 0.15), gi: 1.2, gs: 22 },
-  tiger: { mode: 3, a: c(0.98, 0.52, 0.1), b: c(0.05, 0.04, 0.035), s: 55 },
-  sakura: { mode: 2, a: c(1, 0.84, 0.9), b: c(0.96, 0.55, 0.72), c: c(1, 1, 1), s: 30 },
-  ice: { mode: 6, a: c(0.62, 0.86, 1), b: c(0.92, 0.98, 1), s: 18, metal: 0.25, rough: 0.12, glow: 2, g: c(0.5, 0.85, 1), gi: 1.4, gs: 26 },
-  neon: { mode: 1, a: c(0.07, 0.08, 0.11), metal: 0.5, rough: 0.3, glow: 1, g: c(0.15, 0.95, 1), gi: 2.6, gs: 30 },
-  lava: { mode: 1, a: c(0.09, 0.06, 0.05), rough: 0.6, glow: 2, g: c(1, 0.42, 0.06), gi: 3.2, gs: 22 },
-  gold: { mode: 1, a: c(1, 0.77, 0.32), metal: 1, rough: 0.2 },
-  galaxy: { mode: 5, a: c(0.1, 0.04, 0.22), b: c(0.42, 0.12, 0.62), s: 26, glow: 3, g: c(0.6, 0.35, 1), gi: 0.25 },
-  aurora: { mode: 6, a: c(0.15, 0.9, 0.68), b: c(0.52, 0.3, 1), s: 14, metal: 0.4, rough: 0.25 },
-  halloween: { mode: 3, a: c(1, 0.46, 0.04), b: c(0.07, 0.03, 0.09), s: 48, glow: 2, g: c(0.7, 0.2, 1), gi: 1.6, gs: 16 },
-  platinum: { mode: 1, a: c(0.9, 0.93, 0.98), metal: 1, rough: 0.13, glow: 1, g: c(0.85, 0.95, 1), gi: 1.2, gs: 18 },
-  damascus: { mode: 3, a: c(0.62, 0.63, 0.68), b: c(0.26, 0.27, 0.31), s: 140, metal: 0.9, rough: 0.28 },
-  obsidian: { mode: 1, a: c(0.04, 0.04, 0.05), metal: 0.5, rough: 0.08, glow: 2, g: c(0.62, 0.2, 1), gi: 2.4, gs: 24 },
-  diamond: { mode: 5, a: c(0.78, 0.9, 1), b: c(0.95, 0.98, 1), s: 40, metal: 0.55, rough: 0.05 },
-  atomic: { mode: 1, a: c(0.09, 0.16, 0.09), metal: 0.6, rough: 0.35, glow: 1, g: c(0.35, 1, 0.3), gi: 2.6, gs: 26 },
-  orion: { mode: 5, a: c(0.04, 0.07, 0.2), b: c(0.12, 0.3, 0.7), s: 30, glow: 3, g: c(0.3, 0.6, 1), gi: 0.6 },
-  darkmatter: { mode: 5, a: c(0.02, 0.015, 0.04), b: c(0.18, 0.05, 0.3), s: 22, glow: 3, g: c(0.55, 0.1, 1), gi: 1.6 },
-  crimson: { mode: 1, a: c(0.72, 0.07, 0.09), metal: 0.65, rough: 0.28, glow: 1, g: c(1, 0.45, 0.2), gi: 2.4, gs: 20 },
-  dragon: { mode: 3, a: c(0.1, 0.1, 0.11), b: c(0.03, 0.03, 0.035), s: 90, metal: 0.7, rough: 0.3, glow: 2, g: c(1, 0.15, 0.08), gi: 2.8, gs: 20 },
-  phoenix: { mode: 6, a: c(1, 0.78, 0.25), b: c(0.95, 0.18, 0.08), s: 12, metal: 0.85, rough: 0.22, glow: 2, g: c(1, 0.6, 0.1), gi: 2.2, gs: 18 },
-  aqua: { mode: 1, a: c(0.16, 0.66, 0.84), metal: 0.55, rough: 0.25, glow: 1, g: c(0.4, 1, 1), gi: 2.4, gs: 24 },
-};
-const GLSL = `
-uniform int uMode; uniform int uGlow; uniform vec3 uA; uniform vec3 uB; uniform vec3 uC; uniform vec3 uG; uniform float uS; uniform float uGS; uniform float uGI; uniform float uT; uniform float uPulse;
-varying vec3 vSkinP;
-float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-vec3 skinCol(vec3 base, vec3 p){
-  float L = dot(base, vec3(0.299, 0.587, 0.114)); float k = 0.35 + 0.95 * L; vec3 col = base;
-  if (uMode == 1) col = uA;
-  else if (uMode == 2) { vec3 q = floor(p * uS * 0.5) / (uS * 0.5); float a = n3(q * uS * 0.25), b = n3(q * uS * 0.5 + 7.0); col = a > 0.62 ? uC : (b > 0.5 ? uB : uA); }
-  else if (uMode == 3) { float s = sin(p.x * uS + n3(p * uS * 0.12) * 5.0 + p.y * uS * 0.3); col = mix(uA, uB, smoothstep(0.35, 0.6, s)); }
-  else if (uMode == 4) { vec2 g = fract(p.xy * uS); float w = step(0.5, g.x) == step(0.5, g.y) ? 1.0 : 0.0; col = mix(uA, uB, w * (0.6 + 0.4 * sin(g.x * 6.28))); }
-  else if (uMode == 5) { float nb = n3(p * uS * 0.3) * 0.7 + n3(p * uS) * 0.3; col = mix(uA, uB, smoothstep(0.35, 0.8, nb)); float st = h3(floor(p * uS * 6.0)); col += vec3(step(0.992, st)) * 1.4; }
-  else if (uMode == 6) { float t = sin(p.y * uS + p.x * uS * 0.6 + n3(p * 9.0) * 1.5) * 0.5 + 0.5; col = mix(uA, uB, t); }
-  if (uMode > 0) col *= k;
-  return col; }
-vec3 skinGlow(vec3 p){
-  vec3 g0 = vec3(0.0);
-  if (uGlow == 1) { vec3 g = abs(fract(p * uGS) - 0.5); float line = step(0.46, max(g.x, g.z)) * step(0.5, n3(floor(p * uGS) + 3.0)); g0 = uG * uGI * line * (0.75 + 0.25 * sin(uT * 3.0 + p.x * 40.0)); }
-  else if (uGlow == 2) { float r = abs(n3(p * uGS) - 0.5) * 2.0; g0 = uG * uGI * smoothstep(0.12, 0.0, r) * (0.8 + 0.2 * sin(uT * 2.0 + p.y * 30.0)); }
-  else if (uGlow == 3) { g0 = uG * uGI * (0.35 + 0.35 * sin(uT * 2.2 + p.x * 12.0 + p.y * 8.0)); }
-  return g0 * (1.0 + uPulse * 1.6); }
-`;
-const T = { value: 0 }, PULSE = { value: 0 };
-const UNI = [];
-function uniformsOf(si) {
-  if (UNI[si]) return UNI[si];
-  const k = SKDEF[SKINS[si] && SKINS[si].id] || SKDEF.std, col = (v) => ({ value: new THREE.Color().setRGB(...(v || [1, 1, 1])) });
-  return (UNI[si] = { uMode: { value: k.mode }, uGlow: { value: k.glow || 0 }, uA: col(k.a), uB: col(k.b), uC: col(k.c), uG: col(k.g || [0, 0, 0]), uS: { value: k.s || 30 }, uGS: { value: k.gs || 20 }, uGI: { value: k.gi || 0 }, uT: T, uPulse: PULSE });
-}
 const MATS = new Map(), BASE = new WeakMap(); // BASE: 스킨 재질 → 원래 재질 (복제한 모델도 원래 재질을 찾을 수 있게)
+// 스킨의 빛 색 (없으면 null = 총마다 정해진 색): 총의 빛줄기 · 잔탄 화면 · 파츠 불빛 · 로봇 팔 불빛이 모두 이 색을 따라감
+const GLOW_OF = { carbon: '#ff2a38', gold: '#ffb52e', tiger: '#ff8a1a', platinum: '#7fdcff', diamond: '#a8e2ff' };
+export function skinGlow(si) { const id = SKINS[si] && SKINS[si].id, D = SKDEF[id]; if (!D || !D.gi) return null; return GLOW_OF[id] || (GLOW_OF[id] = '#' + new THREE.Color().fromArray(D.g).getHexString()); }
 function skinMat(m, si) {
-  if (!si || !SKINS[si] || !/_mat$/.test(m.name || '')) return m;
+  if (!si || !SKINS[si] || !/_mat$|^glow_acc|^arm_glow/.test(m.name || '')) return m;
   const key = m.uuid + ':' + si; let cm = MATS.get(key); if (cm) return cm;
-  const k = SKDEF[SKINS[si].id] || SKDEF.std, U = uniformsOf(si);
-  cm = m.clone(); cm.metalness = k.metal ?? m.metalness; cm.roughness = k.rough ?? m.roughness;
-  cm.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vSkinP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvSkinP = position * ${SKIN_K.toFixed(2)};`);
-    sh.fragmentShader = GLSL + sh.fragmentShader
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = skinCol(diffuseColor.rgb, vSkinP);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += skinGlow(vSkinP);');
-  };
-  cm.customProgramCacheKey = () => 'sc2skin';
+  if (/glow/.test(m.name)) { const c = skinGlow(si); if (!c) return m; cm = m.clone(); cm.emissive.set(c); }
+  else cm = patchSkin(m.clone(), SKINS[si].id);
   MATS.set(key, cm); BASE.set(cm, m); return cm;
 }
 // 모델(1인칭·3인칭)에 스킨 입히기. si = SKINS 번호 (0 = 기본)
@@ -189,8 +127,8 @@ export const skinModelReady = (key) => !!SKM[key];
 export function loadSkinModel(key) {
   if (SKM[key]) return Promise.resolve(SKM[key]);
   if (SKM_P[key]) return SKM_P[key];
-  SKM_P[key] = loader.loadAsync(`assets/skins/${key}.glb`).then((g) => {
-    const nodes = [];
+  SKM_P[key] = loader.loadAsync(`assets/skins/${key}.glb`).then(async (g) => {
+    const nodes = []; g.scene.traverse((o) => { if (o.isMesh) flat(o); });
     g.scene.updateMatrixWorld(true);
     for (const o0 of [...g.scene.children]) {
       o0.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; } });
@@ -201,9 +139,13 @@ export function loadSkinModel(key) {
         o0.position.sub(o.position).applyQuaternion(o0.quaternion.clone().invert()); o0.quaternion.identity(); o.add(o0);
       }
       o.updateMatrix();
-      nodes.push({ obj: o, bone: u.bone || 'root', cat: u.cat || 'body', node: u.node || '' });
+      nodes.push({ obj: o, bone: u.bone || 'root', cat: u.cat || 'body', node: u.node || '', w: u.w, h: u.h });
     }
-    envOf(g.scene);
+    envOf(g.scene); smaller(g.scene, texK());
+    { const fam = key.split('_')[0]; let calm = null, base = null; // 머리·날개는 매끈한 옻칠 그대로, 몸통에만 살아 있는 비늘
+      for (const n of nodes) n.obj.traverse((o) => { if (!o.isMesh || !/^skin_(dragon|crimson)/.test(o.material.name || '')) return; const m = o.material; if (fam !== 'dragon') { if (!base) base = patchSkin(m, fam, 2); return; } if (!base) { base = m; calm = patchSkin(m.clone(), fam, 3); } if (/^(head|jaw|wing|ear|neck)/.test(n.node)) o.material = calm; });
+      if (fam === 'dragon' && base) patchSkin(base, fam, 1); }
+    if (RD) for (const t of texOf(g.scene)) { RD.initTexture(t); await new Promise((r) => setTimeout(r, 16)); }
     return (SKM[key] = { key, nodes });
   }).catch((e) => { console.warn('스킨 모델을 못 불러옴', key, e); delete SKM_P[key]; throw e; });
   return SKM_P[key];
@@ -212,6 +154,25 @@ export function preloadSkinModels(pairs) { let p = Promise.resolve(); for (const
 const isFit = (o) => { for (let p = o; p; p = p.parent) if (/^(fit_|part_)/.test(p.name || '')) return true; return false; };
 const WORN = new WeakMap(); // root → { hidden, added, nodes, gk } (userData 에는 열쇠 문자열만: 복제해도 안전)
 export const skinNodesOf = (root) => (root && WORN.get(root)) || null;
+// 총마다 붙은 잔탄 화면 (모델의 ammo_screen 판, 구조 스킨은 ammo 부품): 남은 탄 수와 충전 막대
+const SCR = new WeakMap(); // 판 → 화면
+export function ammoScreen(root, id) {
+  const W = skinNodesOf(root), o = root && (W ? (W.nodes.ammo || [])[0] : root.getObjectByName('ammo_screen')); if (!o) return null; if (SCR.has(o)) return SCR.get(o);
+  const c = document.createElement('canvas'); c.height = 96; c.width = Math.round(96 * (o.userData.w || 26) / (o.userData.h || 10)); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4;
+  o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); o.material.name = 'ammo_live';
+  const k = { c, g: c.getContext('2d'), tex, acc: (mountOf(root, id) || {}).acc || '#38bdf8', n: -1, mag: -1 }; SCR.set(o, k); return k;
+}
+export function drawAmmo(k, n, mag) {
+  if (k.n === n && k.mag === mag) return; k.n = n; k.mag = mag;
+  const { g, c } = k, W = c.width, H = c.height, low = mag > 0 && n <= Math.ceil(mag * 0.25), col = low ? '#ff5a48' : k.acc, f = mag > 0 ? Math.max(0, Math.min(1, n / mag)) : 0;
+  g.shadowBlur = 0; g.fillStyle = '#05080b'; g.fillRect(0, 0, W, H); g.globalAlpha = 0.14; g.fillStyle = col; for (let y = 2; y < H; y += 6) g.fillRect(0, y, W, 1.5); g.globalAlpha = 1;
+  g.font = `700 ${Math.round(H * 0.74)}px ui-monospace, Menlo, Consolas, monospace`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.shadowColor = col; g.shadowBlur = 12; g.fillStyle = col; g.fillText(String(Math.max(0, n)).padStart(2, '0'), W * 0.06, H * 0.54);
+  const tw = g.measureText('00').width, x0 = W * 0.06 + Math.max(tw, g.measureText(String(n)).width) + W * 0.07, N = 8, bw = (W * 0.95 - x0) / N; g.shadowBlur = 6;
+  for (let i = 0; i < N; i++) { g.globalAlpha = i < Math.ceil(f * N) ? 1 : 0.18; g.beginPath(); g.moveTo(x0 + bw * i + H * 0.12, H * 0.22); g.lineTo(x0 + bw * (i + 0.62) + H * 0.12, H * 0.22); g.lineTo(x0 + bw * (i + 0.62), H * 0.78); g.lineTo(x0 + bw * i, H * 0.78); g.fill(); }
+  g.globalAlpha = 1; k.tex.needsUpdate = true;
+}
+export function tintAmmo(k, root, id, si) { const c = skinGlow(si) || (mountOf(root, id) || {}).acc || '#38bdf8'; if (k && k.acc !== c) { k.acc = c; k.n = -1; } }
+export function showAmmo(g, id, mag, si = 0) { let r = g; g.traverse((o) => { if (WORN.has(o)) r = o; }); const k = ammoScreen(r, id); tintAmmo(k, r, id, si); if (k && k.n < 0) drawAmmo(k, mag, mag); } // 무기고: 가득 찬 화면
 // root = 무기 'root' 노드 (1인칭 VM 안 또는 3인칭 복제). key = null 이면 원래 총으로. 바뀌었으면 true (파츠는 다시 붙여야 함)
 export function wearSkin(root, key) {
   if (!root) return false;
@@ -228,7 +189,7 @@ export function wearSkin(root, key) {
     const c = t.obj.clone(true), M = t.obj.matrix.clone();
     if (bone !== root) M.premultiply(restRel(root, bone).invert());
     M.decompose(c.position, c.quaternion, c.scale);
-    c.userData = { cat: t.cat, node: t.node, skin: k }; c.name = 'skin_' + (t.node || t.cat);
+    c.userData = { cat: t.cat, node: t.node, skin: k }; if (t.w) { c.userData.w = t.w; c.userData.h = t.h; } c.name = 'skin_' + (t.node || t.cat);
     bone.add(c); added.push(c);
     if (t.node) (byNode[t.node] || (byNode[t.node] = [])).push(c);
   }
@@ -273,8 +234,9 @@ export function makeGun(wi, skin = 0, parts = null, lv = 1, hi = false) { // hi:
   const info = { group, grip: conv(f.grip), fore: conv(f.fore), muzzle: conv(muz), sight: conv(f.sight) || [0, (box.max.y + conv(f.muzzle)[1]) * 0.5, 0], adsZ: 0, aura: null, wi, skin, emitter: null };
   let resolve; info.ready = new Promise((r) => (resolve = r));
   const fit = (cl) => { // 파츠 붙이고 스킨 (파츠 스킨 Lv.3 은 파츠 재질에도 무늬)
-    const fi = fitParts(cl, id, wi, parts, { skin, lv, bundle, beam: true }); info.emitter = fi.emitter;
+    const fi = fitParts(cl, id, wi, parts, { skin, lv, bundle, beam: true, acc: skinGlow(skin) }); info.emitter = fi.emitter;
     applySkin(cl, skin);
+    if (hi || GQ !== 'low') { const sid = !f.knife && hasKit(SKINS[skin] && SKINS[skin].id) ? SKINS[skin].id : null, k = () => fitKit(cl, id, wi, parts, sid, false, hi, !!key); if (sid && (hi || !key)) kitsReady() ? k() : loadKits().then(k, () => {}); }
     group.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), rel = new THREE.Matrix4(), g = new THREE.Box3(), t = new THREE.Box3();
     const vis = (o) => { for (let p = o; p && p !== group; p = p.parent) if (!p.visible) return false; return true; };

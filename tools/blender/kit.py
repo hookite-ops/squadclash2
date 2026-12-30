@@ -293,16 +293,16 @@ def surf(key):
         me = o.data; V += [v.co[:] for v in me.vertices]; F += [[i + off for i in p.vertices] for p in me.polygons]; off += len(me.vertices)
     t = BVHTree.FromPolygons(V, F, epsilon=0.0); _bvh[key] = (n, GROUPS, t); return t
 class Side:
-    """표면 한쪽. s = 'L'·'R'·'T'·'B'·'F'·'K' 또는 (바깥, u축, v축). at = 표면을 못 찾을 때 쓸 높이"""
-    def __init__(s, side, key=None, at=None, flat=None, miss=None):
-        n, u, v = SIDES[side] if isinstance(side, str) else side; s.n, s.u, s.v = Vector(n).normalized(), Vector(u).normalized(), Vector(v).normalized(); s.key = key or Part.cur; s.flat = flat; s.name = side if isinstance(side, str) else 'X'
+    """표면 한쪽. s = 'L'·'R'·'T'·'B'·'F'·'K' 또는 (바깥, u축, v축). o = 기준점 (u, v 가 0 인 자리)"""
+    def __init__(s, side, key=None, at=None, flat=None, miss=None, o=(0, 0, 0)):
+        n, u, v = SIDES[side] if isinstance(side, str) else side; s.n, s.u, s.v = Vector(n).normalized(), Vector(u).normalized(), Vector(v).normalized(); s.o = Vector(o); s.key = key or Part.cur; s.flat = flat; s.name = side if isinstance(side, str) else 'X'
         s.t = surf(s.key) if flat is None else None; s.last = 0.0
     def h(s, a, b):
         if s.flat is not None: return s.flat
-        o = s.u * a + s.v * b + s.n * FAR; r = s.t.ray_cast(o, -s.n)
+        o = s.o + s.u * a + s.v * b + s.n * FAR; r = s.t.ray_cast(o, -s.n)
         if r[0] is None: return s.last
-        s.last = r[0].dot(s.n); return s.last
-    def P(s, a, b, h=0): return s.u * a + s.v * b + s.n * (s.h(a, b) + OFF + h)
+        s.last = (r[0] - s.o).dot(s.n); return s.last
+    def P(s, a, b, h=0): return s.o + s.u * a + s.v * b + s.n * (s.h(a, b) + OFF + h)
 def sd(side, **k): return side if isinstance(side, Side) else Side(side, **k)
 def _dens(poly, step, closed=True):
     o = []; n = len(poly)
@@ -351,7 +351,7 @@ def fflat(side, poly, mat='acc', h=-0.32, step=8, holes=()):
     o = mesh([s.P(v.x, v.y, h) for v in V], T, mat, 'flat'); _out(o, s); return addf(o, *s.key)
 def fring(side, u, v, prof, mat='steel', seg=20, a0=0, close=True):
     """평면 위 회전 단면 prof = [(반지름, 높이)...] (나사·리벳·구멍)"""
-    s = sd(side); hs = s.h(u, v); base = s.u * u + s.v * v + s.n * (hs + OFF); vs, fs = [], []
+    s = sd(side); hs = s.h(u, v); base = s.o + s.u * u + s.v * v + s.n * (hs + OFF); vs, fs = [], []
     for r, h in prof:
         for i in range(seg): a = a0 + 2 * math.pi * i / seg; vs.append(base + s.u * (r * math.cos(a)) + s.v * (r * math.sin(a)) + s.n * h)
     for k in range(len(prof) - 1):

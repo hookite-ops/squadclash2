@@ -46,12 +46,13 @@ def gather(bones=None):
         if (bones and b not in bones) or (not bones and b == 'shell'): continue
         put(o, 'lens' if 'lens' in n else m)
     return np.concatenate(T).astype(np.float64), np.concatenate(NN).astype(np.float64), np.concatenate(C).astype(np.float64), np.concatenate(S).astype(np.float64)
+GC = [.15, .9, .6]  # 미리보기에서 빛나는 부품 색
 def shade(img, zb, bg=(.125, .145, .17)):
     c = img[..., :3]; n = img[..., 3:6]; r = img[..., 6:7]; m = img[..., 7:8]; e = img[..., 8:9]; hit = (zb > 0)[..., None]
     def L(d): d = np.array(d) / np.linalg.norm(d); return (n @ d)[..., None]
     dif = .42 + .34 * L((0, 0, 1)) + .75 * np.maximum(0, L((-.55, -.35, 1))) + .16 * np.maximum(0, L((.8, -.6, .3)))
     spec = np.maximum(0, L((-.35, -.75, .75))) ** (2 / (r ** 2 + .03)) * (.5 - r * .4) + np.maximum(0, L((.2, -.9, .25))) ** 6 * .12
-    o = c * dif * (1 - m * .45) + spec * (c * m + (1 - m) * .16) * 2 + m * c * .35 * (.5 + .5 * L((0, -.3, 1))) + e * np.array([.15, .9, .6])
+    o = c * dif * (1 - m * .45) + spec * (c * m + (1 - m) * .16) * 2 + m * c * .35 * (.5 + .5 * L((0, -.3, 1))) + e * np.array(GC)
     o = np.where(hit, o, np.array(bg)); o = np.clip(o, 0, 1); return np.where(o <= .0031308, o * 12.92, 1.055 * o ** (1 / 2.4) - .055)
 def render(cam, look, fov, w, h, up=(0, 0, 1), ss=2, G=None, ortho=None):
     T, N, C, S = G; W, H = w * ss, h * ss; cam = np.array(cam, float); f = np.array(look, float) - cam; f /= np.linalg.norm(f); r = np.cross(f, up); r /= np.linalg.norm(r); u = np.cross(r, f)
