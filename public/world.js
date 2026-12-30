@@ -600,15 +600,27 @@ export function buildWorld(scene, renderer, opt = {}) {
   // ── 충돌 상자 → 눈에 보이는 물체 ──
   const props = new PropLayer({ group, renderer, quality: TEXC.q, env: envTex, shadows, glow: opt.hdr ? (T.night ? 2.4 : 1.6) : 1, wind: WIND, farK: opt.farK || 1 });
   const place = placer(props, BOXES, { theme, night: !!T.night, ground: groundAt, spin: (g, v) => spinners.push({ g, v }), wire: (a, b, sag) => wire(a, b, sag) });
+  const stones = [];
   for (const b of BOXES) {
     if (b.nv || place(b)) continue;
     const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max;
     const md = MATS[b.m];
+    if (b.m === 'stone') { stones.push([x0, y0, z0, x1, y1, z1]); continue; }
     mg.box(b.m, x0, y0, z0, x1, y1, z1, md);
     if (b.m === 'wall' || b.m === 'sandWall') { // 담장 위 덮개
       mg.box(T.cap, x0 - (x1 - x0 < 2 ? 0.15 : 0), y1, z0 - (z1 - z0 < 2 ? 0.15 : 0), x1 + (x1 - x0 < 2 ? 0.15 : 0), y1 + 0.25, z1 + (z1 - z0 < 2 ? 0.15 : 0));
     }
   }
+
+  // 나란히 이어진 돌담 조각은 한 덩어리로 그림 (조각마다 깎인 모서리 틈으로 뒤쪽 벽이 비치지 않게). 아래끝은 땅속이라 가장 깊은 데로 맞춤
+  for (const k of [0, 2]) {
+    const o = 2 - k, near = (a, b) => Math.abs(a - b) < 0.002; stones.sort((a, b) => a[o] - b[o] || a[k] - b[k]);
+    for (let i = 0; i < stones.length; i++) for (let j = i + 1; j < stones.length && stones[j][o] - stones[i][o] < 0.002; j++) {
+      const a = stones[i], b = stones[j]; if (!near(a[o + 3], b[o + 3]) || !near(a[4], b[4]) || !near(a[k + 3], b[k]) || Math.abs(a[1] - b[1]) > 0.35) continue;
+      a[k + 3] = b[k + 3]; a[1] = Math.min(a[1], b[1]); stones.splice(j--, 1);
+    }
+  }
+  for (const b of stones) mg.box('stone', ...b, MATS.stone);
 
   // ── 맵 자료에 든 장식 ──
   let glowMat = null;
