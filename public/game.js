@@ -1723,7 +1723,7 @@ let lkAnimAt = -1e9, lockerOpen = false, lkW = 13, lkSkin = 0, lkYaw = 0.7, lkDr
 const lkGroup = new THREE.Group();
 lkGroup.visible = false; vmScene.add(lkGroup);
 const lkGlow = new THREE.PointLight(0xffffff, 0, 3, 2); lkGlow.visible = false; vmScene.add(lkGlow); // 무기고: 스킨 색으로 총 아래를 물들이는 빛
-const lkTint = new THREE.Color(1, 1, 1), lkTheme = new THREE.Color(1, 1, 1);
+const LK_WHITE = new THREE.Color(1, 1, 1), lkTint = new THREE.Color(1, 1, 1), lkTheme = new THREE.Color(1, 1, 1);
 const lkBack = (() => { // 무기고 배경: 총 뒤로 은은한 조명과 바닥 빛
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d'), rg = g.createRadialGradient(128, 116, 0, 128, 116, 128);
@@ -2327,9 +2327,9 @@ function frame(now) {
     lkGroup.visible = true; vm.visible = false;
     { const D = d + 2.6, k = D / d; lkBack.position.set(lkGroup.position.x * k, lkGroup.position.y * k, -D); lkBack.scale.setScalar(D * 1.9); lkBack.visible = true; }
     tickSkins(now / 1000); tickOps(now / 1000); tickParts(now / 1000); lkDragonTick(dt);
-    uiLight(); if (!opv) { vmHemi.intensity = 0.62; vmSun.intensity = 1.05; } // 흰 장갑판이 하얗게 날아가지 않게
-    vmRim.color.copy(lkTheme); vmRim.intensity = opv ? 2.4 : 1.5; lkBack.material.color.copy(lkTint).multiplyScalar(1.25);
-    lkGlow.visible = true; lkGlow.color.copy(lkTheme); lkGlow.intensity = (opv ? 0.8 : 0.3) + Math.sin(now / 600) * 0.08; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25);
+    uiLight(); if (!opv) { vmHemi.intensity = 0.52; vmSun.intensity = 0.82; } // 흰 장갑판이 하얗게 날아가지 않게
+    vmRim.color.copy(lkTheme); if (!opv) vmRim.color.lerp(LK_WHITE, 0.72); vmRim.intensity = opv ? 2.4 : 0.8; lkBack.material.color.copy(lkTint).multiplyScalar(1.25);
+    lkGlow.visible = true; lkGlow.color.copy(lkTheme); if (!opv) lkGlow.color.lerp(LK_WHITE, 0.5); lkGlow.intensity = (opv ? 0.8 : 0.16) + Math.sin(now / 600) * 0.08; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25);
     present(drawVm, now, GRADE_UI);
     return;
   }

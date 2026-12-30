@@ -125,6 +125,23 @@ def putmovers(id, out, skip=()):
 
 # ── 안전 여백: 손·조준선·파츠 자리를 침범한 살을 깎아 냄 ─────────────────────────────
 def bbox(o): c = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', c); c = c.reshape(-1, 3); return c.min(0), c.max(0)
+def shave(o, c, a, b, bx=None):
+    """o 에서 c 를 깎되 결과를 검사: 깎는 상자가 도리어 붙어 버리면(면이 뒤집힌 덩어리·겹친 덩어리) 방법을 바꿔 다시"""
+    m0 = o.data.materials[0].name; c.data.materials.clear(); c.data.materials.append(M(m0)); keep = o.data.copy(); cm = c.data.copy()
+    def bad():
+        if not len(o.data.vertices): return True
+        p, q = bbox(o)
+        if (p < a - .3).any() or (q > b + .3).any(): return True
+        if bx is None: return False
+        me = o.data; me.calc_loop_triangles(); n = len(me.loop_triangles); t = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get('vertices', t); v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3)[t.reshape(-1, 3)].mean(1); return bool(((v > bx[0] + .4) & (v < bx[1] - .4)).all(1).any())
+    for k, (sv, fl) in enumerate((('MANIFOLD', 1), ('MANIFOLD', 0), ('EXACT', 1), ('EXACT', 0), ('FLOAT', 1))):
+        me = keep.copy()
+        if fl: b_ = bmesh.new(); b_.from_mesh(me); outward(b_); b_.to_mesh(me); b_.free()
+        o.data = me; d = bpy.data.objects.new('cut', cm.copy()); bpy.context.scene.collection.objects.link(d); d.matrix_world = c.matrix_world.copy()
+        if k: d.location.z += .013 * k; d.location.y += .011 * k
+        boolean(o, [d], solver=sv)
+        if not bad(): rm(c); return
+    print('  ! 깎기 실패', m0, a.round(), b.round()); o.data = keep; rm(c)
 def carve(lo, hi, keys=None, skip=(), mk=None, no=()):
     """상자(lo~hi)에 걸친 조각을 깎음"""
     lo, hi = np.array(lo, float), np.array(hi, float); n = 0
@@ -135,8 +152,7 @@ def carve(lo, hi, keys=None, skip=(), mk=None, no=()):
             a, b = bbox(o)
             if (b <= lo + .05).any() or (a >= hi - .05).any(): new.append(o); continue
             if not mk and (a >= lo - .05).all() and (b <= hi + .05).all(): rm(o); n += 1; continue
-            b_ = bmesh.new(); b_.from_mesh(o.data); outward(b_); b_.to_mesh(o.data); b_.free()   # 뒤집힌 덩어리는 깎기가 거꾸로 되므로 먼저 바로잡음
-            c = mk() if mk else box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], 'k'); m0 = o.data.materials[0].name; c.data.materials.clear(); c.data.materials.append(M(m0)); k0 = len(o.data.polygons); cut(o, c); new.append(o); n += 1
+            c = mk() if mk else box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], 'k'); shave(o, c, a, b, None if mk else (lo, hi)); new.append(o); n += 1
         GROUPS[key] = new
     return n
 BODY = [('root', 'body')]

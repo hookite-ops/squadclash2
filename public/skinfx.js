@@ -11,7 +11,7 @@ export const SKDEF = {
   forest: D(1, '#56683c', '#2f3d24', '#8a7a50', '#1c211a', '#6f7a4c', 0.5, '#000000', '#000000', 0, 0),
   urban: D(1, '#a9b0ba', '#565d68', '#23272e', '#1a1c20', '#8d95a0', 0.5, '#000000', '#000000', 0, 0),
   carbon: D(2, '#0c0d10', '#2a2d33', '#d0121c', '#131418', '#d0121c', 0.9, '#ff2030', '#ff7a4a', 2.2, 0.12),
-  tiger: D(3, '#f07a12', '#120b07', '#fbe6bd', '#1a120c', '#e2a63a', 1, '#ff8a1a', '#ffd070', 1.1, 0.1),
+  tiger: D(3, '#e2600a', '#0c0705', '#f3d6a4', '#1a120c', '#e2a63a', 1, '#ff8a1a', '#ffd070', 1.1, 0.1),
   sakura: D(4, '#fbe3ea', '#f28fb2', '#ffffff', '#5b2a3e', '#e6b46a', 1, '#ff7fb4', '#ffd3e2', 1.0, 0.16),
   ice: D(5, '#3f9fdc', '#d9f3ff', '#0d3a66', '#14304a', '#c9f0ff', 0.8, '#4ac6ff', '#c8f4ff', 1.7, 0.4),
   neon: D(6, '#07090f', '#10141f', '#19e3ff', '#0b0d14', '#19e3ff', 0.7, '#12dfff', '#ff2fb4', 3.0, 0.22),
@@ -68,7 +68,7 @@ void skinMain(vec3 base, float met, float rgh, float edge, float ao){
   else if (uMode == 2) { vec2 g = s / 2.6; float w = mod(floor(g.x) + 2. * floor(g.y), 4.) < 2. ? 1. : 0.; vec2 f = fract(g) - .5; float b = w > .5 ? 1. - 3. * f.y * f.y : 1. - 3. * f.x * f.x; c = mix(uA, uB, b * (.35 + .65 * w)); m = .35; r = .2; h = b * .1 * near;
     float d = s.x - s.y * .8, k = mod(d + 30., 210.); float st = step(0., k) * step(k, 26.) + step(32., k) * step(k, 37.); if (st > .5) { c = uC; m = .15; r = .22; h = .15; } else if (k > 40. && k < 42.) { c = vec3(.75); }
     e += uG * uGI * exp(-pow((mod(s.x - t * 160., 420.) - 210.) / 16., 2.)) * (smoothstep(.55, .9, edge) + .25 * st); }
-  else if (uMode == 3) { float q = s.x * .13 + (n3(P * .035) - .5) * 9. + s.y * .05, u = abs(fract(q / 2.2) - .5) * 2., w = .34 + .3 * n3(P * vec3(.05, .02, .09) + 4.), top = smoothstep(-20., 60., P.z + 8. * n3(P * .05)); float st = smoothstep(w + .05, w - .05, u) * smoothstep(.12, .4, top + .25 * n3(P * .06)); c = mix(uC, uA, smoothstep(.15, .62, top)); c *= .85 + .3 * n3(P * vec3(.4, .1, .5)); c = mix(c, uB, st); m = .1; r = mix(.42, .22, st); h = st * .12;
+  else if (uMode == 3) { float q = s.x * .13 + (n3(P * .035) - .5) * 9. + s.y * .05, u = abs(fract(q / 2.2) - .5) * 2., w = .34 + .3 * n3(P * vec3(.05, .02, .09) + 4.), top = smoothstep(-20., 60., P.z + 8. * n3(P * .05)); float st = smoothstep(w + .05, w - .05, u) * smoothstep(.12, .4, top + .25 * n3(P * .06)); c = mix(uC, uA, smoothstep(.10, .40, top)); c *= .85 + .3 * n3(P * vec3(.4, .1, .5)); c = mix(c, uB, st); m = .1; r = mix(.42, .22, st); h = st * .12;
     e += hot(.5 + .5 * sin(t * 1.6 - s.x * .02)) * uGI * smoothstep(.09, 0., abs(u - w)) * .5 * top; }
   else if (uMode == 4) { float top = smoothstep(10., 95., P.z); c = mix(uB, uA, top); c = mix(c, uB, .35 * n3(P * .03)); m = .15; r = .2; tr = uTk;
     for (int k = 0; k < 2; k++) { float S = k == 0 ? 30. : 15.; vec2 o = k == 0 ? s : s + vec2(t * 9., t * 3.5 + 6. * sin(t * .6 + s.x * .02)); vec2 i = floor(o / S), z = h2(i + float(k) * 31.); if (h1(i + 5.) < (k == 0 ? .3 : .72)) continue; vec2 d = (o / S - i - .5 - (z - .5) * .4) * 2.6; float a = atan(d.y, d.x) + z.x * 6.28 + (k == 1 ? t * .7 : 0.), l = length(d), n = 5.;
@@ -138,8 +138,8 @@ skinMain(diffuseColor.rgb, skM, skR, skE, skO); diffuseColor.rgb = gC;`)
 // ── 스킨 전용 총 (모양까지 스킨마다 다른 총: tools/blender/skins/forms.py) ─────────────────────────
 // 텍스처 없이 꼭짓점 값 fdat = (그늘, 모서리, 재질 번호, 조각마다 다른 값)으로 그림. 재질 0 은 살아 있는 스킨 표면(skinMain), 나머지는 스킨 색을 쓰는 금속 · 빛 · 수정
 const GEMC = { ice: ['#3f9fe0', 0.5], diamond: ['#dff0ff', 0.6], gold: ['#ff1f3c', 0.8], aurora: ['#1fd6a4', 0.75], obsidian: ['#120a1c', 0.55], darkmatter: ['#1a0830', 0.75], atomic: ['#8effa0', 0.6], aqua: ['#4fdcff', 0.7], crimson: ['#ff4a2a', 0.7], dragon: ['#ff3a14', 0.8], phoenix: ['#ff6a1a', 0.8], galaxy: ['#b48cff', 0.7], orion: ['#8fc0ff', 0.7], sakura: ['#ff9cc4', 0.5], tiger: ['#ffb02a', 0.8], halloween: ['#a23cff', 0.8] };
-const FORME = { ice: 0.2, lava: 0.15, neon: 0.55, galaxy: 0.6, aurora: 0.5, halloween: 0.4, atomic: 0.6, darkmatter: 0.32, obsidian: 0.3, phoenix: 0.35, dragon: 0.55, diamond: 0.4, sakura: 0.7, tiger: 0.6, aqua: 0.4, platinum: 0.6 }; // 표면 무늬의 빛: 총 모양이 읽히게 낮춤
-const FORMP = { ice: [0.5, '#3f9fe0'], lava: [0.75, '#1c1310'], aurora: [0.75, '#0a6a50'], halloween: [0.45, '#8a3408'], atomic: [0.6, '#1c241f'], darkmatter: [0.32, '#0c0716'], obsidian: [0.34, '#100c18'], phoenix: [0.42, '#f2a62a'], dragon: [0.8, '#3c0b0b'], diamond: [0.22, '#cfe4f6'], aqua: [0.34, '#2290b4'], platinum: [0.5, '#d6dee8'], gold: [0.8, '#f0b33c'], crimson: [0.85, '#b40d18'], tiger: [0.9, '#ee7a14'], sakura: [0.8, '#f6c4d4'] }; // [무늬 세기, 바탕색]: 약할수록 모양이 먼저 보임
+const FORME = { ice: 0.2, lava: 0.15, neon: 0.55, galaxy: 0.6, aurora: 0.5, halloween: 0.4, atomic: 0.6, darkmatter: 0.32, obsidian: 0.3, phoenix: 0.35, dragon: 0.55, diamond: 0.4, sakura: 0.7, tiger: 0.12, aqua: 0.4, platinum: 0.6 }; // 표면 무늬의 빛: 총 모양이 읽히게 낮춤
+const FORMP = { ice: [0.5, '#3f9fe0'], lava: [0.75, '#1c1310'], aurora: [0.75, '#0a6a50'], halloween: [0.45, '#8a3408'], atomic: [0.6, '#1c241f'], darkmatter: [0.32, '#0c0716'], obsidian: [0.34, '#100c18'], phoenix: [0.42, '#f2a62a'], dragon: [0.8, '#3c0b0b'], diamond: [0.22, '#cfe4f6'], aqua: [0.34, '#2290b4'], platinum: [0.5, '#d6dee8'], gold: [0.8, '#f0b33c'], crimson: [0.85, '#b40d18'], tiger: [1, '#e2600a'], sakura: [0.8, '#f6c4d4'] }; // [무늬 세기, 바탕색]: 약할수록 모양이 먼저 보임
 const FORM = /* glsl */`
 varying vec4 vFo; uniform vec3 uGc, uGa; uniform float uGk, uGq, uGp; float gX = 0.;
 void formMain(){

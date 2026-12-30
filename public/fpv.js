@@ -33,10 +33,11 @@ const SNDOF = { hx9: 'pistol', swarm: 'pistol', whisper: 'pistol', punk: 'brk', 
 const ease = (v) => v * v * (3 - 2 * v);
 const _X = new THREE.Vector3(1, 0, 0);
 
+const LOW = { titan: 0.022, nightfall: 0.016, sentinel: 0.016, hail: 0.012, hammer: 0.012 }; // 정조준 때 왼손을 낮추는 거리 (m)
 export function createFpv(vmScene, onSound = () => {}) {
   const wg = new THREE.Group(); vmScene.add(wg);
   const mixers = new Map();
-  const S = { wi: -1, id: null, model: null, mixer: null, clips: {}, action: null, actName: '', evQ: [], clipT: 0, root: null, flash: null, cam: null, camRest: new THREE.Quaternion(),
+  const S = { lArm: null, lBase: new THREE.Vector3(), lOff: false, low: 0, wi: -1, id: null, model: null, mixer: null, clips: {}, action: null, actName: '', evQ: [], clipT: 0, root: null, flash: null, cam: null, camRest: new THREE.Quaternion(),
     sight: new THREE.Vector3(), sdir: new THREE.Vector3(0, 1, 0), adsZ: -0.4, ret: null, retObj: null, emitter: null, hip: PIS, state: 'none', knife: false, swingT: -1, swingDir: 1, ready: false, req: 0,
     kick: [0, 0, 0, 0, 0, 0, 0, 0] }; // kick: 정조준 반동 용수철 [뒤로, 위로, 옆, 비틀림] 위치·속도
   const dfx = makeDragonFx(vmScene); // 흑룡: 입의 불꽃 · 연기 · 목의 불티
@@ -138,6 +139,8 @@ export function createFpv(vmScene, onSound = () => {}) {
       S.adsZ = f.sk === 'dot_lens' ? ADSZ.dot_lens : f.sk === 'lens_f' ? ADSZ.lens_f : !f.sight ? ADSZ.none : W.vm === 'pistol' ? ADSZ.pistol : ADSZ.trit;
     }
     S.kick.fill(0);
+    // 가늠자로 겨누는 긴 총: 정조준하는 동안 왼손을 조금 낮춰 잡음 (손가락 끝이 가늠쇠를 가리지 않게)
+    if (S.lArm && S.lOff) { S.lArm.position.copy(S.lBase); S.lOff = false; } { const L = m.scene.getObjectByName('l_upper'); S.lArm = L && W.cat !== 'side' && !S.knife ? L : null; S.low = LOW[id] || 0.008; }
     // 가늠자 선이 있는 총: 정조준하면 눈앞의 뒤 가늠자가 흐려져 가늠쇠가 또렷이 보임 (눈의 초점)
     S.rear = [];
     S.rearK = 0.78;
@@ -188,6 +191,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     // 기계음
     S.clipT += dt;
     while (S.evQ.length && S.evQ[0][0] <= S.clipT) onSound(S.evQ.shift()[1]);
+    if (S.lOff) { S.lArm.position.copy(S.lBase); S.lOff = false; } // 지난 장면에서 낮춘 만큼 되돌림
     S.mixer.update(dt);
     tickGimmicks(dt, m.ads || 0);
     dfx.visible = wg.visible; dfx.update(dt);
@@ -209,6 +213,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     // 정조준: 조준점을 화면 한가운데로, 가늠자 선(조준경은 총열)을 화면 정면으로
     const ads = m.ads || 0, K = S.kick; FOLD.value = ads;
     for (let n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, i = 0; i < n; i++) for (let c = 0; c < 4; c++) { const k = c ? 300 : 380, d = c ? 24 : 30; K[c + 4] += (-k * K[c] - d * K[c + 4]) * h; K[c] += K[c + 4] * h; } // 반동 용수철
+    if (S.lArm && ads > 1e-3) { const L = S.lArm; S.lBase.copy(L.position); S.lOff = true; _v.set(0, 0, 1).transformDirection(S.root.matrixWorld).multiplyScalar(-S.low * ads); _qc.copy(L.parent.getWorldQuaternion(_qc)).invert(); L.position.add(_v.applyQuaternion(_qc)); }
     if (ads > 1e-3 && S.root && !S.knife) {
       wg.updateMatrixWorld(true);
       const R = S.root.matrixWorld.elements;
