@@ -1,5 +1,6 @@
 # 스킨 모양의 바탕: 총 종류마다 어떤 부품을 어디에 만드는지. 스킨마다 다른 모양은 themes_*.py 에서 이 함수들을 갈아 끼움
 from forms import *
+import grips
 import forms
 def leaf(p, q, w, mat='t', up=(1, 0, 0), bend=(0, 0, 0), t=.34, sc=(.4, .95, 1, .66, .06)):
     """잎·깃·털 한 장: p 뿌리 → q 끝, bend 가운데가 휘는 쪽"""
@@ -38,7 +39,10 @@ class Theme:
     def podshape(s, w, h): return rect(-w, -h, w, h, 2.5)
     def after(s, g): pass
     def guard(s, g, hw=5.4): return slab(s.guardo(), hw, s.guardm, 1.5, 0, holes=[HOLE])
-    def grip(s, g, z1=31, tail=True, z0=-66, **k): return list(pgrip(z0=z0, z1=z1, mat=s.gripm, cap='f', waves=.4, **k)) + ([slab([(-26, 31), (-22, 20), (-8, 16), (4, 26), (4, 34)], 12.5, 'f', 3, 4)] if tail else [])
+    def grip(s, g, z1=31, tail=True, z0=-66, **k):
+        o = grips.make(s, g, z1, z0, k.get('hw', 14.8), leaf)
+        if o: return o + ([slab([(-26, 31), (-22, 20), (-8, 16), (4, 26), (4, 34)], 12.5, 'f', 3, 4)] if tail else [])
+        return list(pgrip(z0=z0, z1=z1, mat=s.gripm, cap='f', waves=.4, **k)) + ([slab([(-26, 31), (-22, 20), (-8, 16), (4, 26), (4, 34)], 12.5, 'f', 3, 4)] if tail else [])
     def rail(s, y0, y1, z): return smartrail(y0, y1, z, 9.2, s.railm, z - 9)
     def palm(s, g): # 왼손이 닿는 자리: 원래 앞덮개와 같은 굵기
         y0, y1, zb, zt, hw = g.fg; a, b = max(y0 + 2, g.hand - 48), min(y1 - 2, g.hand + 54); k = 4; o = hull([(a, sec(hw - 1.6, zb + 1.5, zb + 29, .9, 3, .55, 11)), (a + 5, sec(hw, zb, zb + 31, .9, 3, .58, 11)), (b - 5, sec(hw, zb, zb + 31, .9, 3, .58, 11)), (b, sec(hw - 1.6, zb + 1.5, zb + 29, .9, 3, .55, 11))], s.palmm, .8)

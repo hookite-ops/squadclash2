@@ -2331,7 +2331,7 @@ function frame(now) {
     tickSkins(now / 1000); tickOps(now / 1000); tickParts(now / 1000); lkDragonTick(dt);
     uiLight(); if (!opv) { vmHemi.intensity = 0.52; vmSun.intensity = 0.82; } // 흰 장갑판이 하얗게 날아가지 않게
     vmRim.color.copy(lkTheme); if (!opv) vmRim.color.lerp(LK_WHITE, 0.72); vmRim.intensity = opv ? 2.4 : 0.8; lkBack.material.color.copy(lkTint).multiplyScalar(1.25);
-    lkGlow.visible = true; lkGlow.color.copy(lkTheme); if (!opv) lkGlow.color.lerp(LK_WHITE, 0.5); lkGlow.intensity = (opv ? 0.8 : 0.16) + Math.sin(now / 600) * 0.08; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25);
+    lkGlow.visible = true; lkGlow.color.copy(lkTheme); if (!opv) lkGlow.color.lerp(LK_WHITE, 0.5); if (opv) { lkGlow.intensity = 0.8 + Math.sin(now / 600) * 0.08; lkGlow.distance = d * 1.6; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.18, lkGroup.position.z + d * 0.25); } else { lkGlow.intensity = (0.2 + Math.sin(now / 600) * 0.05) * d * d; lkGlow.distance = d * 3; lkGlow.position.set(lkGroup.position.x, lkGroup.position.y - d * 0.34, lkGroup.position.z + d * 0.5); } // 총 크기에 맞춰 멀리서 비춤 (작은 총의 손잡이가 하얗게 타지 않게)
     present(drawVm, now, GRADE_UI);
     return;
   }

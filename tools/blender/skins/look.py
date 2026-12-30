@@ -31,7 +31,8 @@ def load(f):
     return O, J['scenes'][0]['extras']
 def shot(f, view, w, h, ss=2):
     O, info = load(f); sk = info['skin']; pal = PAL.get(sk, PAL['desert']); a, b, c, fr, t, g, hh, gi = pal[:8]; O = [q for q in O if q[3]['bone'] != 'shell']; T, N, C = [np.concatenate([q[i] for q in O]).astype(np.float64) for i in range(3)]; V = T.reshape(-1, 3); mn, mx = V.min(0), V.max(0); ctr = (mn + mx) / 2; sz = mx - mn; W, H = w * ss, h * ss
-    if view in 'LRTB' or view == 'LL':
+    if view == 'G': cam = np.array([700., 26, 170]); ctr = np.array([0., 26, -6]); d = 0; up = (0, 0, 1); ortho = 215 * w / h  # 손잡이 둘레 확대
+    elif view in 'LRTB' or view == 'LL':
         d = {'L': (-1, 0, 0), 'R': (1, 0, 0), 'T': (0, 0, 1), 'B': (0, 0, -1)}[view[0]]; up = (0, 0, 1) if view in 'LR' else (1, 0, 0); cam = ctr + np.array(d) * 900.; hv = sz[2] if view in 'LR' else sz[0]; ortho = max(sz[1] * 1.03, hv * 1.06 * w / h)
     elif view == 'fp': p = (130, 170, 220) if sz[1] > 380 else (88, 122, 255); cam = np.array([-p[0], -p[2], p[1]], float); ctr = cam + np.array([math.sin(4 * math.pi / 180), math.cos(4 * math.pi / 180), -math.sin(1.5 * math.pi / 180)]) * 100; ortho = None; fov = 54; up = (0, 0, 1)
     else: d = np.array({'q': (.75, .6, .3), 'ql': (-.72, -.5, .4), 'qf': (-.6, .72, .25)}[view]); d /= np.linalg.norm(d); fov = 24; cam = ctr + d * np.linalg.norm(sz) * .5 / math.tan(fov / 2 * math.pi / 180) * .84 * max(.5, min(1, 1.5 * h / w)); ortho = None; up = (0, 0, 1)
