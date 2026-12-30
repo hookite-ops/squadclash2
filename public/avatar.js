@@ -4,16 +4,17 @@
 import * as THREE from './vendor/three.module.js';
 import { WEAPONS } from './shared.js';
 import { makeGun, gunBox } from './guns.js';
-import { buildRobot, RB } from './robot.js';
+import { buildRobot, RB, holdOf, gripPose } from './robot.js';
 
-const TH = RB.TH, SHIN = RB.SHIN, UA = RB.UA, FA = RB.FA, REACH = UA + FA - 0.012; // FA = 팔꿈치 → 쥔 손 가운데
+const TH = RB.TH, SHIN = RB.SHIN, UA = RB.UA, FA = RB.FA, REACH = UA + FA - 0.006; // FA = 팔꿈치 → 손목
 const SHO = [new THREE.Vector3(RB.SHO_X, RB.SHO_Y, 0), new THREE.Vector3(-RB.SHO_X, RB.SHO_Y, 0)]; // 어깨: 오른쪽·왼쪽 (팔 묶음의 중심 기준, 몸통을 틀지 않았을 때)
-const DOWN = new THREE.Vector3(0, -1, 0);
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Vector3(), _h = new THREE.Vector3(), _t = new THREE.Vector3();
 const clampN = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ease = (v) => v * v * (3 - 2 * v);
 // 총을 들지 않았을 때(쓰러짐 등) 손이 가는 자리
-const RAG_R = new THREE.Vector3(0.52, -0.2, -0.1), RAG_L = new THREE.Vector3(-0.5, -0.14, -0.16), NOH = { r: new THREE.Vector3(0.26, -0.48, -0.08), l: new THREE.Vector3(-0.26, -0.48, -0.08), twist: 0, muzzle: new THREE.Vector3(0.2, 0, -0.9) };
+const RAG_R = new THREE.Vector3(0.52, -0.2, -0.1), RAG_L = new THREE.Vector3(-0.5, -0.14, -0.16), NOH = { r: new THREE.Vector3(0.28, -0.44, -0.1), l: new THREE.Vector3(-0.28, -0.44, -0.1), rq: null, lq: null, twist: 0, muzzle: new THREE.Vector3(0.2, 0, -0.9) };
+const TOG = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), DROOP = new THREE.Quaternion(1, 0, 0, 0); // 총 뼈 기준 → 총 묶음 기준 · 늘어뜨린 손
+const X1 = new THREE.Vector3(), Y1 = new THREE.Vector3(), Z1 = new THREE.Vector3(), M1 = new THREE.Matrix4(), Q1 = new THREE.Quaternion();
 
 let flashTex = null;
 export function setAvatarFlash(tex) { flashTex = tex; }
@@ -30,14 +31,24 @@ export function rigHold(o, wi, sk = 0, parts = null, lv = 1) {
   if (!o.guns[wi]) {
     const info = makeGun(wi, sk, parts, lv), gg = info.group, vm = WEAPONS[wi].vm, kind = vm === 'knife' ? 2 : vm === 'pistol' ? 1 : 0, sc = kind === 2 ? 1.25 : kind ? 1.18 : 1.06; // 무기고 19 모델은 실제 크기
     const back = kind === 0 ? Math.max(0.24, gunBox(gg).max.z) : 0; // 개머리판 끝까지의 길이 → 어깨 앞에 닿게 놓음
-    const pos = kind === 2 ? [0.3, -0.2, -0.34] : kind === 1 ? [0.06, 0.0, -0.5] : [0.2, 0.05, -0.02 - back * sc];
+    const pos = kind === 2 ? [0.3, -0.2, -0.34] : kind === 1 ? [0.06, 0.0, -0.46] : [0.145, 0.045, 0.02 - back * sc];
     gg.scale.setScalar(sc); gg.position.set(pos[0], pos[1], pos[2]);
     o.arms.add(gg); o.guns[wi] = gg;
-    const at = (v) => new THREE.Vector3(pos[0] + v[0] * sc, pos[1] + v[1] * sc, pos[2] + v[2] * sc), r = at(info.grip);
-    o.hands[wi] = { r, l: kind === 0 ? at(info.fore) : kind === 1 ? r.clone().add(_t.set(-0.075, -0.015, 0.012)) : new THREE.Vector3(-0.34, -0.5, -0.12), twist: kind === 0 ? 0.42 : kind === 1 ? 0.1 : 0.22, muzzle: at(info.muzzle) };
+    const at = (v) => new THREE.Vector3(pos[0] + v[0] * sc, pos[1] + v[1] * sc, pos[2] + v[2] * sc);
+    o.hands[wi] = { id: WEAPONS[wi].vm2, kind, sc, at, r: at(info.grip), l: kind === 2 ? new THREE.Vector3(-0.3, -0.38, -0.14) : at(info.fore), rq: null, lq: null, twist: kind === 0 ? 0.5 : kind === 1 ? 0.1 : 0.22, muzzle: at(info.muzzle) };
   }
   o.guns.forEach((gg, i) => { if (gg) gg.visible = i === wi; });
-  o.w = wi;
+  o.w = wi; o.gripped = -1;
+}
+// 총마다 손목 자리·손 방향·손가락을 맞춤 (로봇 모델을 받은 뒤 한 번)
+function takeGrip(o) {
+  const H = o.hands[o.w], h = H && holdOf(H.id); if (!h) return;
+  o.gripped = o.w;
+  const conv = H.kind === 2 ? (v) => [v[0], v[2] - 0.03, -v[1] + 0.03] : (v) => [v[0], v[2], -v[1]]; // 칼은 모델 좌표가 다름
+  H.r.copy(H.at(conv(h.r))); H.rq = new THREE.Quaternion(h.r[3], h.r[4], h.r[5], h.r[6]).premultiply(TOG);
+  if (H.kind !== 2) { H.l.copy(H.at(conv(h.l))); H.lq = new THREE.Quaternion(h.l[3], h.l[4], h.l[5], h.l[6]).premultiply(TOG); }
+  for (const [sd, e] of [['R', h.r], ['L', h.l]]) { const P = gripPose(e[7]); o.fing[sd].forEach((b, i) => b.quaternion.set(P[i * 4], P[i * 4 + 1], P[i * 4 + 2], P[i * 4 + 3]).normalize()); }
+  o.hand.R.scale.setScalar(H.sc); o.hand.L.scale.setScalar(H.kind === 2 ? 1.06 : H.sc);
 }
 // 사격: 팔이 뒤로 튀고 총구에 불꽃이 번쩍임
 export function rigShot(o, quiet) {
@@ -49,18 +60,27 @@ export function rigShot(o, quiet) {
 }
 export function rigFlinch(o) { o.an.flinch = 1; }
 
-// 두 토막 팔: 어깨 S 에서 손 자리 H 까지. 닿지 않으면 총을 따라 몸 쪽으로 당겨 잡는다. side = 팔꿈치가 벌어지는 쪽 (+1 오른쪽, -1 왼쪽)
-function solveArm(arm, S, H, side) {
+// 뼈의 세로축(-y)을 dir 로, 굽는 축(x)을 팔꿈치가 접히는 축에 맞춤 → 팔꿈치 경첩이 실제로 굽는 쪽을 향함
+function aimBone(b, dir, hinge) {
+  Y1.copy(dir).negate(); X1.copy(hinge).addScaledVector(Y1, -hinge.dot(Y1)).normalize(); Z1.crossVectors(X1, Y1);
+  b.quaternion.setFromRotationMatrix(M1.makeBasis(X1, Y1, Z1));
+}
+// 두 토막 팔: 어깨 S 에서 손목 자리 H 까지. 닿지 않으면 총을 따라 몸 쪽으로 당겨 잡는다. side = 팔꿈치가 벌어지는 쪽 (+1 오른쪽, -1 왼쪽)
+// hand 뼈는 손목에 놓고 q(총을 쥔 방향)로 돌림. free 0 쥠 → 1 팔을 따라 늘어짐
+function solveArm(arm, hand, S, H, q, free, side) {
   _d.subVectors(H, S);
   let d = _d.length();
   if (d > REACH) { const r2 = REACH * REACH - _d.x * _d.x - _d.y * _d.y; if (r2 > 0.0004 && _d.z < 0) _d.z = -Math.sqrt(r2); else _d.multiplyScalar(REACH / d); d = REACH; }
   if (d < 0.08) { _d.set(0, -0.08, 0); d = 0.08; }
   _u.copy(_d).divideScalar(d);
   const cosA = clampN((UA * UA + d * d - FA * FA) / (2 * UA * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
-  _p.set(side * 0.6, -1, 0.3); _p.addScaledVector(_u, -_p.dot(_u)).normalize();
+  _p.set(side * 0.55, -1, 0.3); _p.addScaledVector(_u, -_p.dot(_u)).normalize();
   _e.copy(S).addScaledVector(_u, UA * cosA).addScaledVector(_p, UA * sinA); // 팔꿈치
-  arm.up.position.copy(S); arm.up.quaternion.setFromUnitVectors(DOWN, _h.subVectors(_e, S).normalize());
-  arm.fore.position.copy(_e); arm.fore.quaternion.setFromUnitVectors(DOWN, _h.copy(S).add(_d).sub(_e).normalize());
+  _t.crossVectors(_p, _u); // 경첩 축
+  arm.up.position.copy(S); aimBone(arm.up, _h.subVectors(_e, S).normalize(), _t);
+  arm.fore.position.copy(_e); aimBone(arm.fore, _h.copy(S).add(_d).sub(_e).normalize(), _t);
+  hand.position.copy(S).add(_d); Q1.copy(arm.fore.quaternion).multiply(DROOP);
+  if (q) hand.quaternion.copy(q).slerp(Q1, free); else hand.quaternion.copy(Q1);
 }
 
 // 매 프레임 자세 잡기.
@@ -73,6 +93,7 @@ export function animate(o, dt, s) {
     if (!a.dead) { a.dead = 1; a.deadT = 0; a.fall = s.fall === undefined ? ((o.id || 0) * 7 + Math.floor(a.t * 10)) % 3 : s.fall; for (const g of o.guns) if (g) g.visible = false; if (o.flash) o.flash.visible = false; }
     a.deadT += dt;
   } else if (a.dead) { a.dead = 0; a.deadT = 0; o.body.rotation.set(0, 0, 0); o.body.position.y = 0; if (o.guns[o.w]) o.guns[o.w].visible = true; }
+  if (o.gripped !== o.w) takeGrip(o);
   const H = o.hands[o.w] || NOH, sp = s.dead ? 0 : s.speed || 0, f = a.dead ? ease(Math.min(1, a.deadT / 0.5)) : 0; // f = 쓰러진 정도
   a.cr += ((s.crouch && !s.dead ? 1 : 0) - a.cr) * Math.min(1, dt * 12);
   a.air += ((s.air && !s.dead ? 1 : 0) - a.air) * Math.min(1, dt * 9);
@@ -111,8 +132,8 @@ export function animate(o, dt, s) {
   // 팔: 손은 총을 따라가고(쓰러지면 옆으로 벌어짐), 어깨는 몸통에 붙어 있다
   a.hr.copy(H.r).lerp(RAG_R, f); a.hl.copy(H.l).lerp(RAG_L, f);
   _q.copy(o.arms.quaternion).invert();
-  _s.copy(SHO[0]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armR, _s, a.hr, 1);
-  _s.copy(SHO[1]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armL, _s, a.hl, -1);
+  _s.copy(SHO[0]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armR, o.hand.R, _s, a.hr, H.rq, f, 1);
+  _s.copy(SHO[1]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armL, o.hand.L, _s, a.hl, H.lq, f, -1);
 
   // 쓰러짐: 발을 축으로 넘어감 (0 뒤로 눕듯이, 1 앞으로 엎어짐, 2 옆으로), 조금 뒤 땅으로 가라앉음
   if (a.dead) {

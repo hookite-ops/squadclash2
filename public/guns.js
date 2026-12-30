@@ -5,10 +5,10 @@ import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
 import { WEAPONS, SKINS } from './shared.js';
-import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit } from './attach.js';
+import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, MOUNT } from './attach.js';
 
 // 모델마다 잰 값 (총 뼈 'root' 기준, x 오른쪽 · y 총구 방향 · z 위): 오른손·왼손 손바닥, 총구, 조준점(가늠쇠·도트·조준경 렌즈), 크기
-export const FIT = {"hx9":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.178,0.063],"sight":[-0.0,0.0649,0.0822],"min":[-0.0186,-0.0362,-0.0745],"max":[0.0186,0.178,0.0856],"sk":"trit_front"},"swarm":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.235,0.063],"sight":[0,0.1038,0.0825],"min":[-0.0199,-0.0362,-0.1245],"max":[0.0181,0.2352,0.0857],"sk":"front_trit"},"whisper":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.3181,0.062],"sight":[-0.0,0.0708,0.0815],"min":[-0.0199,-0.0362,-0.0745],"max":[0.0199,0.3182,0.0845],"sk":"front_trit"},"wasp":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.129,-0.0272],"muzzle":[0,0.28,0.0581],"sight":[-0.0,0.1647,0.1065],"min":[-0.025,-0.1985,-0.1065],"max":[0.0242,0.2805,0.1092],"sk":"front_trit"},"mist":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0259,0.116,-0.0092],"muzzle":[0,0.3359,0.0601],"sight":[-0.0,0.0326,0.113],"min":[-0.0298,-0.2456,-0.1085],"max":[0.0298,0.3366,0.1291],"sk":"dot_lens"},"hammer":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0019,0.2825,0.0135],"muzzle":[-0.0,0.5742,0.0698],"sight":null,"min":[-0.0391,-0.2516,-0.0678],"max":[0.0278,0.5743,0.1058],"sk":""},"tempest":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.2771,-0.0152],"muzzle":[-0.0,0.4199,0.062],"sight":[-0.0,0.0126,0.117],"min":[-0.0326,-0.2376,-0.087],"max":[0.0326,0.42,0.1332],"sk":"dot_lens"},"sentinel":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0013,0.2625,0.0323],"muzzle":[0,0.6499,0.062],"sight":[-0.0,0.05,0.118],"min":[-0.0336,-0.2777,-0.0985],"max":[0.0361,0.6507,0.146],"sk":"lens_f"},"nightfall":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0007,0.2525,0.0331],"muzzle":[0,0.606,0.062],"sight":[-0.0,0.0026,0.115],"min":[-0.0283,-0.2456,-0.1032],"max":[0.0318,0.606,0.1314],"sk":"dot_lens"},"titan":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0047,0.2825,0.0284],"muzzle":[-0.0,0.5942,0.062],"sight":[-0.0,0.4242,0.1145],"min":[-0.0297,-0.2556,-0.1032],"max":[0.0296,0.5946,0.1177],"sk":"front_trit"},"falcon":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0001,0.2825,0.0344],"muzzle":[0,0.7002,0.062],"sight":[-0.0,0.051,0.12],"min":[-0.0705,-0.2782,-0.0985],"max":[0.0705,0.7002,0.149],"sk":"lens_f"},"rail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0076,0.3025,0.0253],"muzzle":[-0.0,0.8682,0.064],"sight":[-0.0,0.058,0.132],"min":[-0.0405,-0.2817,-0.0985],"max":[0.053,0.8682,0.1634],"sk":"lens_f"},"storm":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.3591,-0.0172],"muzzle":[0,0.6362,0.064],"sight":[-0.0,0.4837,0.105],"min":[-0.0345,-0.2676,-0.0889],"max":[0.0337,0.6544,0.1299],"sk":"front_trit"},"blitz":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0199,0.3791,-0.0222],"muzzle":[-0.0,0.6641,0.0659],"sight":[-0.0,-0.0074,0.129],"min":[-0.041,-0.2778,-0.1132],"max":[0.041,0.6641,0.1458],"sk":"dot_lens"},"razor":{"grip":[0.0308,-0.0013,0.0015],"fore":[0.0308,-0.0013,0.0015],"muzzle":[0,0.0713,0.2281],"sight":null,"min":[-0.0156,-0.0116,-0.0833],"max":[0.0156,0.0747,0.2281],"sk":""},"punk":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.25,0.0591],"sight":[0,0.228,0.087],"min":[-0.0217,-0.034,-0.0746],"max":[0.0217,0.2503,0.0871],"sk":"front_trit"},"highnoon":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.236,0.0601],"sight":[0,0.1173,0.0885],"min":[-0.021,-0.03,-0.0736],"max":[0.021,0.236,0.0948],"sk":"front_trit"},"hail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.003,0.3425,0.0419],"muzzle":[0,0.6069,0.0742],"sight":[0,0.2409,0.128],"min":[-0.0343,-0.3287,-0.1334],"max":[0.0343,0.6077,0.1509],"sk":"trit_front"}};
+export const FIT = {"hx9":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.1788,0.063],"sight":[-0.0,0.0649,0.0822],"min":[-0.0156,-0.0372,-0.0752],"max":[0.0156,0.1788,0.0856],"sk":"trit_front"},"swarm":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.235,0.063],"sight":[0,0.1038,0.0825],"min":[-0.0156,-0.0372,-0.1221],"max":[0.0156,0.235,0.0856],"sk":"front_trit"},"whisper":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.317,0.062],"sight":[-0.0,0.0708,0.0815],"min":[-0.0159,-0.0372,-0.0752],"max":[0.0159,0.317,0.0837],"sk":"front_trit"},"wasp":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.129,-0.0272],"muzzle":[0,0.284,0.0581],"sight":[0,0.142,0.1056],"min":[-0.0234,-0.1989,-0.1083],"max":[0.0189,0.284,0.1145],"sk":"front_trit"},"mist":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0259,0.116,-0.0092],"muzzle":[0,0.336,0.0601],"sight":[0,0.0326,0.113],"min":[-0.0226,-0.2468,-0.1067],"max":[0.0222,0.336,0.1249],"sk":"dot_lens"},"hammer":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0019,0.2825,0.0135],"muzzle":[0,0.5742,0.0698],"sight":[0,0.548,0.1171],"min":[-0.0326,-0.2509,-0.066],"max":[0.021,0.5742,0.1268],"sk":"front_trit"},"tempest":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.2771,-0.0152],"muzzle":[0,0.42,0.062],"sight":[0,0.0126,0.117],"min":[-0.0264,-0.2399,-0.085],"max":[0.0256,0.42,0.1293],"sk":"dot_lens"},"sentinel":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0013,0.2625,0.0323],"muzzle":[0,0.65,0.062],"sight":[0,0.05,0.12],"min":[-0.0229,-0.2749,-0.099],"max":[0.0229,0.65,0.1448],"sk":"lens_f"},"nightfall":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0007,0.2525,0.0331],"muzzle":[0,0.606,0.062],"sight":[0,0.004,0.119],"min":[-0.0203,-0.2499,-0.1032],"max":[0.0203,0.606,0.1313],"sk":"dot_lens"},"titan":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0047,0.2825,0.0284],"muzzle":[0,0.594,0.0626],"sight":[0,0.404,0.1211],"min":[-0.0196,-0.2619,-0.1061],"max":[0.0196,0.594,0.1308],"sk":"front_trit"},"falcon":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0001,0.2825,0.0344],"muzzle":[0,0.7,0.062],"sight":[0,0.051,0.12],"min":[-0.0224,-0.2749,-0.0811],"max":[0.049,0.7,0.1444],"sk":"lens_f"},"rail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.0076,0.3025,0.0253],"muzzle":[0,0.867,0.064],"sight":[0,0.058,0.132],"min":[-0.0287,-0.2809,-0.0927],"max":[0.055,0.867,0.1614],"sk":"lens_f"},"storm":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0189,0.3591,-0.0172],"muzzle":[0,0.636,0.064],"sight":[0,0.462,0.1211],"min":[-0.0493,-0.2669,-0.0896],"max":[0.027,0.652,0.1308],"sk":"front_trit"},"blitz":{"grip":[0.0329,-0.0013,0.0014],"fore":[-0.0199,0.3791,-0.0222],"muzzle":[0,0.664,0.0659],"sight":[0,-0.007,0.129],"min":[-0.0346,-0.2769,-0.112],"max":[0.0346,0.664,0.1418],"sk":"dot_lens"},"razor":{"grip":[0.0308,-0.0013,0.0015],"fore":[0.0308,-0.0013,0.0015],"muzzle":[0,0.0713,0.2281],"sight":null,"min":[-0.0136,-0.0178,-0.083],"max":[0.0136,0.075,0.2294],"sk":""},"punk":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.25,0.0591],"sight":[0,0.228,0.0834],"min":[-0.0186,-0.033,-0.078],"max":[0.0186,0.25,0.086],"sk":"front_trit"},"highnoon":{"grip":[0.0309,-0.0013,0.0015],"fore":[-0.0619,0.0072,-0.0122],"muzzle":[0,0.236,0.06],"sight":[0,0.217,0.0906],"min":[-0.0194,-0.0305,-0.075],"max":[0.0194,0.2362,0.0928],"sk":"front_trit"},"hail":{"grip":[0.0329,-0.0013,0.0014],"fore":[0.003,0.3425,0.0419],"muzzle":[0,0.607,0.0742],"sight":[0,0.47,0.1461],"min":[-0.021,-0.3259,-0.1292],"max":[0.0216,0.607,0.1558],"sk":"trit_front"}};
 // 총 기준 → 3인칭 총 묶음 기준 (총구가 -Z, 위가 +Y)
 const toG = (v) => (v ? [v[0], v[2], -v[1]] : null);
 
@@ -24,13 +24,26 @@ export function initGunEnv(renderer) {
 }
 export const gunEnv = () => ENV; // 로봇 몸(robot.js)도 같은 반사 환경을 씀
 function envOf(root) { root.traverse((o) => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) { if (ENV && m.isMeshStandardMaterial) { m.envMap = ENV; m.envMapIntensity = 0.85; m.needsUpdate = true; } } }); }
+// 로봇 팔·손: 모든 총이 같은 메시(arms.glb)를 쓰고, 총마다 뼈 둘레로 도는 각도(rolls)만 다르다
+let ARMS = null, ARMSP = null; const ARM_GLOW = {};
+function loadArms() { return ARMSP || (ARMSP = loader.loadAsync('assets/vm/arms.glb').then((g) => { envOf(g.scene); return (ARMS = g); }).catch((e) => { ARMSP = null; throw e; })); }
+function wearArms(scene, id) {
+  const rolls = (ARMS.scene.userData.rolls || {})[id], acc = (MOUNT[id] && MOUNT[id].acc) || '#38bdf8'; if (!rolls) return;
+  for (const src of ARMS.scene.children) {
+    const nm = src.name[0].toLowerCase() + src.name.slice(1), bone = scene.getObjectByName(nm); if (!bone) continue;
+    const g = new THREE.Group(); g.name = 'arm_' + nm; g.rotation.y = THREE.MathUtils.degToRad(rolls[nm] || 0);
+    const c = src.clone(true); c.traverse((m) => { if (m.isMesh && m.material.name === 'arm_glow') { let k = ARM_GLOW[acc]; if (!k) { k = ARM_GLOW[acc] = m.material.clone(); k.emissive.set(acc); } m.material = k; } });
+    g.add(c); bone.add(g);
+  }
+}
 export function loadModel(id) {
   if (cache[id]) return Promise.resolve(cache[id]);
   if (loading[id]) return loading[id];
-  loading[id] = loader.loadAsync(`assets/vm/${id}.glb`).then((g) => {
-    const scene = g.scene;
+  loading[id] = Promise.all([loader.loadAsync(`assets/vm/${id}.glb`), loadArms()]).then(([g]) => {
+    const scene = g.scene; wearArms(scene, id);
     scene.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; } });
     envOf(scene);
+    scene.traverse((o) => { if (o.isMesh && /_mat$/.test(o.material.name || '')) o.material.userData.ps = SKIN_K * o.scale.x; }); // 스킨 무늬 크기: 총마다 다르지 않게 실제 길이로 맞춤
     const clips = {}; for (const c of g.animations) clips[c.name] = c;
     // 3인칭·무기고용 총은 동작이 묻기 전의 원본(root 아래 부품만)에서 복제
     const src = FIT[id] && FIT[id].knife ? scene : scene.getObjectByName('root');
@@ -51,6 +64,7 @@ export function preloadGuns(ids) { // 차례로 받아 둠 (한꺼번에 받으�
 // ── 스킨 ─────────────────────────────────────────────────
 // mode: 0 그대로 1 색 2 위장 3 줄무늬 4 카본 5 은하 6 그라데이션 · glow: 0 없음 1 회로 2 균열 3 맥동
 const c = (r, g, b) => [r, g, b];
+export const SKIN_K = 4.2; // 1m 에 무늬가 몇 벌 들어가나 (정점 좌표 → 무늬 좌표)
 const SKDEF = {
   std: { mode: 0 },
   desert: { mode: 2, a: c(0.78, 0.66, 0.46), b: c(0.6, 0.5, 0.33), c: c(0.44, 0.36, 0.24), s: 38 },
@@ -116,8 +130,8 @@ function skinMat(m, si) {
   const k = SKDEF[SKINS[si].id] || SKDEF.std, U = uniformsOf(si);
   cm = m.clone(); cm.metalness = k.metal ?? m.metalness; cm.roughness = k.rough ?? m.roughness;
   cm.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'varying vec3 vSkinP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinP = position;');
+    Object.assign(sh.uniforms, U, { uPS: { value: m.userData.ps || 1 } });
+    sh.vertexShader = 'uniform float uPS;\nvarying vec3 vSkinP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkinP = position * uPS;');
     sh.fragmentShader = GLSL + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = skinCol(diffuseColor.rgb, vSkinP);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += skinGlow(vSkinP);');

@@ -2,6 +2,8 @@
 import * as THREE from './vendor/three.module.js';
 import { ARENA, BOXES, SITES, MAPS, MAP, groundAt, waterAt, boxesNear } from './shared.js';
 
+import { PropLayer } from './props.js';
+import { placer } from './place.js';
 import { TEX as TEXGEN, setTexQuality, normalMap, decalAtlas, DECALS } from './textures.js';
 
 // 하늘이 비치는 재질(유리·차체): 비스듬히 볼수록 더 많이 비치게 (정면에서는 조금만)
@@ -714,78 +716,17 @@ export function buildWorld(scene, renderer, opt = {}) {
   }
 
   // ── 충돌 상자 → 눈에 보이는 물체 ──
-  const barrels = [];
+  const props = new PropLayer({ group, renderer, quality: TEXC.q, env: envTex, shadows, glow: opt.hdr ? (T.night ? 2.4 : 1.6) : 1, chunk: isle ? 100 : 0, cull: (im, x, z, far) => isle && cullList.push({ im, x, z, far: (far || 260) * (opt.farK || 1) }) });
+  const cullList = [], place = placer(props, BOXES, { theme });
   for (const b of BOXES) {
-    if (b.nv) continue;
+    if (b.nv || place(b)) continue;
     const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max;
-    if (b.m === 'barrel') { barrels.push(b); continue; }
-    if (b.m === 'forklift') { // 지게차
-      const cx = (x0 + x1) / 2, g = y1 - 2;
-      mg.box('yellow', x0, g + 0.25, z0 + 0.5, x1, g + 1.05, z1); mg.box('dark', x0 + 0.1, g + 1.05, z0 + 1.3, x1 - 0.1, g + 1.25, z1 - 0.1);
-      for (const sx of [x0 + 0.08, x1 - 0.16]) { mg.box('dark', sx, g + 1.05, z0 + 1.2, sx + 0.08, g + 2, z0 + 1.28); mg.box('dark', sx, g + 1.05, z1 - 0.2, sx + 0.08, g + 2, z1 - 0.12); }
-      mg.box('yellow', x0, g + 1.94, z0 + 1.15, x1, g + 2, z1 - 0.08);
-      mg.box('dark', cx - 0.5, g, z0 + 0.36, cx - 0.4, g + 2, z0 + 0.5); mg.box('dark', cx + 0.4, g, z0 + 0.36, cx + 0.5, g + 2, z0 + 0.5);
-      mg.box('steel', cx - 0.45, g + 0.06, z0, cx - 0.33, g + 0.12, z0 + 0.5); mg.box('steel', cx + 0.33, g + 0.06, z0, cx + 0.45, g + 0.12, z0 + 0.5);
-      for (const [wx, wz] of [[x0 - 0.02, z0 + 0.8], [x1 - 0.2, z0 + 0.8], [x0 - 0.02, z1 - 0.5], [x1 - 0.2, z1 - 0.5]]) mg.box('tire', wx, g, wz - 0.25, wx + 0.22, g + 0.5, wz + 0.25);
-      continue;
-    }
-    if (b.m === 'truckCab') { // 트럭 머리
-      const g = y1 - 2.5;
-      mg.box('truckBlue', x0, g + 0.5, z0, x1, g + 2.5, z1); mg.box('glass', x0 - 0.02, g + 1.5, z0 + 0.2, x0 + 0.05, g + 2.3, z1 - 0.2);
-      mg.box('glass', x0 + 0.3, g + 1.55, z0 - 0.02, x0 + 1.3, g + 2.25, z0 + 0.03); mg.box('glass', x0 + 0.3, g + 1.55, z1 - 0.03, x0 + 1.3, g + 2.25, z1 + 0.02);
-      mg.box('dark', x0 - 0.12, g + 0.45, z0 + 0.1, x0, g + 0.8, z1 - 0.1);
-      mg.box('lamp', x0 - 0.03, g + 0.9, z0 + 0.15, x0 + 0.02, g + 1.1, z0 + 0.5); mg.box('lamp', x0 - 0.03, g + 0.9, z1 - 0.5, x0 + 0.02, g + 1.1, z1 - 0.15);
-      for (const wz of [z0 - 0.05, z1 - 0.25]) mg.box('tire', x0 + 0.5, g, wz, x0 + 1.5, g + 1, wz + 0.3);
-      continue;
-    }
-    if (b.m === 'truckBox') { // 트럭 짐칸
-      const g = y1 - 3.4;
-      mg.box('truckBox', x0, y0, z0, x1, y1, z1, MATS.truckBox);
-      mg.box('dark', x0 - 0.2, g + 0.55, z0 + 0.5, x1, g + 0.8, z1 - 0.5);
-      for (const wx of [x0 + 0.5, x1 - 2.6, x1 - 1.4]) for (const wz of [z0 + 0.05, z1 - 0.35]) mg.box('tire', wx, g, wz, wx + 1, g + 1, wz + 0.3);
-      continue;
-    }
-    if (b.m === 'flatbed') { // 화차 바닥과 바퀴
-      mg.box('dark', x0, y0 + 0.45, z0, x1, y1, z1);
-      for (const wx of [x0 + 0.8, x0 + 2, x1 - 3, x1 - 1.8]) for (const wz of [z0 - 0.05, z1 - 0.1]) mg.box('tire', wx, y0, wz, wx + 0.9, y0 + 0.75, wz + 0.15);
-      continue;
-    }
-    if (b.m === 'car') { // 승용차 (긴 쪽이 앞뒤)
-      const body = 'car' + (Math.abs(Math.round(x0 * 7 + z0 * 13)) % 5), P = x1 - x0 > z1 - z0 ? (a0, ya, c0, a1, yb, c1, k) => mg.box(k, x0 + a0, y0 + ya, z0 + c0, x0 + a1, y0 + yb, z0 + c1) : (a0, ya, c0, a1, yb, c1, k) => mg.box(k, x0 + c0, y0 + ya, z0 + a0, x0 + c1, y0 + yb, z0 + a1);
-      P(0, 0.35, 0, 4.4, 0.95, 1.9, body); P(1.1, 0.95, 0.1, 3.5, 1.4, 1.8, 'glass'); P(1.25, 1.4, 0.14, 3.35, 1.5, 1.76, body);
-      for (const a of [0.5, 3.15]) for (const c of [-0.04, 1.72]) P(a, 0, c, a + 0.75, 0.7, c + 0.22, 'tire');
-      P(-0.03, 0.6, 0.15, 0.02, 0.8, 0.55, 'lamp'); P(-0.03, 0.6, 1.35, 0.02, 0.8, 1.75, 'lamp'); P(4.38, 0.6, 0.15, 4.43, 0.8, 0.55, 'redPaint'); P(4.38, 0.6, 1.35, 4.43, 0.8, 1.75, 'redPaint');
-      continue;
-    }
-    if (b.m === 'bus') { // 시내버스
-      const lx = x1 - x0 > z1 - z0, L = lx ? x1 - x0 : z1 - z0, P = lx ? (a0, ya, c0, a1, yb, c1, k) => mg.box(k, x0 + a0, y0 + ya, z0 + c0, x0 + a1, y0 + yb, z0 + c1) : (a0, ya, c0, a1, yb, c1, k) => mg.box(k, x0 + c0, y0 + ya, z0 + a0, x0 + c1, y0 + yb, z0 + a1);
-      P(0, 0.4, 0, L, 3.1, 2.6, 'busBody'); P(0.4, 1.5, -0.03, L - 0.4, 2.5, 2.63, 'glass'); P(-0.03, 1.4, 0.2, L + 0.03, 2.6, 2.4, 'glass'); P(0, 0.9, -0.02, L, 1.1, 2.62, 'whitePaint');
-      for (const a of [1.2, L - 2.4]) for (const c of [-0.05, 2.35]) P(a, 0, c, a + 1, 1, c + 0.3, 'tire');
-      continue;
-    }
-    if (b.m === 'trainA' || b.m === 'trainB') { // 객차: 창문 띠와 문
-      mg.box(b.m, x0, y0, z0, x1, y1, z1, MATS[b.m]);
-      mg.box('glass', x0 + 1, y0 + 1.5, z0 - 0.03, x1 - 1, y0 + 2.5, z1 + 0.03); mg.box('yellow', x0, y0 + 0.5, z0 - 0.02, x1, y0 + 0.7, z1 + 0.02);
-      for (const dx of [0.3, x1 - x0 - 1.5]) mg.box('steel', x0 + dx, y0 + 0.1, z0 - 0.045, x0 + dx + 1.2, y0 + 2.7, z1 + 0.045);
-      mg.box('dark', x0 + 0.3, y1, z0 + 0.4, x1 - 0.3, y1 + 0.18, z1 - 0.4);
-      continue;
-    }
     const md = MATS[b.m];
     mg.box(b.m, x0, y0, z0, x1, y1, z1, md);
     if (b.m === 'wall' || b.m === 'sandWall') { // 담장 위 덮개
       mg.box(T.cap, x0 - (x1 - x0 < 2 ? 0.15 : 0), y1, z0 - (z1 - z0 < 2 ? 0.15 : 0), x1 + (x1 - x0 < 2 ? 0.15 : 0), y1 + 0.25, z1 + (z1 - z0 < 2 ? 0.15 : 0));
     }
-    if (b.m[0] === 'c' && b.m.length === 2) { // 컨테이너 모서리 기둥
-      for (const cx of [x0, x1 - 0.12]) for (const cz of [z0, z1 - 0.12]) mg.box('steel', cx - 0.01, y0, cz - 0.01, cx + 0.13, y1 + 0.02, cz + 0.13);
-    }
   }
-  // 드럼통
-  barrels.forEach((b, i) => {
-    const r = (b.max[0] - b.min[0]) / 2, h = b.max[1] - b.min[1];
-    const geo = new THREE.CylinderGeometry(r, r, h, 14);
-    geo.translate((b.min[0] + b.max[0]) / 2, b.min[1] + h / 2, (b.min[2] + b.max[2]) / 2);
-    mg.add('barrel' + (i % 3), geo);
-  });
 
   // ── 맵 자료에 든 장식 ──
   let glowMat = null;
@@ -793,7 +734,7 @@ export function buildWorld(scene, renderer, opt = {}) {
   const glowTex = () => { const t = canvasTex(64, (g) => { const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.5, 'rgba(255,255,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); }, false); owned.push(t); return t; };
   const half = (r, x, y, z, k = 'dome') => { const g = new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2); g.translate(x, y, z); mg.add(k, g); };
   const cyl = (k, rt, rb, h, x, y, z, seg = 14) => { const g = new THREE.CylinderGeometry(rt, rb, h, seg); g.translate(x, y + h / 2, z); mg.add(k, g); };
-  const instanced = [], cullList = [], spinners = [];
+  const instanced = [], spinners = [];
   const spinMat = new THREE.MeshLambertMaterial({ color: 0xf0efe9 });
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), C = new THREE.Color(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
   const chunked = (list) => { const m = new Map(); for (const t of list) { const k = Math.floor(t[0] / 100) + ',' + Math.floor(t[1] / 100); if (!m.has(k)) m.set(k, []); m.get(k).push(t); } return m; };
@@ -1229,6 +1170,8 @@ export function buildWorld(scene, renderer, opt = {}) {
     group.add(mesh);
   }
 
+  props.commit();
+
   // 불빛 둘레의 빛무리 (한 덩어리)
   const scaleU = { value: 300 };
   if (halos.length && !low) {
@@ -1348,13 +1291,13 @@ export function buildWorld(scene, renderer, opt = {}) {
   };
   if (shadows) renderer.shadowMap.needsUpdate = true;
   const dispose = () => { // 맵을 바꿀 때 이전 맵 정리
-    scene.remove(group);
+    scene.remove(group); props.dispose();
     const keep = new Set([...Object.values(TEXC.map), ...Object.values(TEXC.nrm)]);
     group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && !keep.has(o.material.map)) o.material.map.dispose(); o.material.dispose(); } });
     for (const im of instanced) im.dispose();
     for (const t of owned) t.dispose();
   };
-  return { group, zones, setZoneColors, sun, hemi, dispose, update, splat, far: isle ? 1700 : 520, mood: opt.mood || 0, grade: T.grade || null, night: !!T.night, theme: T, tkey: theme };
+  return { group, zones, setZoneColors, sun, hemi, ready: props.ready, dispose, update, splat, far: isle ? 1700 : 520, mood: opt.mood || 0, grade: T.grade || null, night: !!T.night, theme: T, tkey: theme };
 }
 
 // 캐릭터 발밑 그림자

@@ -162,12 +162,14 @@ function paintTexOf(info) {
 function rimOf(mats) { // 로봇의 장갑·뼈대 재질이 같은 윤곽광 값을 나눠 씀
   const u = { value: new THREE.Color(0, 0, 0) };
   for (const mat of [].concat(mats)) {
+    const patch = mat.userData.patch, key = 'rim' + (mat.userData.key || '');
     mat.onBeforeCompile = (sh) => {
+      if (patch) patch(sh); // 로봇 장갑의 구운 무늬 (robot.js)
       sh.uniforms.uRim = u;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uRim * ( 0.25 + pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 2.0 ) );');
     };
-    mat.customProgramCacheKey = () => 'rim';
+    mat.customProgramCacheKey = () => key;
   }
   return u;
 }
@@ -2075,6 +2077,12 @@ function curSpread(W, now = performance.now()) {
 // 정조준 점사 중인지 (불독·스팅어): [발수, 발 사이 ms, 주기 ms]
 const burstOf = (W) => (W.ab && (me.scoped || me.burstLeft > 0) ? W.ab : null);
 // 정조준 화면의 시야각: 조준경 총은 배율 단계, 조준경 파츠는 그 배율, 그 밖은 발로란트 배율(1.15~1.5배)
+// 조준경 화면 글자: 배율 · 남은 탄 · 총 이름 (바뀔 때만 다시 씀)
+const scTxt = {};
+function scopeHud(W) {
+  const v = { scZ: (TAN_HIP / Math.tan((adsFovOf(W) * Math.PI) / 360)).toFixed(1) + '×', scA: String(me.ammo[me.w]).padStart(2, '0'), scN: W.name };
+  for (const k in v) if (scTxt[k] !== v[k]) $(k).textContent = scTxt[k] = v[k];
+}
 function adsFovOf(W) { return W.zooms && !(W.optic && W.zoom && W.zoom < W.zooms[0]) ? W.zooms[Math.min(me.zoomLv, W.zooms.length - 1)] : W.optic && W.zoom ? W.zoom : W.adsFov * (W.adsK || 1); }
 // 1인칭 총구(손·무기 장면)가 화면에 보이는 자리 → 같은 화면 자리·같은 깊이의 세계 좌표. 조준경 화면이면 화면 가운데 아래
 const _mw = new THREE.Vector3(), _mv = new THREE.Vector3();
@@ -2439,6 +2447,7 @@ function frame(now) {
   if (!me.alive) me.adsP = 0;
   const so = me.alive && me.scoped && !!(W.scope || W.optic) && me.adsP > 0.82; // 조준경(저격총·지정사수)은 다 올리면 조준경 화면
   if (so !== scopeOn) { scopeOn = so; const ov = $('scopeOv'); if (so) ov.dataset.k = W.scopeK || 'dmr'; ov.classList.toggle('hide', !so); }
+  if (scopeOn) scopeHud(W);
   const ease = (v) => v * v * (3 - 2 * v);
   me.sprT += ((me.sprint && me.alive ? 1 : 0) - me.sprT) * Math.min(1, dt * 10);
   const ad = ease(me.adsP), hip = 1 - ad;
