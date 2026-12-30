@@ -22,6 +22,7 @@ class ice(Theme):
         return o
     def fore(s, g):
         y0, y1, zb, zt, hw = g.fg; z = g.Z; L = y1 - y0; o = [facets([(y0, 0, (zb + zt) / 2, hw * .86, (zt - zb) * .46), (y0 + L * .4, 0, (zb + zt) / 2, hw * .8, (zt - zb) * .44), (y1 - 30, 0, z, hw * .7, 20)], 11, 9, .06, 'a')]
+        if g.bar: o.append(cyl(y1 - 40, max(g.bar[0], y1 + 2), z, max(g.bar[2], 7), 's', 24))
         for a, r0, l, r in ((62, .98, L + 30, 12), (118, .98, L + 6, 12), (20, 1.0, L * .92, 11), (160, 1.0, L * .8, 11), (-24, 1.02, L * .72, 11), (204, 1.02, L * .9, 11), (-66, 1.0, L * .86, 10), (246, 1.0, L * .66, 10), (90, .92, L * .7, 11)): o.append(shard((hw * .78 * r0 * math.cos(a * D2R), y0 - 12, (zb + zt) / 2 + (zt - zb) * .36 * r0 * math.sin(a * D2R)), (.035 * math.cos(a * D2R), 1, .035 * math.sin(a * D2R)), l + 12, r, 'x', 6, a, .8))
         return o
     def barrel(s, g, y0, y1, r, z, x=0): return [cyl(y0, y1, z, r, 's', 24, x), prism(at2(oc(6, 0), 0, z, r * 1.75), y0, y0 + (y1 - y0) * .7, 'x', 'y', ch=3)] + around(5, lambda i: shard((0, y0 + 6 + 7 * (i % 3), r * 1.2), (0, 1, .16), (y1 - y0) * (.5 + .1 * (i % 3)), 4.6, 'x', 6), z)

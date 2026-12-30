@@ -135,6 +135,7 @@ def carve(lo, hi, keys=None, skip=(), mk=None, no=()):
             a, b = bbox(o)
             if (b <= lo + .05).any() or (a >= hi - .05).any(): new.append(o); continue
             if not mk and (a >= lo - .05).all() and (b <= hi + .05).all(): rm(o); n += 1; continue
+            b_ = bmesh.new(); b_.from_mesh(o.data); outward(b_); b_.to_mesh(o.data); b_.free()   # 뒤집힌 덩어리는 깎기가 거꾸로 되므로 먼저 바로잡음
             c = mk() if mk else box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], 'k'); m0 = o.data.materials[0].name; c.data.materials.clear(); c.data.materials.append(M(m0)); k0 = len(o.data.polygons); cut(o, c); new.append(o); n += 1
         GROUPS[key] = new
     return n

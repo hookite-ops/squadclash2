@@ -73,7 +73,11 @@ class Theme:
     def putgrip(s, g, nopom, *a, **k):
         with Part('root', 'grip'): add(s.grip(g, *a, **k)); nopom or add(s.pommel(g, -66))
     def build(s, g, out): s.G = g; s.out = out; getattr(s, 'b_' + g.kind)(g, out)
-    def magof(s, g): return getattr(importlib.import_module(g.id), 'MAG', None)
+    def magof(s, g):
+        m = getattr(importlib.import_module(g.id), 'MAG', None)
+        if m and not hasattr(m, 'p0'): # 탄창 밑으로 나온 장식까지 곧게 이어지게
+            m.p0 = m.p; m.p = lambda t, n=0: m.p0(t, n) if t <= m.L else (m.p0(m.L, n)[0] + (t - m.L) * math.sin(m.a1), m.p0(m.L, n)[1] - (t - m.L) * math.cos(m.a1))
+        return m
     def putmag(s, g, m):
         with Part('mag', 'body'):
             t = 24 if g.well else 100
@@ -158,7 +162,7 @@ class Theme:
             add(s.body(g, 'back', -33, 82.4, 29, 79, 15.4)); carve((-60, -80, 55), (60, 22, 200), keys=BODY, mk=lambda: prism([(-90, 53), (-30, 55), (10, 58), (30, 65), (52, 76), (60, 80.5), (60, 200), (-90, 200)], -60, 60, 'k', 'x')); add(s.guard(g)); s.putgrip(g, 0, 32, False); s.crest(g)
         with Part('root', 'ironr'): add(s.psight_r(77, 77.6, 83.4))
         with Part('barrels', 'irons'): add(s.psight_f(234, 77.4, 83.4))
-    def twin(s, g, z, X): return s.body(g, 'twin', 104, 236, 32, 77.4, 17.4)
+    def twin(s, g, z, X): return s.body(g, 'twin', 104, 236, 32, 77.4, 20.4)
     def b_knife(s, g, out):
         with Part('root', 'body'): s.putgrip(g, 1, 30, False, hw=13.8, z0=-70); add(s.knife(g)); s.crest(g)
 def register(*c):
