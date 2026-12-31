@@ -158,9 +158,10 @@ export function loadSkinModel(key) {
   return SKM_P[key];
 }
 // 스킨 전용 동작 (assets/anim/<스킨 모델>.glb: 뼈 이름표 + 동작, tools/anim 에서 구움). 없는 동작은 총의 원래 동작을 씀
-export const SKIN_ANIMS = new Set(['dragon_titan']); const SKA = {}, SKA_P = {};
+const ANIM_SETS = new Set('carbon tiger sakura ice neon lava gold galaxy aurora halloween platinum damascus obsidian diamond atomic orion darkmatter crimson dragon phoenix aqua'.split(' ')); // 세트마다 다른 꺼내기·살펴보기 (tools/anim/sets.mjs)
+export const hasSkinAnim = (key) => ANIM_SETS.has(String(key).split('_')[0]); const SKA = {}, SKA_P = {};
 export function loadSkinAnim(key) {
-  if (!SKIN_ANIMS.has(key)) return Promise.resolve(null); if (SKA[key]) return Promise.resolve(SKA[key]);
+  if (!hasSkinAnim(key)) return Promise.resolve(null); if (SKA[key]) return Promise.resolve(SKA[key]);
   return SKA_P[key] || (SKA_P[key] = loader.loadAsync(`assets/anim/${key}.glb`).then((g) => { const o = {}; for (const c of g.animations) o[c.name] = c; return (SKA[key] = o); }).catch((e) => { console.warn('스킨 동작을 못 불러옴', key, e); delete SKA_P[key]; return null; }));
 }
 export function preloadSkinModels(pairs) { let p = Promise.resolve(); for (const [si, vm] of pairs) { const k = skinModelId(si, vm); if (k) p = p.then(() => Promise.all([loadSkinModel(k).catch(() => {}), loadSkinAnim(k)])); } return p; }
