@@ -3,7 +3,7 @@
 // 정조준하면 모델의 실제 조준점(가늠쇠 야광점·도트 렌즈·조준경 렌즈)과 총열 방향을 화면 한가운데에 맞춘다.
 import * as THREE from './vendor/three.module.js';
 import { WEAPONS, SKINS } from './shared.js';
-import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, wearSkin, skinNodesOf, ammoScreen, drawAmmo, tintAmmo, skinGlow } from './guns.js';
+import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, loadSkinAnim, wearSkin, skinNodesOf, ammoScreen, drawAmmo, tintAmmo, skinGlow } from './guns.js';
 import { fitKit, loadKits, hasKit, FOLD } from './kits.js';
 import { fitParts, loadParts, MOUNT, unfit, mountOf } from './attach.js';
 import { makeDragon, makeDragonFx } from './dragon.js';
@@ -100,7 +100,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     if (S.action && S.action !== a && fade > 0) { a.reset(); a.play(); a.crossFadeFrom(S.action, fade, false); }
     else { if (S.action && S.action !== a) S.action.stop(); a.reset(); a.play(); }
     S.action = a; S.actName = name; S.clipT = 0;
-    const t = (SND[SNDOF[S.id] ?? 'rifle'] || {})[name] || [];
+    const t = clip.userData.ev || (SND[SNDOF[S.id] ?? 'rifle'] || {})[name] || [];
     S.evQ = t.map((e) => [e[0] / ts, e[1]]).sort((x, y) => x[0] - y[0]);
     return a;
   }
@@ -109,8 +109,8 @@ export function createFpv(vmScene, onSound = () => {}) {
     const W = WEAPONS[wi]; if (!W) return;
     const req = ++S.req; S.wi = wi; S.ready = false;
     const id = W.vm2, knife = !!W.melee; pinGun('fp', id); if (S.id) pinGun('fq', S.id); // 바뀌는 동안은 들고 있던 총도 그대로
-    let m; const skey = skinModelId(si, id), sid = SKINS[si] && SKINS[si].id, kit = !knife && hasKit(sid) ? sid : null; // 칼도 구조 스킨 (흑룡 레이저 나이프)
-    try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) await loadSkinModel(skey).catch(() => {}); if (kit) await loadKits().catch(() => {}); } catch { return; }
+    let m, sa = null; const skey = skinModelId(si, id), sid = SKINS[si] && SKINS[si].id, kit = !knife && hasKit(sid) ? sid : null; // 칼도 구조 스킨 (흑룡 레이저 나이프)
+    try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) [, sa] = await Promise.all([loadSkinModel(skey).catch(() => {}), loadSkinAnim(skey)]); if (kit) await loadKits().catch(() => {}); } catch { return; }
     if (req !== S.req) return; // 받는 사이 다른 무기로 바뀜
     if (S.model && S.model !== m.scene) wg.remove(S.model);
     if (S.mixer) S.mixer.stopAllAction();
@@ -122,7 +122,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     S.scr = ammoScreen(S.root, id); tintAmmo(S.scr, S.root, id, si); if (S.scr && S.scr.n < 0) drawAmmo(S.scr, WEAPONS[wi].mag || 0, WEAPONS[wi].mag || 0);
     const fx = skinFx(si), fi = !knife && S.root ? fitParts(S.root, id, wi, parts, { skin: si, lv, bundle: !!(fx && fx.bundle), acc: skinGlow(si) }) : null; // 파츠 (내장 부품 숨기기·옮기기 포함)
     applySkin(m.scene, si); fitKit(S.root, id, wi, parts, kit, true, true, !!skey); // 스킨 장식 (날개·고리·결정)
-    S.id = id; S.knife = knife; S.clips = m.clips; pinGun('fq', null);
+    S.id = id; S.knife = knife; S.clips = sa ? { ...m.clips, ...sa } : m.clips; pinGun('fq', null);
     S.mixer = mixers.get(m.scene) || new THREE.AnimationMixer(m.scene); mixers.set(m.scene, S.mixer);
     S.action = null; S.actName = '';
     S.camRest.copy(S.cam ? S.cam.quaternion : new THREE.Quaternion()).invert();
@@ -145,7 +145,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     S.rear = [];
     S.rearK = 0.78;
     if (M && M.sight && !(fi && fi.ret) && !M.ret) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
-    const dc = m.clips.Draw; play('Draw', { fade: 0, ts: eq && dc ? THREE.MathUtils.clamp((dc.duration * 0.92) / eq, 0.8, 2.4) : fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
+    const dc = S.clips.Draw; play('Draw', { fade: 0, ts: eq && dc ? THREE.MathUtils.clamp((dc.userData.ready || dc.duration * 0.92) / eq, 0.8, 2.4) : fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
     S.ready = true;
   }
   // 사격: 볼트·펌프는 연사 간격에 맞춰 동작 속도를 맞춘다
@@ -172,10 +172,10 @@ export function createFpv(vmScene, onSound = () => {}) {
   function reload(empty, ms) {
     if (!S.ready || S.knife) return;
     const name = empty && S.clips.ReloadEmpty ? 'ReloadEmpty' : 'Reload', clip = S.clips[name]; if (!clip) return;
-    const ts = THREE.MathUtils.clamp((clip.duration * (empty ? 0.86 : 0.84)) / Math.max(0.3, ms / 1000), 0.55, 1.8);
+    const ts = THREE.MathUtils.clamp((clip.userData.ready || clip.duration * (empty ? 0.86 : 0.84)) / Math.max(0.3, ms / 1000), 0.55, 1.8);
     play(name, { fade: 0.1, ts }); S.state = 'reload';
   }
-  function inspect() { if (S.ready && S.clips.Inspect && (S.state === 'idle' || S.state === 'fire')) { play('Inspect', { fade: 0.25, ts: S.knife ? 1.1 : 1 }); S.state = 'inspect'; } }
+  function inspect() { if (S.ready && S.clips.Inspect && (S.state === 'idle' || S.state === 'fire' || ((S.state === 'draw' || S.state === 'reload') && S.action && S.action.time > S.action.getClip().duration * 0.6))) { play('Inspect', { fade: 0.25, ts: S.knife ? 1.1 : 1 }); S.state = 'inspect'; } }
   function stopInspect() { if (S.state === 'inspect') { play('Idle', { fade: 0.15, loop: true }); S.state = 'idle'; } }
 
   const _o = new THREE.Matrix4(), _h = new THREE.Matrix4(), _qo = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);

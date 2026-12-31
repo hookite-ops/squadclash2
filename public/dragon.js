@@ -31,7 +31,7 @@ function texes() {
   return TEX;
 }
 // parent 안에 조각 n 개. spawn 은 세계 좌표(부모가 돌지 않은 무리: vmScene · 무기고 묶음)를 받음
-export function makeDragonFx(parent, n = 72) {
+export function makeDragonFx(parent, n = 130) {
   const T = texes(), G = new THREE.Group(); G.name = 'dragon_fx'; G.renderOrder = 4; parent.add(G);
   const P = [], tmp = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
@@ -69,38 +69,39 @@ export function makeDragonFx(parent, n = 72) {
 // 자세 값 p: hp·hy·hr 머리 상하·좌우·기울기 · np·ny 목 상하·좌우 · jaw 턱 · wo·wu 날개 (스킨마다 뜻이 다름) · bz 날개 떨림 · tl 꼬리 끝
 //           eye 눈 밝기 · glow 불빛 · wave·wavek 불길이 몸을 타고 흐르는 자리·세기 (0 꼬리/몸 → 1 머리) · flame 입에서 뿜는 불
 // ── 흑룡 타이탄: 총이 된 성룡 — 느리고 묵직한 숨, 둘러보기, 포효 ──
-function titanDraw(t, p) { // 깨어남: 1.05 초 동작
-  p.eye *= t < 0.13 ? 0 : t < 0.3 ? (Math.sin(t * 95) > -0.2 ? 1 : 0.15) * ramp(t, 0.13, 0.2) : 1;
-  p.glow *= 0.2 + 0.8 * ramp(t, 0.12, 0.5); p.glow += 0.9 * win(t, 0.42, 0.88);
-  p.hp += -6 * (1 - ramp(t, 0.08, 0.42)) + 11 * env(t, 0.38, 0.55, 0.72, 0.88) - 2.5 * win(t, 0.86, 1.03);
-  p.jaw += 27 * env(t, 0.4, 0.56, 0.7, 0.8);
-  p.hy += 3.5 * win(t, 0.5, 0.86) * Math.sin(t * 34);
-  p.wo += 34 * env(t, 0.4, 0.58, 0.7, 0.95) + 4 * win(t, 0.88, 1.04) * Math.sin(t * 42);
-  p.wu += 16 * env(t, 0.4, 0.58, 0.7, 0.95);
-  p.wave = ramp(t, 0.2, 0.58); p.wavek = win(t, 0.18, 0.74);   // 불길이 몸 → 머리로
-  p.flame = win(t, 0.48, 0.75);
+// (nx·nz 목이 왼쪽·위로 휨 · nb 목이 뿌리부터 휨 · tx·tc 꼬리 흔들기·말기 · egg 알의 불) 시간은 tools/anim/dragon_titan.mjs 의 동작과 같음
+const flap = (t, a, n, per) => { const u = (t - a) / per; return u <= 0 || u >= n ? 0 : Math.sin(2 * Math.PI * u) * Math.min(1, u * 3, (n - u) * 1.5); }; // 날갯짓
+function titanDraw(t, p) { // 1.6 초: 축 처져 자다가 → 화들짝 깨어 날아오르려 하고 → 목을 잡히자 포효 → 날개를 접음
+  const limp = 1 - ramp(t, 0.1, 0.3), roar = env(t, 0.62, 0.72, 0.92, 1.02);
+  p.eye *= t < 0.08 ? 0 : t < 0.26 ? (Math.sin(t * 95) > -0.2 ? 1 : 0.15) * ramp(t, 0.08, 0.16) : 1 + 0.6 * roar;
+  p.glow *= 0.15 + 0.85 * ramp(t, 0.12, 0.5); p.glow += 1.1 * win(t, 0.55, 1.05);
+  p.nz += -34 * limp + 20 * win(t, 0.2, 0.5) - 10 * win(t, 0.52, 0.68) + 34 * roar; p.nx += 26 * win(t, 0.22, 0.42) - 30 * win(t, 0.36, 0.6) + 7 * roar * Math.sin(t * 38);
+  p.hp += -10 * limp + 12 * roar; p.hr += 12 * win(t, 0.24, 0.5) * Math.sin(t * 26); p.jaw += 10 * win(t, 0.24, 0.5) + 31 * roar;
+  p.wo += 46 * env(t, 0.2, 0.34, 0.98, 1.4); p.wu += 34 * flap(t, 0.22, 2, 0.2) + 20 * env(t, 0.6, 0.72, 0.95, 1.35) + 4 * roar * Math.sin(t * 60);
+  p.tx += 26 * win(t, 0.2, 0.7) * Math.sin(t * 17); p.tc += -16 * win(t, 0.25, 0.9);
+  p.wave = ramp(t, 0.24, 0.68); p.wavek = win(t, 0.2, 0.85); p.flame = 2.1 * env(t, 0.62, 0.68, 0.86, 1.0);
 }
-function titanReload(t, p, empty) { // 장전: 2.25 / 2.7 초
-  const watch = env(t, 0.1, 0.3, 1.15, 1.32);
-  p.hp += -8 * watch + 6 * win(t, 1.28, 1.62);
-  p.hy += (9 + 3 * Math.sin(t * 6)) * watch;
-  p.jaw += 12 * win(t, 0.12, 0.45) + 6 * win(t, 0.62, 0.74) + 6 * win(t, 0.84, 0.96) + 5 * win(t, 1.02, 1.12);
-  p.wo += 8 * watch + 18 * win(t, 1.3, 1.62); p.wu += 5 * watch + 10 * win(t, 1.3, 1.62);
-  p.glow += 0.6 * win(t, 1.28, 1.72);
-  p.wave = 1 - ramp(t, 1.3, 1.66); p.wavek = win(t, 1.28, 1.72); // 먹고 나서 불길이 머리 → 몸으로
-  if (empty) { const r = env(t, 1.62, 1.74, 1.95, 2.28); p.hp += 10 * r; p.jaw += 24 * r; p.wo += 14 * r; p.wu += 8 * r; p.hy += 3 * r * Math.sin(t * 34); p.flame = win(t, 1.66, 1.92); p.glow += 0.7 * r; }
+function titanReload(t, p, empty) { // 3.0 / 3.2 초: 식은 알을 털어 냄 → 새 알에 불을 뿜어 달굼 → 덥석 쥠 (빈 탄창: 등지느러미를 스스로 젖히며 불기둥)
+  const k = empty ? 0.9 : 1, u = t / k, S = 1.78, see = env(u, 0.56, 0.96, 1.42, 1.62), fire = env(u, 1.06, 1.14, 1.35, 1.42), g = u - S;
+  p.nx += 14 * win(u, 0.12, 0.5) + 6 * see; p.nz += 12 * win(u, 0.1, 0.42) - 96 * see + 24 * win(g, 0, 0.34) - 8 * win(g, 0.3, 0.6); p.nb = 0.62 * env(u, 0.3, 0.6, 1.5, 1.8);
+  p.hy += 4 * see; p.hp += -16 * see + 5 * fire + 8 * win(g, 0, 0.3); p.hr += 10 * win(u, 0.62, 1.04) + 9 * win(u, 0.22, 0.44) * Math.sin(u * 40);
+  p.jaw += 9 * win(u, 0.1, 0.4) + 12 * win(u, 0.84, 1.06) + 32 * fire + 13 * win(g, 0, 0.26);
+  p.wo += 16 * win(u, 0.16, 0.5) + 12 * see + 40 * env(g, -0.02, 0.09, 0.3, 0.7); p.wu += 22 * flap(u, 0.2, 1.5, 0.17) + 8 * see + 30 * flap(g, 0, 1.5, 0.24);
+  p.tx += 18 * win(u, 0.1, 0.6) * Math.sin(u * 19) + 12 * see * Math.sin(u * 7); p.tc += 14 * win(g, 0, 0.5);
+  p.glow *= 1 - 0.72 * env(u, 0.22, 0.4, 1.6, S); p.glow += 0.9 * fire + 1.5 * win(g, 0, 0.55); // 알이 빠지면 몸의 불이 사그라들고, 새 알을 쥐면 확 살아남
+  p.eye *= 1 + 0.5 * see; p.egg = u < 0.29 ? 1 - 0.8 * ramp(u, 0.08, 0.26) : u < 0.62 ? 0.12 : 0.12 + 4.4 * ramp(u, 1.12, 1.44) * (1 - 0.72 * ramp(g, 0.02, 0.5));
+  p.wave = ramp(g, 0, 0.42); p.wavek = win(g, -0.02, 0.5) * 1.3; p.flame = 1.9 * fire; p.fire = 0.45;
+  if (empty) { const r = env(t, 2.12, 2.22, 2.44, 2.6); p.nz += 38 * r; p.nx += 7 * r * Math.sin(t * 36); p.hp += 11 * r; p.jaw += 32 * r; p.wo += 44 * env(t, 2.08, 2.2, 2.5, 2.95); p.wu += 24 * r; p.tx += 20 * r * Math.sin(t * 30); p.flame += 1.8 * win(t, 2.16, 2.5); p.glow += 1.2 * r; }
 }
-function titanInspect(t, p) { // 살펴보기: 4 초
-  p.hy += 14 * env(t, 0.05, 0.45, 1.0, 1.3) - 10 * env(t, 2.7, 3.1, 3.5, 3.9);
-  p.hp += 8 * env(t, 0.05, 0.45, 2.2, 2.6) + 4 * env(t, 1.0, 1.25, 1.9, 2.1);
-  p.eye *= 1 + 0.7 * env(t, 0.05, 0.3, 2.2, 2.6);
-  const roar = env(t, 1.0, 1.3, 1.85, 2.05), wing = env(t, 0.45, 0.9, 2.3, 2.9);
-  p.jaw += 30 * roar + 14 * win(t, 2.2, 2.38) + 14 * win(t, 2.45, 2.63);
-  p.hy += 6 * roar * Math.sin(t * 31);
-  p.wo += 42 * wing; p.wu += 20 * wing + 9 * wing * Math.sin((t - 0.45) * 2 * Math.PI * 2.2);
-  p.glow += 0.8 * roar + 0.3 * wing;
-  p.wave = ramp(t, 0.6, 1.1); p.wavek = win(t, 0.55, 1.2);   // 숨을 들이켜 불길을 모음
-  p.flame = 1.2 * win(t, 1.18, 1.86);
+function titanInspect(t, p) { // 5.8 초: 턱 밑을 긁어 주면 눈을 가늘게 → 돌아보고 갸웃, 콧김 → 날갯짓하며 불을 뿜음 → 토닥이면 고개를 까딱
+  const pet = env(t, 0.55, 0.95, 1.85, 2.1), look = env(t, 1.95, 2.3, 2.95, 3.2), fly = env(t, 3.0, 3.16, 3.95, 4.6), roar = env(t, 3.5, 3.64, 4.2, 4.36);
+  p.eye *= (1 - 0.72 * pet) * (1 - win(t, 2.32, 2.42)) * (1 - win(t, 2.86, 2.95)) * (1 + 0.8 * roar + 0.35 * look);
+  p.nx += (54 + 8 * Math.sin(t * 4.1)) * pet + 112 * look + 30 * fly + 7 * roar * Math.sin(t * 33); p.nz += 14 * pet + 26 * look - 5 * win(t, 2.55, 2.8) + 26 * fly + 12 * roar; p.nb = env(t, 0.5, 0.9, 4.4, 4.8);
+  p.hr += 13 * pet * Math.sin(t * 4.1 + 0.6) - 17 * env(t, 2.42, 2.62, 2.8, 3.0); p.hp += 9 * pet + 4 * look + 10 * roar - 7 * win(t, 5.0, 5.2) - 6 * win(t, 5.26, 5.48); p.hy += 30 * look;
+  p.jaw += 4 * pet + 9 * win(t, 2.56, 2.78) + 33 * roar + 8 * win(t, 4.5, 4.7);
+  p.wo += 4 * pet + 12 * look + 50 * fly; p.wu += 40 * pet + 48 * look + 40 * flap(t, 3.04, 2.4, 0.34) + 24 * env(t, 3.6, 3.8, 4.2, 4.6) + 4 * roar * Math.sin(t * 55);
+  p.tx += 22 * pet * Math.sin(t * 6.2) + 10 * look * Math.sin(t * 3) + 24 * fly * Math.sin(t * 9); p.tc += 10 * pet - 14 * fly;
+  p.glow *= 1 - 0.25 * pet; p.glow += 0.9 * roar + 0.5 * fly; p.wave = ramp(t, 3.1, 3.6); p.wavek = win(t, 3.05, 3.75) * 1.2; p.flame = 2.2 * env(t, 3.54, 3.62, 4.12, 4.3);
 }
 function titanIdle(D, p, dt, quiet) { // 가끔 고개를 돌려 둘러보고 콧김
   D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookDir = Math.random() < 0.5 ? -1 : 1; D.lookT = 6 + Math.random() * 5; D.snort = Math.random() < 0.55; }
@@ -269,11 +270,12 @@ function razorLook(D, p) { const l = D.t - D.lookAt, e = env(l, 0, 0.15, 0.5, 0.
 const QF = new THREE.Quaternion();
 const SPEC = {
   dragon_titan: {
-    breath: 3.4, pitch: 1, vol: 1, fxk: 1, burst: 4, showDraw: 1.1, showLen: 9.5,
-    rates: { hp: 16, hy: 14, hr: 14, np: 12, ny: 12, jaw: 38, wo: 13, wu: 13, bz: 10, tl: 16 },
+    breath: 3.4, pitch: 1, vol: 1, fxk: 1, burst: 4, showDraw: 1.6, showLen: 10, blast: true,
+    rates: { hp: 16, hy: 14, hr: 14, np: 12, ny: 12, jaw: 38, wo: 15, wu: 22, bz: 10, tl: 16, nx: 13, nz: 13, nb: 9, tx: 12, tc: 8 },
     breathe(p, br) { p.hp += 0.9 * br; p.jaw += 1.6 * br; p.wu += 1.8 * br; p.wo += 0.8 * br; p.glow *= 0.8 + 0.45 * br; },
     idle: titanIdle, look: titanLook,
     fire(D, p, f) { p.jaw += 17 * f; p.hp += 2.2 * f; },
+    bend: { y0: 0.315, y1: 0.436, y2: 0.2, cz: 0.067 }, // 목이 휘기 시작하는 곳(왼손 앞) · 머리 · 손을 뗐을 때 시작하는 곳 · 목 가운데 높이
     fold: 50, // 정조준하면 날개를 몸 아래로 접어 시야를 비움 (도)
     wings(N, D, C, ads) { // 어깨에서 반쯤 펼친 날개: o 바깥으로 · u 들어 올림
       const f = this.fold * ads * D2R; D.qb.setFromAxisAngle(AX, -C.wu * D2R);
@@ -284,10 +286,10 @@ const SPEC = {
     seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'],
     seamS: [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0], emberDir: [0, 0, 1],
     ev: {
-      Draw: [[0.2, 'thump'], [0.42, 'roar'], [0.8, 'chomp'], [0.93, 'puff']],
-      Reload: [[0.17, 'growl'], [1.32, 'chomp'], [1.43, 'snort']],
-      ReloadEmpty: [[0.17, 'growl'], [1.32, 'chomp'], [1.43, 'snort'], [1.63, 'roar']],
-      Inspect: [[0.1, 'growl'], [1.05, 'roar'], [2.22, 'chomp'], [2.47, 'chomp'], [3.0, 'snort']],
+      Draw: [[0.12, 'thump'], [0.26, 'snort'], [0.62, 'roar'], [1.0, 'chomp'], [1.18, 'puff']],
+      Reload: [[0.14, 'growl'], [0.8, 'growl', 0.6], [1.06, 'roar', 0.85], [1.46, 'chomp'], [1.8, 'chomp'], [2.0, 'snort']],
+      ReloadEmpty: [[0.13, 'growl'], [0.72, 'growl', 0.6], [0.95, 'roar', 0.85], [1.31, 'chomp'], [1.62, 'chomp'], [2.12, 'roar'], [2.58, 'chomp'], [2.8, 'puff']],
+      Inspect: [[0.8, 'growl', 0.45], [1.5, 'growl', 0.4], [2.62, 'snort'], [3.52, 'roar'], [4.36, 'chomp'], [4.7, 'puff'], [5.3, 'snort']],
     },
     poses: { Draw: titanDraw, Reload: (t, p) => titanReload(t, p, false), ReloadEmpty: (t, p) => titanReload(t, p, true), Inspect: titanInspect },
   },
@@ -385,6 +387,33 @@ const SPEC = {
   },
 };
 export const isDragonSkin = (key) => !!(key && SPEC[key]);
+// ───────────── 휘는 몸: 목(활처럼 휨) · 꼬리(물결) · 숨 쉬는 갈비뼈 · 날개 끝(늦게 따라옴) ─────────────
+// 자리는 총 root 기준 (x 오른쪽 · y 앞 · z 위, m). 머리는 pose() 가 같은 식으로 목 끝에 붙여 줌
+const BEND = /* glsl */`
+uniform vec4 uNk, uTl; uniform vec3 uOff, uBd; uniform float uWg;
+void dragonBend(inout vec3 p, inout vec3 n) {
+  if (uWg > .5) { float d = length(p.xy + uOff.xy); p.z += uBd.z * d * d * 9.; n.xy -= normalize(p.xy + uOff.xy + 1e-6) * uBd.z * d * 14.; n = normalize(n); return; }
+  p += uOff; float a = length(uNk.xy), L = uNk.w, s = p.y - uNk.z;
+  { float b = uBd.x * smoothstep(-.02, .06, p.y) * smoothstep(.27, .17, p.y); vec2 q = p.xz - vec2(0., .05); p.xz += q * b; }
+  if (s > 0. && a > 1e-4) {
+    vec2 u = uNk.xy / a, c = vec2(0., uBd.y), q = p.xz - c; float k = min(s, L), ov = s - k, th = a * k / L, R = L / a, st = sin(th), ct = cos(th), e = dot(q, u), nn = dot(n.xz, u), ny = n.y;
+    p.y = uNk.z + R * st + ov * ct - e * st; p.xz = c + q + u * (R * (1. - ct) + ov * st + e * ct - e); n.y = ny * ct - nn * st; n.xz += u * (nn * ct + ny * st - nn);
+  }
+  if (p.y < -.10) {
+    float d = smoothstep(-.10, -.15, p.y) * (max(0., -.10 - p.y) + max(0., .05 - p.z) * 1.1), an = uTl.y * d * 3., st = sin(an), ct = cos(an); vec2 v = p.yz - vec2(-.12, .06); p.yz = vec2(-.12, .06) + vec2(v.x * ct - v.y * st, v.x * st + v.y * ct); n.yz = vec2(n.y * ct - n.z * st, n.y * st + n.z * ct);
+    p.x += uTl.x * d * d * 6. + sin(uTl.z - d * 17.) * uTl.w * d;
+  }
+  p -= uOff;
+}
+`;
+function bendMat(m, U, off, wing) {
+  const o = m.onBeforeCompile, key = m.customProgramCacheKey, c = m.clone(); c.name = m.name; c.userData = m.userData;
+  c.onBeforeCompile = (sh, r) => {
+    if (o) o.call(c, sh, r); Object.assign(sh.uniforms, U, { uOff: { value: off }, uWg: { value: wing ? 1 : 0 } });
+    sh.vertexShader = BEND + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 bP = position; dragonBend(bP, objectNormal);').replace('#include <project_vertex>', 'transformed = bP;\n#include <project_vertex>');
+  };
+  c.customProgramCacheKey = () => (key ? key.call(m) : '') + 'bend1'; return c;
+}
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 function setQ(objs, q0, a, b) { if (!objs) return; for (let i = 0; i < objs.length; i++) { const o = objs[i], r = q0.get(o); o.quaternion.copy(r); if (a) o.quaternion.multiply(a); if (b) o.quaternion.multiply(b); } }
 
@@ -395,6 +424,14 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
   const head = N.head, jaw = N.jaw || [], neck = N.neck || [];
   const all = []; for (const k in N) for (const o of N[k]) all.push(o);
   const q0 = new Map(all.map((o) => [o, o.quaternion.clone()]));
+  const B = S.bend, BU = B ? { uNk: { value: new THREE.Vector4(0, 0, B.y0, B.y1 - B.y0) }, uTl: { value: new THREE.Vector4() }, uBd: { value: new THREE.Vector3(0, B.cz, 0) } } : null;
+  if (B) { root.updateMatrixWorld(true); const ri = new THREE.Matrix4().copy(root.matrixWorld).invert(), mt = new THREE.Matrix4(), skip = new Set([...head, ...jaw]); // 머리·턱은 통째로 움직이므로 빼고, 몸·불씨·날개만
+    for (const g of W.added.slice()) if (g.parent === root && !skip.has(g) && new THREE.Box3().setFromObject(g).applyMatrix4(ri).min.y > B.y1 - 0.01) { head[0].attach(g); skip.add(g); } // 목구멍·혀는 머리에 붙임
+    for (const g of W.added) { if (g.parent !== root || skip.has(g)) continue; const wing = /^wing/.test(g.userData.node || ''); if (g.userData.cat === 'ironr' || g.userData.node === 'ammo') continue;
+      g.traverse((m) => { if (!m.isMesh || m.userData.bent) return; mt.multiplyMatrices(ri, m.matrixWorld); const off = wing ? m.position.clone() : new THREE.Vector3().setFromMatrixPosition(mt); m.material = bendMat(m.material, BU, off, wing); m.userData.bent = m.userData.ownMat = true; }); } }
+  const eggs = []; if (B) { const mg = root.getObjectByName('mag'); if (mg) mg.traverse((m) => { if (m.isMesh && /ember/.test((m.material && m.material.name) || '') && m.visible) { m.material = m.material.clone(); eggs.push({ m: m.material, k: m.material.emissiveIntensity || 1 }); } });
+    if (mg) { const T = texes(); const bx = new THREE.Box3(), ec = new THREE.Vector3(0, 0, -0.05), im = new THREE.Matrix4().copy(mg.matrixWorld).invert(), mt = new THREE.Matrix4(); mg.traverse((m) => { if (m.isMesh && m.visible && /^skin_/.test(m.material.name || '')) { m.geometry.computeBoundingBox(); bx.union(m.geometry.boundingBox.clone().applyMatrix4(mt.multiplyMatrices(im, m.matrixWorld))); } }); if (!bx.isEmpty()) { bx.getCenter(ec); ec.z = bx.min.z + 0.03; } // 알의 불빛 자리
+      for (const [k, z] of [['flame', 0.105], ['ember', 0.06]]) { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: T[k], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: 0xff9038 })); h.position.copy(ec); h.scale.setScalar(z); h.renderOrder = 5; h.visible = false; h.userData.halo = true; mg.add(h); W.added.push(h); eggs.push({ h }); } } }
   const mats = (objs, re) => { const out = []; for (const o of objs || []) o.traverse((m) => { if (!m.isMesh || !m.material || !re.test(m.material.name || '')) return; if (!m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; } out.push({ m: m.material, k: m.material.emissiveIntensity || 1 }); }); return out; };
   const wingObjs = [...(N.wing_l || []), ...(N.wing_r || []), ...(N.wing_u || []), ...(N.wing_d || [])];
   // 불티가 피어오를 자리: 불씨 이음 메시의 꼭짓점 중 바깥(emberDir)을 보는 것 몇 개 (이음 노드 기준 좌표)
@@ -415,6 +452,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     return pts;
   });
   const D = {
+    bx: 0, bz: 0, bv: new THREE.Vector3(),
     eyes: mats(head, /eye/), throat: mats(head, /ember|glow/), mouth: mats(jaw, /ember|glow/), wingGlow: mats(wingObjs, /ember|glow/), heart: mats(N.heart, /ember|glow/),
     seams: S.seams.map((nm) => mats(N[nm], /ember|glow/)), seamPts, q0,
     headOff: head.map(() => new THREE.Vector3()), jawOff: jaw.map(() => new THREE.Vector3()), qn: new THREE.Quaternion(), qh: new THREE.Quaternion(), qa: new THREE.Quaternion(), qb: new THREE.Quaternion(),
@@ -422,9 +460,9 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     blinkT: 1.5 + Math.random() * 2, blinkAt: -9, blink2: false, lookT: 4 + Math.random() * 3, lookAt: -9, lookDir: 1, snort: false,
     puffT: 2 + Math.random() * 2, sacT: 0.5, sac: null, buzzT: 3, buzzAt: -9, flickT: 2, flickAt: -9, chirpT: 6 + Math.random() * 4, idleW: 0, glanceT: 3 + Math.random() * 3, glanceAt: -9,
     showT: 0, showSound: false, thumpAt: -9, hb: 0, flAcc: 0, emAcc: 0, smAcc: 0, smokeT: 0,
-    C: { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0 },
+    C: { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0, nx: 0, nz: 0, nb: 0, tx: 0, tc: 0 }, flex: 0, flexV: 0, wuP: 0, tph: 0, rec: 0, recV: 0,
   };
-  const P = { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0, eye: 1, glow: 1, wave: 0, wavek: 0, flame: 0, lit: 2 };
+  const P = { hp: 0, hy: 0, hr: 0, np: 0, ny: 0, jaw: 0, wo: 0, wu: 0, bz: 0, tl: 0, nx: 0, nz: 0, nb: 0, tx: 0, tc: 0, egg: 1, eye: 1, glow: 1, wave: 0, wavek: 0, flame: 0, lit: 2 };
   const qB = head[0].quaternion.clone(), qBi = qB.clone().invert(); // 뼈 기준 ↔ 노드(=root 축) 기준
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), vel = new THREE.Vector3(), qt = new THREE.Quaternion(), qu = new THREE.Quaternion();
   const MOUTHS = (S.mouths || [S.mouth]).map((a) => new THREE.Vector3().fromArray(a)), MOUTH = new THREE.Vector3(), NOSE = S.nose.map((a) => new THREE.Vector3().fromArray(a)), FWD = new THREE.Vector3().fromArray(S.fwd);
@@ -434,11 +472,12 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
   function pose(np, ny, hp, hy, hr, ja) {
     D.qn.setFromAxisAngle(AZ, ny * D2R).multiply(qu.setFromAxisAngle(AX, np * D2R));
     D.qh.setFromAxisAngle(AZ, hy * D2R).multiply(qu.setFromAxisAngle(AX, hp * D2R)).multiply(qt.setFromAxisAngle(AY, hr * D2R));
+    if (B) { const a = Math.hypot(D.bx, D.bz), L = BU.uNk.value.w; if (a > 1e-4) { const ux = D.bx / a, uz = D.bz / a, R = L / a; D.bv.set(ux * R * (1 - Math.cos(a)), R * Math.sin(a) - L, uz * R * (1 - Math.cos(a))); D.qn.setFromAxisAngle(v1.set(uz, 0, -ux), a); } else { D.bv.set(0, 0, 0); D.qn.identity(); } }
     setQ(neck, q0, D.qn);
     const Pn = neck.length ? neck[0].position : null;
     for (let i = 0; i < head.length; i++) {
       const o = head[i]; o.position.sub(D.headOff[i]);
-      if (Pn) { v1.copy(o.position).sub(Pn); v2.copy(v1); rotB(v2, D.qn); D.headOff[i].copy(v2.sub(v1)); o.position.add(D.headOff[i]); } else D.headOff[i].set(0, 0, 0);
+      if (Pn) { v1.copy(o.position).sub(Pn); v2.copy(v1); rotB(v2, D.qn); D.headOff[i].copy(v2.sub(v1)); o.position.add(D.headOff[i]); } else if (B) { D.headOff[i].copy(D.bv); o.position.add(D.bv); } else D.headOff[i].set(0, 0, 0);
       o.quaternion.copy(q0.get(o)).multiply(D.qn).multiply(D.qh);
     }
     const Ph0 = v3.copy(head[0].position).sub(D.headOff[0]); // 머리 중심 (옮기기 전)
@@ -456,6 +495,10 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     mouthW(v1, v2); vel.copy(v2).multiplyScalar(0.7 + Math.random() * 0.7);
     vel.x += (Math.random() - 0.5) * 0.22; vel.y += (Math.random() - 0.5) * 0.22 + 0.05; vel.z += (Math.random() - 0.5) * 0.22;
     fx.spawn('flame', v1, vel, 0.12 + Math.random() * 0.15, 0.011 * k * S.fxk, 0.038 * k * S.fxk);
+  }
+  function blast(k, sp0) { // 뿜는 불줄기: 입에서 좁게 나와 퍼지며 커짐
+    mouthW(v1, v2); vel.copy(v2).multiplyScalar((0.5 + Math.random() * 1.9) * sp0); const sp = 0.16; vel.x += (Math.random() - 0.5) * sp; vel.y += (Math.random() - 0.5) * sp + 0.05; vel.z += (Math.random() - 0.5) * sp;
+    v1.addScaledVector(v2, Math.random() * 0.02); const big = Math.random() < 0.6; fx.spawn(big ? 'flame' : 'ember', v1, vel, (big ? 0.2 + Math.random() * 0.2 : 0.35 + Math.random() * 0.4) * (0.4 + 0.6 * sp0), big ? 0.013 * k : 0.004, big ? (0.06 + Math.random() * 0.05) * k : 0.0012);
   }
   function emberAt(pos, up, k = 1) { vel.set((Math.random() - 0.5) * 0.02, up, (Math.random() - 0.5) * 0.02); fx.spawn('ember', pos, vel, 0.7 + Math.random() * 0.8, 0.0026 * k, 0.001); }
   function burst(k) { for (let i = 0; i < S.burst; i++) flame(k * (0.7 + Math.random() * 0.4)); for (let i = 0; i < 2; i++) { mouthW(v1, v2); vel.copy(v2).multiplyScalar(0.4 + Math.random() * 0.5); vel.x += (Math.random() - 0.5) * 0.3; vel.y += Math.random() * 0.25; vel.z += (Math.random() - 0.5) * 0.3; fx.spawn('ember', v1, vel, 0.35 + Math.random() * 0.35, 0.0028 * Math.sqrt(S.fxk), 0.0012); } }
@@ -488,7 +531,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (act !== D.act || ct < D.ct - 1e-3) { D.act = act; D.done = new Set(); }
     D.ct = ct;
     if ((st.shot || 0) !== D.lastShot && !(st.vis === false)) D.shotAt = D.t;
-    const p = P; p.hp = p.hy = p.hr = p.np = p.ny = p.jaw = p.wo = p.wu = p.bz = p.tl = p.wave = p.wavek = p.flame = 0; p.eye = 1; p.glow = 1; p.lit = 2;
+    const p = P; p.hp = p.hy = p.hr = p.np = p.ny = p.jaw = p.wo = p.wu = p.bz = p.tl = p.nx = p.nz = p.nb = p.tx = p.tc = p.wave = p.wavek = p.flame = 0; p.eye = 1; p.glow = 1; p.lit = 2; p.egg = 1; p.fire = 1;
     // 숨
     const br = 0.5 - 0.5 * Math.cos((D.t * 2 * Math.PI) / S.breath);
     S.breathe(p, br);
@@ -509,7 +552,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (evs) for (const [tt, k, vv] of evs) if (ct >= tt && !D.done.has(tt + k)) { D.done.add(tt + k); if (ct - tt < 0.3) doEvent(k, show && !D.showSound, vv || 1); }
     if (show && D.showT >= S.showDraw) D.showSound = false;
     // 정조준: 머리·목·날개·꼬리 움직임을 줄임 (쏠 때 턱은 그대로)
-    const am = 1 - 0.85 * ads; p.hp *= am; p.hy *= am; p.hr *= am; p.np *= am; p.ny *= am; p.wo *= am; p.wu *= am; p.bz *= am; p.tl *= am;
+    const am = 1 - 0.85 * ads; p.hp *= am; p.hy *= am; p.hr *= am; p.np *= am; p.ny *= am; p.wo *= am; p.wu *= am; p.bz *= am; p.tl *= am; p.nx *= am * am; p.nz *= am * am;
     // 쏠 때 · 달아오름
     const f = Math.min(1, fire * 1.4), h = heat * heat * (3 - 2 * heat);
     S.fire(D, p, f); p.glow += 1.1 * h;
@@ -517,7 +560,14 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (S.limits) for (const c in S.limits) p[c] = Math.min(S.limits[c][1], Math.max(S.limits[c][0], p[c]));
     // 부드럽게 따라감 (끊긴 동작도 튀지 않게)
     const C = D.C, R = S.rates, k = (r) => 1 - Math.exp(-dt * r);
-    for (const c in C) C[c] += (p[c] - C[c]) * k(R[c]);
+    for (const c in C) C[c] += (p[c] - C[c]) * k(R[c] || 11);
+    if (B) { // 목·꼬리·갈비뼈·날개 끝
+      if ((st.shot || 0) !== D.shotN) { if (D.shotN !== undefined) D.recV += 5.2 * (1 - 0.75 * ads); D.shotN = st.shot || 0; } D.recV += (-420 * D.rec - 26 * D.recV) * dt; D.rec += D.recV * dt; // 쏘면 목이 움찔
+      const q = 1 - 0.8 * ads, sw = D.t * 1.7, y0 = B.y0 - (B.y0 - B.y2) * Math.min(1, Math.max(0, C.nb)); D.bx = -(C.nx + 1.6 * q * Math.sin(sw * 0.61)) * D2R; D.bz = (C.nz + 1.3 * q * Math.sin(sw) + 9 * D.rec * 57.3 * 0.12) * D2R; BU.uNk.value.set(D.bx, D.bz, y0, B.y1 - y0);
+      D.tph += dt * (2.1 + Math.abs(C.tx) * 0.05); BU.uTl.value.set(C.tx * D2R, C.tc * D2R, D.tph, 0.05 + Math.abs(C.tx) * 0.0016); BU.uBd.value.x = 0.05 * br * (1 - 0.6 * ads);
+      const wv = (C.wu - D.wuP) / Math.max(dt, 1e-3); D.wuP = C.wu; D.flexV += (-260 * (D.flex + wv * 0.0011) - 22 * D.flexV) * dt; D.flex += D.flexV * dt; BU.uBd.value.z = Math.max(-0.75, Math.min(0.75, D.flex));
+      for (const g of eggs) if (g.h) { const o = Math.min(0.6, Math.max(0, p.egg - 1.15) * 0.22) * (0.85 + 0.15 * Math.sin(D.t * 31)); g.h.visible = o > 0.01; g.h.material.opacity = o; } else g.m.emissiveIntensity = g.k * p.egg * (0.7 + 0.5 * br);
+    }
     pose(C.np, C.ny, C.hp, C.hy, C.hr, Math.max(0, C.jaw)); S.wings(N, D, C, ads); if (S.tail) S.tail(N, D, C);
     // 불빛
     const base = (0.35 + 1.5 * h) * p.glow, sS = S.seamS;
@@ -535,7 +585,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
       const live = st.vis !== false && head[0].visible, calm = 1 - ads;
       if (!live) { D.lastShot = st.shot || 0; return; }
       if ((st.shot || 0) !== D.lastShot) { D.lastShot = st.shot || 0; burst(1 - 0.45 * ads); }
-      if (p.flame > 0) { D.flAcc += dt * 150 * p.flame * (0.5 + 0.5 * S.fxk); while (D.flAcc > 1) { D.flAcc -= 1; flame(0.8 + 0.6 * p.flame); } }
+      if (p.flame > 0) { D.flAcc += dt * (S.blast ? 210 : 150) * p.flame * (0.5 + 0.5 * S.fxk); while (D.flAcc > 1) { D.flAcc -= 1; if (S.blast) blast(0.7 + 0.25 * p.flame, p.fire || 1); else flame(0.8 + 0.6 * p.flame); } }
       D.emAcc += dt * (1.1 + 5 * h) * calm; while (D.emAcc > 1) { D.emAcc -= 1; seamEmber(); }
       if (fire > 0.3) D.smokeT = 1.6; else D.smokeT = Math.max(0, D.smokeT - dt);
       if (fire < 0.08 && D.smokeT > 0 && h > 0.08) { D.smAcc += dt * 14 * Math.min(1, h * 1.6) * calm; while (D.smAcc > 1) { D.smAcc -= 1; smoke(Math.random() < 0.45); } }

@@ -157,7 +157,13 @@ export function loadSkinModel(key) {
   }).catch((e) => { console.warn('스킨 모델을 못 불러옴', key, e); delete SKM_P[key]; throw e; });
   return SKM_P[key];
 }
-export function preloadSkinModels(pairs) { let p = Promise.resolve(); for (const [si, vm] of pairs) { const k = skinModelId(si, vm); if (k) p = p.then(() => loadSkinModel(k).catch(() => {})); } return p; }
+// 스킨 전용 동작 (assets/anim/<스킨 모델>.glb: 뼈 이름표 + 동작, tools/anim 에서 구움). 없는 동작은 총의 원래 동작을 씀
+export const SKIN_ANIMS = new Set(['dragon_titan']); const SKA = {}, SKA_P = {};
+export function loadSkinAnim(key) {
+  if (!SKIN_ANIMS.has(key)) return Promise.resolve(null); if (SKA[key]) return Promise.resolve(SKA[key]);
+  return SKA_P[key] || (SKA_P[key] = loader.loadAsync(`assets/anim/${key}.glb`).then((g) => { const o = {}; for (const c of g.animations) o[c.name] = c; return (SKA[key] = o); }).catch((e) => { console.warn('스킨 동작을 못 불러옴', key, e); delete SKA_P[key]; return null; }));
+}
+export function preloadSkinModels(pairs) { let p = Promise.resolve(); for (const [si, vm] of pairs) { const k = skinModelId(si, vm); if (k) p = p.then(() => Promise.all([loadSkinModel(k).catch(() => {}), loadSkinAnim(k)])); } return p; }
 const isFit = (o) => { for (let p = o; p; p = p.parent) if (/^(fit_|part_)/.test(p.name || '')) return true; return false; };
 const WORN = new WeakMap(); // root → { hidden, added, nodes, gk } (userData 에는 열쇠 문자열만: 복제해도 안전)
 export const skinNodesOf = (root) => (root && WORN.get(root)) || null;
