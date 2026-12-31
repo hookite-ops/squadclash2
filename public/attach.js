@@ -4,6 +4,7 @@
 // 좌표: root 기준 (x 오른쪽 · y 총구 쪽 · z 위, m). 파츠 모델은 앞이 -Z, 위가 +Y 라서 x 축으로 90° 돌려 붙인다.
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { sturdy } from './retry.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 import { WEAPONS, PARTS, cleanParts } from './shared.js';
 
@@ -12,7 +13,7 @@ export const MOUNT = {"swarm":{"muz":{"y0":0.1972,"z":0.063,"r":0.0065,"end":0.2
 // 구조 스킨(모양이 바뀐 총)의 장착점 고침: 가늠자 선이 다르거나 옆면이 두꺼워진 곳 (guns.js 의 SKIN_MODELS 열쇠)
 // ret: 내장 조준경 (kind 조준점 모양 · at 렌즈 가운데 root 좌표 · z 정조준 때 눈에서 렌즈까지) — 조준경 파츠를 달면 파츠가 우선
 export const SKIN_MOUNT = { crimson_titan: { sight: { r: [-0.05115, 0.123], f: [0.424, 0.123], e: 0.075 }, las: { x: 0.0246 }, acc: '#ff9a3a' },
-  dragon_titan: { ret: { kind: 'dragon', at: [0, 0.008, 0.129], z: -0.125 }, las: { x: 0.0196 }, acc: '#ff5a26' }, // 흑룡: 가늠자 대신 용의 눈 조준경 (눈은 125mm 뒤) · 레이저는 목 오른쪽
+  dragon_titan: { whole: true, ret: { kind: 'dragon', at: [0, 0.008, 0.129], z: -0.125 }, las: { x: 0.0196 }, acc: '#ff5a26' }, // 흑룡: 가늠자 대신 용의 눈 조준경 (눈은 125mm 뒤) · 레이저는 목 오른쪽
   dragon_swarm: { acc: '#ff5a26' }, dragon_rail: { acc: '#ff5a26' },
   dragon_tempest: { ret: { kind: 'dragon', at: [0, 0.012, 0.1176], z: -0.2 }, acc: '#ff5a26' } }; // 흑룡 템페스트: 넓은 투구 눈구멍 조준경 (눈은 200mm 뒤)
 
@@ -32,7 +33,7 @@ const QP = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2); // 
 const pt = (a) => V(a[0], a[2], -a[1]); // 파츠 표식 [x,u,v] → 파츠 모델 좌표
 
 // ── 불러오기 ─────────────────────────────────────────────
-const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const loader = sturdy(new GLTFLoader()); loader.setMeshoptDecoder(MeshoptDecoder);
 let LIB = null, LIBP = null, ENVF = () => null, MAT_MAIN = null, MAT_SKIN = null, MAT_LENS = null, GLOW_SRC = null;
 const GLOWS = new Map(), BOX = {};
 const FLAT = new WeakSet();
@@ -103,7 +104,8 @@ const FITS = new WeakMap();
 // root = 무기 모델의 'root' 노드(1인칭 VM 장면 안 또는 3인칭 복제). o = { skin, lv, bundle, beam(3인칭 레이저 빛줄기) }
 // 돌려줌: { muzzle [x,y,z] · ret 조준점 종류(dot·dot_p·holo·x3) · retObj 조준점 표식 · sight 조준점(root) · emitter 레이저 표식 · decos 도는 장식 }
 export function fitParts(root, id, wi, parts, o = {}) {
-  const pl = cleanParts(wi, parts), bundle = !!o.bundle, lv = o.lv || 1, key = pl.join('.') + ':' + (bundle && lv >= 3 ? (lv >= 5 ? 2 : 1) : 0) + ':' + (o.beam ? 1 : 0) + ':' + (LIB ? 1 : 0) + ':' + (o.acc || '');
+  const sm = root && root.userData && SKIN_MOUNT[root.userData.skinModel], whole = sm && sm.whole; // 통짜 생물 스킨: 총구·총열·개머리판·앞손잡이 파츠는 성능만 적용하고 모습은 그대로 둠
+  const pl = cleanParts(wi, parts).filter((pi) => !whole || /^(opt|las|mag)$/.test(PARTS[pi].slot)), bundle = !!o.bundle, lv = o.lv || 1, key = pl.join('.') + ':' + (bundle && lv >= 3 ? (lv >= 5 ? 2 : 1) : 0) + ':' + (o.beam ? 1 : 0) + ':' + (LIB ? 1 : 0) + ':' + (o.acc || '');
   const old = FITS.get(root);
   if (old && old.key === key) return old.info;
   unfit(root);
@@ -113,7 +115,7 @@ export function fitParts(root, id, wi, parts, o = {}) {
   FITS.set(root, fit);
   if (!M || !LIB) return info;
   env();
-  const at = P.at, acc = o.acc || M.acc, skinned = bundle && lv >= 3, deco = bundle && lv >= 5, pistol = P.pistol, mz = M.muz;
+  const at = P.at, acc = o.acc || M.acc, skinned = bundle && lv >= 3, deco = bundle && lv >= 5 && !whole, pistol = P.pistol, mz = M.muz;
   const cats = (c) => { const out = []; root.traverse((n) => { if (n.userData && n.userData.cat === c) out.push(n); }); return out; };
   const hide = (c) => { for (const n of cats(c)) if (n.visible) { n.visible = false; fit.hidden.push(n); } };
   const move = (c, dy) => { for (const n of cats(c)) { n.position.y += dy; fit.moved.push([n, dy]); } };

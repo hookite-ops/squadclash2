@@ -203,7 +203,7 @@ def almond(w, h, h2, zc, n=15):
     """눈 모양 외곽선 (x, z): 위로 h, 아래로 h2 볼록"""
     f = lambda x, k: math.sqrt(max(0, ((w * w + k * k) / (2 * k)) ** 2 - x * x)) - ((w * w + k * k) / (2 * k) - k); X = np.linspace(-w, w, n); return [(x, zc - f(x, h2)) for x in X] + [(x, zc + f(x, h)) for x in X[-2:0:-1]]
 def eyesight(y, zr, zc, w=19.5, h=12.8, L=11, cat='ironr', bone='root', foot=(-27, 20), lens=True, horns=True):
-    """용의 눈 가늠창: 눈 모양 틀 + 눈두덩 장갑 + 작은 뿔. 가운데 세로 눈동자는 게임이 조준점으로 그림"""
+    """용의 눈 가늠창: 눈 모양 틀 + 눈두덩 장갑 + 작은 뿔. 가운데 세로 눈동자는 게임이 조준점으로 그림. foot=None 받침 없이 (따로 만듦)"""
     with Part(bone, cat):
         O, I = almond(w + 4.2, h + 2.8, h + 2.6, zc, 19), almond(w, h, h, zc, 19); fr = prism(O, y - L * .5, y + L * .5, 'S', 'y', ch=1.3); cut(fr, prism(I, y - 40, y + 40, 'dark', 'y')); add(fr)
         # 위 눈두덩: 앞뒤로 튀어나온 검은 장갑
@@ -211,7 +211,7 @@ def eyesight(y, zr, zc, w=19.5, h=12.8, L=11, cat='ironr', bone='root', foot=(-2
         for k in (1, -1):
             if horns: add(*horn([(k * a, y + b, zc + c) for a, b, c in ((w * .78, 1, h * .86), (w * 1.04, -3, h * 1.26), (w * 1.20, -12, h * 1.56), (w * 1.25, -20, h * 1.80))], 2.9, .56, 5, 4, glowk=None, ring=False)[0])
             add(prism(rp([(k * (w + 4.4), zc + 2.0), (k * (w + 8.6), zc + 5.0), (k * (w + 3.2), zc - 3.4), (k * (w + 1.8), zc - 1.4)], .5, 2), y - L * .5 - 1.4, y + L * .5 + .4, 'R', 'y', ch=.6))
-        zb = zc - h - 1.6; a0, a1 = foot; ped = prism(rp([(a0, zr - 5), (a0, zr + 2.2, 1), (a0 + 7, zr + 4.6, 2), (y - 7, zb, 3), (y + 6.5, zb, 3), (a1 - 5, zr + 4.6, 2), (a1, zr + 2.2, 1), (a1, zr - 5)], .4, 3), -7.2, 7.2, 'A', 'x', ch=1.8); add(ped); add(prism(rp([(a0 + 3, zr - 6), (a1 - 3, zr - 6), (a1 - 3, zr + 2.4), (a0 + 3, zr + 2.4)], 1.2, 2), -11.6, 11.6, 'S', 'x', ch=1.6))
+        if foot: zb = zc - h - 1.6; a0, a1 = foot; ped = prism(rp([(a0, zr - 5), (a0, zr + 2.2, 1), (a0 + 7, zr + 4.6, 2), (y - 7, zb, 3), (y + 6.5, zb, 3), (a1 - 5, zr + 4.6, 2), (a1, zr + 2.2, 1), (a1, zr - 5)], .4, 3), -7.2, 7.2, 'A', 'x', ch=1.8); add(ped); add(prism(rp([(a0 + 3, zr - 6), (a1 - 3, zr - 6), (a1 - 3, zr + 2.4), (a0 + 3, zr + 2.4)], 1.2, 2), -11.6, 11.6, 'S', 'x', ch=1.6))
         E0, E1 = almond(w + 1.9, h + 1.35, h + 1.35, zc, 19), almond(w + .7, h + .55, h + .55, zc, 19); n = len(E0); yb = y - L * .5 - .22; q = mesh([(a, yb, b) for a, b in E0] + [(a, yb, b) for a, b in E1], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], 'x'); glow(face(q, (0, -1, 0)), 'ember', 'glow_acc', bone, cat + '@eye')
         if lens: g = almond(w + .3, h + .3, h + .3, zc, 19); glow(face(mesh([(a, y + 1.5, b) for a, b in g], [tuple(range(len(g)))], 'x'), (0, -1, 0)), 'lens', 'glass')
 def heart(bodies, y, z, x, R=12, side=(-1, 1), cat='body', bone='root', fins_=8):

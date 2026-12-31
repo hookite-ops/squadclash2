@@ -272,8 +272,8 @@ def screenpod(g, t):
     if g.kind == 'long':
         hw = (g.cover or g.rc)[4]; zt = (g.cover or g.rc)[3]; y = {'storm': 34, 'hail': 44, 'tempest': 66, 'wasp': -8, 'mist': -30, 'hammer': 60, 'blitz': 40}.get(g.id, -20); v = Vector((.58, 0, .8146)).normalized(); s = dict(c=(-hw * .80, y, zt - 6.5), u=(0, -1, 0), v=tuple(v), w=26 if not g.big else 28, h=9.8, bone='cover' if g.cover else 'root')
     else: s = dict(SCR[g.kind]); g.id == 'whisper' and s.update(c=(0, -36.62, 61), w=16, h=8.8)
-    u, v = Vector(s['u']), Vector(s['v']).normalized(); n = u.cross(v).normalized(); ks = [k for k in GROUPS if k[0] in ('root', s['bone']) and k[1] == 'body']; m = hitmax(s['c'], n, u, v, s['w'] + 5, s['h'] + 4, ks); m = min(max(m, -4), 12); c = Vector(s['c']) + n * (m + 1.6); T_ = Matrix.Translation(c) @ Matrix((u, v, n)).transposed().to_4x4(); w, h = s['w'] / 2, s['h'] / 2
-    with Part(s['bone']): add(xf(prism(rp(t.podshape(w + 2.4, h + 2.0), 1.4, 3), -9 - max(m, 0), 0, 'f', 'z', ch=.8, ch0=0), T_)); add(xf(frame2(rp(rect(-w - .1, -h - .1, w + .1, h + .1), .8, 2), 1.1, -.7, .7, 't', .3), T_ @ Matrix.Rotation(math.pi / 2, 4, 'X')))
+    u, v = Vector(s['u']), Vector(s['v']).normalized(); n = u.cross(v).normalized(); ks = [k for k in GROUPS if k[0] in ('root', s['bone']) and k[1] == 'body']; m = hitmax(s['c'], n, u, v, s['w'] + 5, s['h'] + 4, ks); m = min(max(m, -16 if hasattr(t, 'form') else -4), 12); c = Vector(s['c']) + n * (m + 1.6); T_ = Matrix.Translation(c) @ Matrix((u, v, n)).transposed().to_4x4(); w, h = s['w'] / 2, s['h'] / 2
+    with Part(s['bone']): add(xf(prism(rp(t.podshape(w + 2.4, h + 2.0), 1.4, 3), -9 - max(m, 0) - (9 if hasattr(t, 'form') else 0), 0, 'f', 'z', ch=.8, ch0=0), T_)); add(xf(frame2(rp(rect(-w - .1, -h - .1, w + .1, h + .1), .8, 2), 1.1, -.7, .7, 't', .3), T_ @ Matrix.Rotation(math.pi / 2, 4, 'X')))
     c = c + n * .16; return {'c': [round(q, 3) for q in c], 'u': [round(q, 5) for q in u], 'v': [round(q, 5) for q in v], 'w': s['w'], 'h': s['h'], 'bone': s['bone']}
 LAS = {'wasp': (182, 46), 'mist': (112, 80), 'hammer': (440, 43), 'tempest': (351, 65), 'sentinel': (382.5, 62), 'nightfall': (372.5, 61), 'titan': (400, 64), 'falcon': (402, 58), 'rail': (422.5, 64.6), 'storm': (420, 64), 'blitz': (499, 65.9), 'hail': (342, 80)}
 def lasx(g):
@@ -282,10 +282,10 @@ def lasx(g):
 
 THEMES = {}
 def make(key, out):
-    t0 = time.time(); sk, id = key.split('_', 1); g = GUNS[id]; mv = movers(id, out); reset(); ANIM.clear(); t = THEMES[sk](); t.g = g; t.build(g, out); safe(g); t.after(g); scr = screenpod(g, t); info = {'form': 1, 'skin': sk, 'gun': id}; scr and info.update(screen=scr); x = lasx(g); x and info.update(mount={'las': {'x': x}})
+    t0 = time.time(); sk, id = key.split('_', 1); g = GUNS[id]; mv = movers(id, out); reset(); ANIM.clear(); t = THEMES[sk](); t.g = g; t.build(g, out); safe(t.slot(g) if hasattr(t, "slot") else g); t.after(g); scr = screenpod(g, t); info = {'form': 1, 'skin': sk, 'gun': id}; scr and info.update(screen=scr); x = lasx(g); x and info.update(mount={'las': {'x': x}})
     n = export(key, f'{out}/{key}.raw.glb', info); print(f'{key:22s} 삼각형 {n:6d} {time.time() - t0:.1f}s', flush=True); return n
 if __name__ == '__main__':
-    import forms, themes; out = sys.argv[1]
+    import forms, themes, whole; out = sys.argv[1]
     for key in sys.argv[2:]:
         try: forms.make(key, out)
         except Exception as e: import traceback; print('  !! 실패', key); traceback.print_exc()

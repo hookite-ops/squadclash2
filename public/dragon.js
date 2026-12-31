@@ -266,6 +266,7 @@ function razorInspect(t, p) { // 3.6 초: 날개를 활짝 → 포효 + 작은 �
 function razorIdle(D, p, dt, ev) { D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookT = 4 + Math.random() * 3; D.lookDir = Math.random() < 0.5 ? -1 : 1; } }
 function razorLook(D, p) { const l = D.t - D.lookAt, e = env(l, 0, 0.15, 0.5, 0.8) * D.idleW; p.hr += 3 * D.lookDir * e; p.wo += 14 * e; p.jaw += 6 * win(l, 0.05, 0.35); }
 
+const QF = new THREE.Quaternion();
 const SPEC = {
   dragon_titan: {
     breath: 3.4, pitch: 1, vol: 1, fxk: 1, burst: 4, showDraw: 1.1, showLen: 9.5,
@@ -273,10 +274,11 @@ const SPEC = {
     breathe(p, br) { p.hp += 0.9 * br; p.jaw += 1.6 * br; p.wu += 1.8 * br; p.wo += 0.8 * br; p.glow *= 0.8 + 0.45 * br; },
     idle: titanIdle, look: titanLook,
     fire(D, p, f) { p.jaw += 17 * f; p.hp += 2.2 * f; },
-    wings(N, D, C) { // 기관부 양옆 접힌 날개: o 바깥으로 · u 들어 올림
-      D.qb.setFromAxisAngle(AX, -C.wu * D2R);
-      D.qa.setFromAxisAngle(AZ, -Math.max(0, C.wo) * D2R); setQ(N.wing_l, D.q0, D.qa, D.qb);
-      D.qa.setFromAxisAngle(AZ, Math.max(0, C.wo) * D2R); setQ(N.wing_r, D.q0, D.qa, D.qb);
+    fold: 50, // 정조준하면 날개를 몸 아래로 접어 시야를 비움 (도)
+    wings(N, D, C, ads) { // 어깨에서 반쯤 펼친 날개: o 바깥으로 · u 들어 올림
+      const f = this.fold * ads * D2R; D.qb.setFromAxisAngle(AX, -C.wu * D2R);
+      D.qa.setFromAxisAngle(AZ, -Math.max(0, C.wo) * D2R); D.qa.premultiply(QF.setFromAxisAngle(AY, -f)); setQ(N.wing_l, D.q0, D.qa, D.qb);
+      D.qa.setFromAxisAngle(AZ, Math.max(0, C.wo) * D2R); D.qa.premultiply(QF.setFromAxisAngle(AY, f)); setQ(N.wing_r, D.q0, D.qa, D.qb);
     },
     mouth: [0, 0.132, -0.004], nose: [[0.0115, 0.122, 0.009], [-0.0115, 0.122, 0.009]], fwd: [0, 0.05, 0],
     seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'],
@@ -516,7 +518,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     // 부드럽게 따라감 (끊긴 동작도 튀지 않게)
     const C = D.C, R = S.rates, k = (r) => 1 - Math.exp(-dt * r);
     for (const c in C) C[c] += (p[c] - C[c]) * k(R[c]);
-    pose(C.np, C.ny, C.hp, C.hy, C.hr, Math.max(0, C.jaw)); S.wings(N, D, C); if (S.tail) S.tail(N, D, C);
+    pose(C.np, C.ny, C.hp, C.hy, C.hr, Math.max(0, C.jaw)); S.wings(N, D, C, ads); if (S.tail) S.tail(N, D, C);
     // 불빛
     const base = (0.35 + 1.5 * h) * p.glow, sS = S.seamS;
     for (let i = 0; i < D.seams.length; i++) { const w = p.wavek * 2.2 * Math.exp(-(((sS[i] - p.wave) / 0.13) ** 2)), lf = Math.min(1, Math.max(0.04, (p.lit - sS[i]) / 0.08 + 1)); for (const g of D.seams[i]) g.m.emissiveIntensity = g.k * (base + w) * lf; }

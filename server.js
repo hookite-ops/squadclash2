@@ -25,9 +25,11 @@ const BOMB_MS = 35000;     // 설치 후 폭발까지
 const OVER_MS = 5000;      // 라운드 결과 표시
 const PLANT_S = 3, DEFUSE_S = 5;
 const BOT_PRIMS = [13, 12, 10, 11, 16, 7, 6]; // 봇이 쓰는 주무기 (비싼 순)
+const GRACE_MS = Number(process.env.GRACE_MS) || 45000; // 연결이 끊긴 사람의 자리·점수·장비를 지켜 주는 시간
 const PT = { n: 0, w: new Float32Array(24) }; // 벽 관통 계산에 쓰는 자리
-// 봇(AI): 코드는 그대로 두고 지금 게임에서는 끔 → 사람끼리만 경기 (다시 켜려면 아래를 true 로 바꾸거나 Cloud Run 환경변수 BOTS=1)
+// 봇(AI): 인원을 봇으로 가득 채우는 기능은 끔 (켜려면 아래를 true 로 바꾸거나 Cloud Run 환경변수 BOTS=1). 대신 혼자일 때만 AI 상대 한 명 (SOLO_BOT)
 const BOTS_ON = process.env.BOTS === '1' && !process.env.NO_BOTS;
+const SOLO_BOT = !BOTS_ON && !process.env.NO_BOTS; // 방에 사람이 혼자면 AI 상대 한 명이 들어오고, 다른 사람이 오면 나감
 const TEAM_MIN = BOTS_ON ? 5 : 0; // 사람이 부족하면 봇으로 채우는 팀 인원
 const TEAM_MAX = 6; // 팀당 최대 사람 수
 // 생존전(배틀로얄)
@@ -273,8 +275,10 @@ class Room {
   }
   humans(team) { let n = 0; for (const p of this.players.values()) if (!p.bot && (team === undefined || p.team === team)) n++; return n; }
   bots(team) { const a = []; for (const p of this.players.values()) if (p.bot && p.team === team) a.push(p); return a; }
-  // 경기를 시작할 수 있는 인원: 팀전은 양 팀에 사람이 한 명 이상, 생존전은 사람 2명 이상 (봇을 켜면 늘 가능)
-  ready() { return BOTS_ON || (this.mode === 'br' ? this.humans() >= 2 : this.humans(0) > 0 && this.humans(1) > 0); }
+  solo() { return SOLO_BOT && this.humans() === 1; } // 사람이 혼자라 AI 가 상대해 주는 방
+  addBot(team) { const solo = this.solo(), b = this.addPlayer(solo ? 'AI 상대' : botName(this), null, team, true); b.tier = solo ? Math.min(2, pickTier()) : pickTier(); b.op = botOp(b.tier); return b; }
+  // 경기를 시작할 수 있는 인원: 팀전은 양 팀에 사람이 한 명 이상, 생존전은 사람 2명 이상 (봇을 켜거나 혼자라서 AI 가 상대할 때는 늘 가능)
+  ready() { return BOTS_ON || this.solo() || (this.mode === 'br' ? this.humans() >= 2 : this.humans(0) > 0 && this.humans(1) > 0); }
   send(p, msg) { if (p.ws && p.ws.readyState === 1) p.ws.send(JSON.stringify(msg)); }
   broadcast(msg, except) {
     const s = JSON.stringify(msg);
@@ -288,14 +292,14 @@ class Room {
     return p;
   }
   balanceBots() {
-    if (this.mode === 'br') return; // 생존전은 경기 시작 때만 봇을 채움
-    const target = BOTS_ON ? Math.max(TEAM_MIN, this.humans(0), this.humans(1)) : 0;
+    if (this.mode === 'br') { if (SOLO_BOT && this.humans() > 1) for (const p of [...this.players.values()]) if (p.bot) this.removePlayer(p); return; } // 생존전은 경기 시작 때만 봇을 채움 (혼자용 AI 는 사람이 오면 바로 나감)
+    const target = BOTS_ON ? Math.max(TEAM_MIN, this.humans(0), this.humans(1)) : 0, solo = this.solo();
     for (const team of [0, 1]) {
       const bots = this.bots(team);
-      let want = Math.max(0, target - this.humans(team));
+      const want = solo ? (this.humans(team) ? 0 : 1) : Math.max(0, target - this.humans(team));
       while (bots.length > want) this.removePlayer(bots.pop());
       while (bots.length < want) {
-        const b = this.addPlayer(botName(this), null, team, true); b.tier = pickTier(); b.op = botOp(b.tier);
+        const b = this.addBot(team);
         if (this.mode === 'tdm') this.spawn(b, Date.now()); // 폭탄전은 다음 라운드에 합류
         bots.push(b);
       }
@@ -537,6 +541,7 @@ class Room {
     }
   }
   spawn(p, now) {
+    p.bornAt = now;
     const pts = this.mode === 'bomb' ? SPAWNS[p.team === this.attack ? 0 : 1] : SPAWNS_TDM[p.team];
     let best = pts[0], bd = -1;
     for (const s of pts) { // 다른 사람과 가장 멀리 떨어진 자리
@@ -666,10 +671,10 @@ class Room {
   brBegin(now) {
     // 봇 채우기
     const bots = [...this.players.values()].filter((p) => p.bot);
-    const want = Math.max(0, BR.total - this.humans());
+    const solo = this.solo(), want = solo ? 1 : Math.max(0, BR.total - this.humans());
     while (bots.length > want) this.removePlayer(bots.pop());
     while (bots.length < want) {
-      const b = this.addPlayer(botName(this), null, 0, true); b.team = b.id; b.tier = pickTier(); b.op = botOp(b.tier);
+      const b = this.addBot(0); b.team = b.id;
       bots.push(b);
     }
     // 아이템 뿌리기
@@ -697,6 +702,7 @@ class Room {
     for (const p of this.players.values()) {
       let x, z;
       if (p.bot && spots.length) { // 봇은 아이템 근처로, 서로 떨어져서 내려옴
+        if (solo) { const h = [...this.players.values()].find((q) => !q.bot); spots.sort((a, c) => Math.abs(Math.hypot(c[0] - h.x, c[2] - h.z) - 95) - Math.abs(Math.hypot(a[0] - h.x, a[2] - h.z) - 95)); } // 단둘이면 넓은 섬에서 서로 못 만나니 95m 쯤 떨어진 곳에
         let s = spots.pop();
         for (let k = 0; k < 60 && spots.length && usedSpots.some((u) => Math.hypot(u[0] - s[0], u[2] - s[2]) < 60); k++) s = spots.pop();
         usedSpots.push(s);
@@ -899,7 +905,8 @@ class Room {
       if (now >= this.endsAt) this.endMatch(now);
       this.tickNades(now, dt);
       for (const p of this.players.values()) {
-        if (!p.alive && p.respawnAt && now >= p.respawnAt) { p.respawnAt = 0; this.spawn(p, now); }
+        if (!p.alive && p.respawnAt && now >= p.respawnAt && !p.off) { // 끊긴 사람은 돌아온 뒤에 태어남
+          p.respawnAt = 0; this.spawn(p, now); }
         if (p.bot && this.state === 'play') botTick(this, p, dt, now);
       }
     }
@@ -1373,6 +1380,7 @@ wss.on('connection', (ws) => {
   let room = null, me = null, msgCount = 0, windowAt = Date.now();
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
+  const hello = (extra) => room.send(me, { t: 'welcome', id: me.id, key: me.key, team: me.team, code: room.code, pub: room.isPublic, mode: room.mode, map: room.map, botLv: BOTS_ON ? room.botLv : -1, sk: me.sk, attack: room.attack, limit: room.mode === 'bomb' ? ROUNDS_WIN : KILL_LIMIT, ...extra });
   ws.on('message', (raw) => {
     const now = Date.now();
     if (now - windowAt > 1000) { windowAt = now; msgCount = 0; }
@@ -1381,15 +1389,33 @@ wss.on('connection', (ws) => {
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
 
+    if (m.t === 'resume') { // 끊겼던 사람이 돌아옴: 지켜 둔 자리에 그대로 다시 앉힘
+      if (me) return;
+      let r0 = null, p0 = null;
+      if (typeof m.key === 'string' && m.key.length > 20) for (const r of rooms.values()) for (const p of r.players.values()) if (p.key === m.key) { r0 = r; p0 = p; }
+      if (!p0) return ws.send(JSON.stringify({ t: 'gone' }));
+      room = r0; me = p0; useMap(room);
+      const old = me.ws; me.ws = ws; me.off = 0; if (old) try { old.terminate(); } catch {} // 아직 안 끊긴 줄 아는 옛 연결은 버림 (닫힐 때 me.ws 가 달라 자리를 빼지 않음)
+      const quiet = num(m.q) ? clamp(m.q, 0, 600000) : 0;
+      if (me.alive) me.protUntil = Math.max(me.protUntil, now + 1500);
+      for (const p of room.players.values()) if (p !== me && p.paint) room.send(me, { t: 'paint', id: p.id, d: p.paint });
+      hello({ re: 1, end: room.state === 'end' ? 1 : 0 });
+      room.send(me, room.roster()); room.sendInv(me);
+      if (room.mode === 'br') { if (room.phase === 'wait') room.send(me, { t: 'br', ev: 'wait', ms: Math.max(0, room.phaseEnd - now) }); else room.send(me, { t: 'loot', all: room.loot.map(lootWire) }); }
+      if (me.alive && (!m.al || now - (me.bornAt || 0) < quiet + 400)) room.send(me, { t: 'spawn', id: me.id, p: [r2(me.x), r2(me.y), r2(me.z)], yaw: r3(me.yaw), drop: me.air ? 1 : undefined }); // 끊긴 사이 새로 태어났으면 그 자리로
+      if (room.state === 'end' && !m.e) room.send(me, { t: 'end', winner: -1, score: room.score, next: Math.max(0, room.resetAt - now) });
+      return;
+    }
     if (m.t === 'join') {
       if (me) return;
       const code = String(m.room || '').toUpperCase().replace(/[^A-Z0-9가-힣]/g, '').slice(0, 8);
       room = pickRoom(code, m.mode === 'tdm' ? 'tdm' : m.mode === 'br' ? 'br' : 'bomb', String(m.map || ''), m.bot >= 0 && m.bot <= 3 ? m.bot | 0 : 1);
       if (!room) return ws.send(JSON.stringify({ t: 'full' }));
       useMap(room);
-      const team = room.humans(0) <= room.humans(1) ? 0 : 1;
+      const team = room.humans(0) <= room.humans(1) ? 0 : 1, wasSolo = room.solo();
       me = room.addPlayer(cleanName(m.name), ws, team, false);
       if (room.mode === 'br') me.team = me.id; // 생존전은 모두가 적
+      me.key = crypto.randomUUID(); // 끊겼을 때 이 자리로 돌아오는 열쇠 (본인에게만 보냄)
       const owned = skinsFor(m.codes);
       me.sk = cleanSkins(m.sk, owned); // 가진 스킨만 인정
       me.op = Number.isInteger(m.op) && m.op > 0 && m.op < OPS.length && owned.has(OP_BASE + m.op) ? m.op : 0; // 요원 스킨
@@ -1399,7 +1425,7 @@ wss.on('connection', (ws) => {
       me.paint = cleanPaint(m.paint);
       for (const p of room.players.values()) if (p !== me && p.paint) room.send(me, { t: 'paint', id: p.id, d: p.paint }); // 먼저 있던 사람들의 그림
       if (me.paint) room.broadcast({ t: 'paint', id: me.id, d: me.paint }, me);
-      room.send(me, { t: 'welcome', id: me.id, team, code: room.code, pub: room.isPublic, mode: room.mode, map: room.map, botLv: BOTS_ON ? room.botLv : -1, sk: me.sk, attack: room.attack, limit: room.mode === 'bomb' ? ROUNDS_WIN : KILL_LIMIT });
+      hello();
       room.balanceBots();
       room.send(me, room.roster());
       room.sendInv(me);
@@ -1411,11 +1437,13 @@ wss.on('connection', (ws) => {
       else if (room.phase === 'hold' || (room.roundNo === 0 && !room.ready())) { if (room.phase === 'hold') { room.spawn(me, now); room.sendInv(me); } else room.holdBomb(now); }
       else if (room.roundNo === 0) room.startRound(now);
       else if (room.phase === 'freeze') { room.spawn(me, now); room.sendInv(me); } // 그 외에는 다음 라운드부터 참가
+      if (wasSolo && room.state === 'play' && !(room.mode === 'br' && room.phase === 'wait')) { room.restart(now, true); room.broadcast({ t: 'note', text: '다른 플레이어가 들어왔습니다 · 새 경기 시작!' }); } // AI 와 하던 경기는 접고 사람끼리 처음부터
       if (room.state === 'end') room.send(me, { t: 'end', winner: -1, score: room.score, next: Math.max(0, room.resetAt - now) });
       return;
     }
     if (m.t === 'ping') return ws.send(JSON.stringify({ t: 'pong', c: m.c }));
-    if (!me) return;
+    if (!me || me.ws !== ws) return;
+    if (m.t === 'bye') { quit(room, me); room = me = null; return; } // 스스로 나감: 자리를 남기지 않음
     useMap(room);
 
     if (m.t === 'in') {
@@ -1486,14 +1514,18 @@ wss.on('connection', (ws) => {
     }
   });
   ws.on('close', () => {
-    if (!room || !me) return;
-    useMap(room);
-    room.removePlayer(me);
-    if (room.humans() === 0) rooms.delete(room.code);
-    else room.balanceBots();
+    if (!room || !me || me.ws !== ws) return;
+    me.ws = null; me.off = Date.now(); me.acting = false; // 바로 빼지 않고 GRACE_MS 동안 자리를 지켜 줌
   });
   ws.on('error', () => {});
 });
+
+function quit(room, p) {
+  if (!room.players.has(p.id)) return;
+  useMap(room); room.removePlayer(p);
+  if (room.humans() === 0) rooms.delete(room.code); else room.balanceBots();
+}
+setInterval(() => { const now = Date.now(); for (const r of [...rooms.values()]) for (const p of [...r.players.values()]) if (p.off && now - p.off > GRACE_MS) quit(r, p); }, 1000);
 
 let last = Date.now();
 setInterval(() => {

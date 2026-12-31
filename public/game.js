@@ -597,21 +597,34 @@ function canAct() {
 
 // ───────────── 네트워크 ─────────────
 function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+// 끊기면 바로 다시 연결: 서버가 45초 동안 자리·점수·장비를 지켜 주고, 같은 열쇠로 그 자리에 돌아간다
+const RETRY = [0, 250, 600, 1200, 2000]; let myKey = '', rxAt = 0, quiet = 0, tries = 0, reT = 0, netT = 0;
+function sendJoin() { timeOff = null; myKey = ''; send({ t: 'join', name: lastJoin.name, room: lastJoin.room, mode: lastJoin.mode, map: lastJoin.map, bot: lastJoin.bot, sk: lastJoin.sk, att: lastJoin.att, sl: lastJoin.sl, op: lastJoin.op, codes: lastJoin.codes, paint: lastJoin.paint || undefined }); }
 function connect() {
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => { timeOff = null; send({ t: 'join', name: lastJoin.name, room: lastJoin.room, mode: lastJoin.mode, map: lastJoin.map, bot: lastJoin.bot, sk: lastJoin.sk, att: lastJoin.att, sl: lastJoin.sl, op: lastJoin.op, codes: lastJoin.codes, paint: lastJoin.paint || undefined }); };
-  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
-  ws.onclose = () => {
-    if (!lastJoin) return;
-    if (joined) $('net').classList.remove('hide'); else $('menuMsg').textContent = '서버에 연결하는 중…';
-    for (const o of others.values()) scene.remove(o.g);
-    others.clear();
-    setTimeout(connect, 1500);
-  };
+  clearTimeout(reT); reT = 0; quiet = 0;
+  const w = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'), cut = setTimeout(() => { if (ws === w && w.readyState !== 1) lost(); }, 6000); // 응답 없는 연결 시도는 버리고 다시
+  w.onopen = () => { clearTimeout(cut); if (joined && myKey) send({ t: 'resume', key: myKey, q: Math.round(performance.now() - rxAt), al: me.alive ? 1 : 0, e: matchEnded ? 1 : 0 }); else sendJoin(); };
+  w.onmessage = (e) => { if (ws !== w) return; quiet = 0; rxAt = performance.now(); let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
+  w.onclose = () => { clearTimeout(cut); if (ws === w) lost(); };
 }
+function cutWs(bye) { const w = ws; ws = null; clearTimeout(reT); reT = 0; if (!w) return; w.onopen = w.onmessage = w.onclose = null; try { if (bye && w.readyState === 1) w.send('{"t":"bye"}'); w.close(); } catch {} }
+function lost() { // 연결이 끊김 → 첫 번째는 곧바로, 그다음부터 조금씩 쉬어 가며 될 때까지
+  cutWs(); if (!lastJoin) return;
+  if (!joined) $('menuMsg').textContent = '서버에 연결하는 중…'; else if (!netT) netT = setTimeout(() => { if (joined && (!ws || ws.readyState !== 1 || !myKey)) $('net').classList.remove('hide'); }, 700); // 금방 붙으면 안내도 띄우지 않음
+  reT = setTimeout(connect, RETRY[Math.min(tries++, RETRY.length - 1)]);
+}
+const back = () => { clearTimeout(netT); netT = 0; tries = 0; $('net').classList.add('hide'); };
+const hurry = () => { if (!lastJoin) return; if (!ws) { tries = 0; connect(); } else if (ws.readyState === 1) quiet = Math.max(quiet, 3); }; // 화면으로 돌아왔거나 와이파이↔데이터가 바뀜: 기다리지 않고 확인
+setInterval(() => { if (lastJoin && joined && ws && ws.readyState === 1 && ++quiet >= 6) lost(); }, 500); // 서버는 1초에도 여러 번 소식을 보냄 → 3초 조용하면 끊긴 것
+addEventListener('online', hurry); document.addEventListener('visibilitychange', () => { if (!document.hidden) hurry(); }); if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', hurry);
+addEventListener('pagehide', (e) => { if (!e.persisted && joined) cutWs(true); }); // 창을 닫으면 자리를 바로 비움
 function onMsg(m) {
   switch (m.t) {
+    case 'gone': // 자리를 지켜 주던 시간이 지났거나 서버가 새로 켜짐 → 처음부터 참가
+      for (const o of others.values()) scene.remove(o.g); others.clear(); sendJoin(); break;
     case 'welcome':
+      myKey = m.key || ''; back();
+      if (m.re && joined && m.id === myId && m.mode === mode && m.map === curMap) { if (matchEnded && !m.end) { matchEnded = false; $('board').classList.add('hide'); } for (const o of others.values()) o.buf.length = 0; if (m.attack !== attack) { attack = m.attack; applySides(); } banner('다시 연결됐습니다', 0x7dffb0); break; } // 하던 경기 그대로 이어서
       mode = m.mode; if (mode === 'br') brGear();
       myId = m.id; myTeam = mode === 'br' ? 0 : m.team; killLimit = m.limit; joined = true; matchEnded = false; syncKbLock();
       loadMap(m.map || 0);
@@ -628,7 +641,7 @@ function onMsg(m) {
       buildShop();
       break;
     case 'paint': if (isPaint(m.d)) { paints.set(m.id, m.d); const o = others.get(m.id); if (o) { o.mat.map = paintTexOf(o); o.mat.needsUpdate = true; } } break;
-    case 'full': $('menuMsg').textContent = '방이 가득 찼어요. 다른 코드를 써 주세요.'; lastJoin = null; ws.close(); break;
+    case 'full': $('menuMsg').textContent = '방이 가득 찼어요. 다른 코드를 써 주세요.'; lastJoin = null; cutWs(); if (joined) leaveGame(); break;
     case 'roster': {
       roster = m.players;
       const ids = new Set(roster.map((p) => p.id));
@@ -1269,7 +1282,7 @@ function askLeave(on) {
 }
 function leaveGame() {
   lastJoin = null;
-  if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
+  cutWs(true); myKey = ''; back();
   joined = false; matchEnded = false; me.alive = false; me.drop = false; zone.on = false; airdrop = null; radioOpen = false; syncKbLock(); ctrlCrouch = false;
   setScope(false); openShop(false);
   for (const id of ['radio', 'board', 'leave', 'net', 'dead', 'hud']) $(id).classList.add('hide');
@@ -1644,7 +1657,7 @@ function join(room) {
   closeLocker();
   lastJoin = { name, room, mode: selMode, map: $('mapSel').value, bot: +$('botLv').value, sk: mySk, att: myParts, sl: SKINS.map((_, i) => myLv(i)), op: myOp, codes: myCodes, paint: isPaint(store.get('paint', '')) ? store.get('paint', '') : '' };
   $('menuMsg').textContent = '접속 중…';
-  if (ws) { ws.onclose = null; ws.close(); }
+  cutWs(true); myKey = ''; tries = 0;
   connect();
 }
 function setMode(m) {

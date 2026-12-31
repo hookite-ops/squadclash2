@@ -2,6 +2,7 @@
 // 묶음 하나 = 텍스처 한 벌. 노드 이름 = 소품 이름, 이름 끝에 @lo 가 붙은 것은 멀리·낮은 화질용. 꼭짓점 색: rgb = 스스로 빛나는 색, a = 인스턴스 색을 입힐 곳 (불빛에도 입힘: 창문·간판)
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { sturdy } from './retry.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 
 const SETS = new Map(), P = new THREE.Vector3();
@@ -13,7 +14,7 @@ function unpack(src, M) { // 압축(정수) 자리값을 실수로 풂
 }
 export function loadSet(id) {
   if (SETS.has(id)) return SETS.get(id);
-  const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
+  const ld = sturdy(new GLTFLoader()); ld.setMeshoptDecoder(MeshoptDecoder);
   const pr = ld.loadAsync(`assets/props/${id}.glb`).then((g) => {
     const S = { geo: {}, tex: null, id };
     g.scene.updateMatrixWorld(true);

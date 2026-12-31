@@ -300,7 +300,7 @@ body:not(.touch) #lkRight{flex-basis:276px}
 #cols th{padding:5px 8px;text-align:left;font-size:13px}#cols td{padding:3px 8px;border-top:1px solid var(--line)}
 #cols td:nth-child(n+2),#cols th:nth-child(n+2){text-align:right;width:46px;white-space:nowrap}
 #cols .me td{color:var(--acc);font-weight:800}
-#net{position:absolute;left:50%;top:44%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:14px}
+#net{position:absolute;left:50%;top:17%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:14px}
 #rotate{position:fixed;inset:0;background:var(--ink);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:17px;z-index:9;text-align:center}
 #rotate i{font-size:54px;font-style:normal;animation:rot 1.8s ease-in-out infinite}
 @keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
@@ -466,7 +466,7 @@ body.touch #feed{font-size:10px;gap:2px}body.touch #feed div{padding:1px 6px}
   </div>
   <div id="dead" class="hide"><b>처치당했습니다</b><span id="deadBy"></span><span id="deadIn"></span></div>
   <div id="board" class="hide"><h2 id="boardTitle">점수판</h2><p id="boardSub"></p><div id="boardRow"><canvas id="bigMap" class="brOnly" width="440" height="440"></canvas><div id="cols"></div></div><div id="boardBtns"><span data-btn="boardClose">닫기 ✕</span><span class="warn" data-btn="leaveAsk">게임 나가기</span></div></div>
-  <div id="net" class="hide"><span>연결이 끊겼어요. 다시 접속하는 중…</span><span data-btn="leaveYes">메뉴로 나가기</span></div>
+  <div id="net" class="hide"><span>다시 연결하는 중… 자리와 점수는 그대로입니다</span><span data-btn="leaveYes">메뉴로 나가기</span></div>
   <span class="chip" id="exitChip" data-btn="leaveAsk">나가기 ✕</span>
   <div id="leave" class="hide"><div id="leaveBox"><b>게임에서 나갈까요?</b><p>메뉴 화면으로 돌아갑니다.</p><div><span data-btn="leaveNo">계속하기</span><span class="warn" data-btn="leaveYes">나가기</span></div></div></div>
 </div>

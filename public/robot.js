@@ -5,6 +5,7 @@
 // 가까이는 4만 삼각형, 17m 넘게 멀어지면 가벼운 모델로 바뀐다 (LOD). 로봇 하나 = 그리기 4번.
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { sturdy } from './retry.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 import { dollUV } from './paint.js';
 import { gunEnv } from './guns.js';
@@ -45,7 +46,7 @@ export const holdOf = (id) => (SRC && SRC.holds && SRC.holds.at[id]) || null;
 export const gripPose = (i) => SRC && SRC.holds && SRC.holds.pose[i];
 export function loadRobot() {
   if (LOADING) return LOADING;
-  const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder); // 모델은 meshopt 로 압축됨 (자리값이 정수로 줄어 있음)
+  const ld = sturdy(new GLTFLoader()); ld.setMeshoptDecoder(MeshoptDecoder); // 모델은 meshopt 로 압축됨 (자리값이 정수로 줄어 있음)
   LOADING = Promise.all([ld.loadAsync('assets/robot.glb'), ld.loadAsync('assets/robot_lo.glb')]).then(([hi, lo]) => {
     const tm = hi.scene.getObjectByName('torso__armor').material, tex = { col: tm.map, orm: tm.roughnessMap, nrm: tm.normalMap };
     for (const k in tex) { tex[k].channel = 1; tex[k].anisotropy = 4; } // 그림(uv)과 다른 자리표(uv1)를 씀
@@ -224,7 +225,7 @@ function fill(r) {
 const GEAR = new Map();
 function loadGear(id) {
   if (GEAR.has(id)) return GEAR.get(id);
-  const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
+  const ld = sturdy(new GLTFLoader()); ld.setMeshoptDecoder(MeshoptDecoder);
   const pr = ld.loadAsync(`assets/ops/${id}.glb`).then((g) => {
     let tex = null; const lv = {};
     g.scene.traverse((o) => { if (!tex && o.isMesh && /__body$/.test(o.name)) { const m = o.material; tex = { col: m.map, orm: m.roughnessMap, nrm: m.normalMap }; } });

@@ -2,6 +2,7 @@
 // 자리: side 옆면 양쪽(왼쪽은 뒤집음) · muz 총구 고리 · orb 총열 둘레. 움직임(flap 날갯짓 · spin 돌기 · bob 흔들림)은 그리기 직전에 계산해서 따로 등록할 것이 없음
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { sturdy } from './retry.js';
 import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
 import { WEAPONS } from './shared.js';
 import { SKDEF, T, PULSE, patchSkin } from './skinfx.js';
@@ -14,7 +15,7 @@ const ORB = {};
 const SC = { side: 0.8, smg: 1.15 }, BIG = 1.42, XS = { ice: 1.25, obsidian: 1.22, platinum: 1.28, lava: 1.25, halloween: 1.15, aurora: 1.15, gold: 1.2, diamond: 1.15, aqua: 1.25, crimson: 1.25, darkmatter: 1.2, dragon: 1.2, tiger: 1.15, neon: 1.15, galaxy: 1.15, orion: 1.1 }; // 옆 장식 크기 (권총 · 기관단총 · 그 밖)
 const OPEN = { std: [0.6, 0.66], ice: [0.42, 0.62], lava: [0.42, 0.62], damascus: [0.1, 0.3], atomic: [0, 0.06], orion: [0.3, 0.45], galaxy: [0.2, 0.45], sakura: [0.12, 0.2], tiger: [0.35, 0.5], carbon: [0.12, 0.2], neon: [0.5, 0.5], darkmatter: [0.45, 0.62], dragon: [0.62, 0.6], platinum: [0.62, 0.56], gold: [0.55, 0.5], diamond: [0.4, 0.5] }; // 옆 장식을 바깥으로 펼친 각도 [눕힘, 뒤에서 바깥으로]: 1인칭에서 넓은 면이 보이게
 export const FOLD = { value: 0 }; // 1인칭 정조준: 옆 장식을 뒤로 접음
-const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+const loader = sturdy(new GLTFLoader()); loader.setMeshoptDecoder(MeshoptDecoder);
 let LIB = null, LIBP = null, ENVF = () => null;
 export const kitsReady = () => !!LIB;
 export const hasKit = (skin) => !!SKDEF[skin] && SKDEF[skin].mode > 1;
