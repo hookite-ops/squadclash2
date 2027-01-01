@@ -4,12 +4,12 @@ import { loadRig, Clip, save, rot, V, Q } from './rig.mjs';
 const R = await loadRig('titan'), out = process.argv[2] || new URL('../../public/assets/anim/dragon_titan.glb', import.meta.url).pathname;
 const gl = R.grip.l, gr = R.grip.r, add = (g, d) => Object.fromEntries(Object.entries(g).map(([f, a]) => [f, a.map((x, i) => x + ((d[f] || d.all || [])[i] || 0))]));
 // 손 모양 [밑마디, 가운데, 끝, 벌림]
-const OPEN = { thumb: [-16, 0, 24, 0], index: [16, 14, 8, -7], middle: [22, 19, 10, -1], ring: [28, 23, 13, 5], pinky: [33, 26, 15, 12] };
-const WIDE = { thumb: [-24, -2, 14, 0], index: [2, 9, 5, -12], middle: [8, 12, 8, -2], ring: [14, 15, 9, 7], pinky: [18, 18, 11, 17] };
-const LOOSE = { thumb: [-6, 2, 44, 0], index: [36, 30, 18, -3], middle: [44, 36, 22, 0], ring: [50, 40, 24, 3], pinky: [48, 40, 26, 7] };
-const CUP = { thumb: [-10, 4, 30, 0], index: [40, 28, 18, -7], middle: [46, 33, 20, -1], ring: [50, 36, 22, 5], pinky: [50, 38, 24, 11] }; // 알을 받쳐 든 손
-const SCR = (k) => ({ thumb: [-10, 4, 36, 0], index: [30 + 20 * k, 34 + 20 * k, 20 + 8 * k, -4], middle: [36 + 22 * k, 38 + 20 * k, 22 + 8 * k, 0], ring: [42 + 18 * k, 40 + 16 * k, 24, 3], pinky: [44 + 12 * k, 38 + 12 * k, 24, 7] });
-const SQL = add(gl, { all: [7, 8, 5, 0] }), SQR = add(gr, { middle: [6, 7, 4, 0], ring: [7, 8, 4, 0], pinky: [8, 8, 5, 0], thumb: [0, 5, 6, 0] }), OFFT = add(gr, { index: [4, -74, -10, 0] }); // 꽉 쥠 · 방아쇠에서 손가락을 뗌
+const OPEN = { thumb: [32, 12, 16, 44], index: [16, 14, 8, -7], middle: [22, 19, 10, -1], ring: [28, 23, 13, 5], pinky: [33, 26, 15, 12] };
+const WIDE = { thumb: [24, 5, 8, 58], index: [2, 9, 5, -12], middle: [8, 12, 8, -2], ring: [14, 15, 9, 7], pinky: [18, 18, 11, 17] };
+const LOOSE = { thumb: [42, 20, 28, 26], index: [36, 30, 18, -3], middle: [44, 36, 22, 0], ring: [50, 40, 24, 3], pinky: [48, 40, 26, 7] };
+const CUP = { thumb: [46, 18, 24, 40], index: [40, 28, 18, -7], middle: [46, 33, 20, -1], ring: [50, 36, 22, 5], pinky: [50, 38, 24, 11] }; // 알을 받쳐 든 손
+const SCR = (k) => ({ thumb: [40, 20, 30, 36], index: [30 + 20 * k, 34 + 20 * k, 20 + 8 * k, -4], middle: [36 + 22 * k, 38 + 20 * k, 22 + 8 * k, 0], ring: [42 + 18 * k, 40 + 16 * k, 24, 3], pinky: [44 + 12 * k, 38 + 12 * k, 24, 7] });
+const SQL = add(gl, { all: [7, 8, 5, 0] }), SQR = add(gr, { middle: [6, 7, 4, 0], ring: [7, 8, 4, 0], pinky: [8, 8, 5, 0], thumb: [0, 5, 6, 0] }), OFFT = { ...gr, index: [12, 24, 13, 0] }; // 꽉 쥠 · 방아쇠에서 손가락을 뗌
 // 알을 아래에서 받친 자리 (탄창 뼈 기준)
 const mg = R.part.mag, hq = R.handQ('l', [0.42, 0.86, 0.3], [-0.12, -0.2, 0.97]), hold = { p: V(-0.040, 0.082, -0.128).sub(mg.p).applyQuaternion(mg.q.clone().invert()), q: mg.q.clone().invert().multiply(hq) };
 const inHand = (c) => { const h = c.hand('l'), iq = h.q.clone().multiply(hold.q.clone().invert()); return { q: iq, p: h.p.clone().sub(hold.p.clone().applyQuaternion(iq)) }; };
@@ -58,6 +58,6 @@ insp.hand('l', 1.98, { ...chin(0, 0) }).hand('l', 2.25, { p: [-0.09, -0.02, -0.0
   .hand('l', 4.72, { p: [-0.065, -0.04, -0.075], r: [5, 14, -6] }).hand('l', 5.05, { stop: true }).hand('l', 5.17, { p: [-0.012, -0.004, -0.022] }).hand('l', 5.3, { stop: true }).hand('l', 5.8, { stop: true })
   .fingers('l', 0, gl).fingers('l', 0.2, OPEN).fingers('l', 0.7, SCR(0.3)); for (let i = 0; i < 6; i++) insp.fingers('l', 0.9 + i * 0.16, SCR(i % 2 ? 1 : 0.1), { lag: 1.2 });
 insp.fingers('l', 1.98, SCR(0.2)).fingers('l', 2.3, OPEN).fingers('l', 2.9, LOOSE).fingers('l', 3.5, WIDE).fingers('l', 4.2, WIDE).fingers('l', 4.7, OPEN).fingers('l', 5.06, gl, { lead: 'pinky' }).fingers('l', 5.18, OPEN).fingers('l', 5.32, SQL, { lead: 'pinky' }).fingers('l', 5.6, gl)
-  .fingers('r', 0, gr).fingers('r', 0.3, OFFT).fingers('r', 3.0, OFFT).fingers('r', 3.2, add(SQR, { index: [4, -74, -10, 0] })).fingers('r', 4.4, OFFT).fingers('r', 5.1, gr)
+  .fingers('r', 0, gr).fingers('r', 0.3, OFFT).fingers('r', 3.0, OFFT).fingers('r', 3.2, { ...SQR, index: [12, 24, 13, 0] }).fingers('r', 4.4, OFFT).fingers('r', 5.1, gr)
   .cam(0, [0, 0, 0]).cam(0.7, [-0.8, 0.9, 0.5]).cam(2.3, [-0.5, 0.7, 0.3]).cam(3.5, [2.2, 0.6, -0.6]).cam(4.3, [2, 0.5, -0.5]).cam(5.1, [0, 0, 0]).camKick(2.62, [-22, 6, 10]);
 await save(R, [draw, reload(false), reload(true), insp], out);

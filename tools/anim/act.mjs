@@ -1,21 +1,21 @@
 // 동작 만들기 도구: 손 모양 묶음 + 총·두 손·손가락·카메라를 짧게 쓰는 Act
 import { Clip, rot, V } from './rig.mjs';
 const add = (g, d) => Object.fromEntries(Object.entries(g).map(([f, a]) => [f, a.map((x, i) => x + ((d[f] || d.all || [])[i] || 0))]));
-// 손 모양 [밑마디, 가운데, 끝, 벌림]
-export const OPEN = { thumb: [-16, 0, 24, 0], index: [16, 14, 8, -7], middle: [22, 19, 10, -1], ring: [28, 23, 13, 5], pinky: [33, 26, 15, 12] };
-export const WIDE = { thumb: [-24, -2, 14, 0], index: [2, 9, 5, -12], middle: [8, 12, 8, -2], ring: [14, 15, 9, 7], pinky: [18, 18, 11, 17] };
-export const LOOSE = { thumb: [-6, 2, 44, 0], index: [36, 30, 18, -3], middle: [44, 36, 22, 0], ring: [50, 40, 24, 3], pinky: [48, 40, 26, 7] };
-export const FLAT = { thumb: [-20, 0, 16, 0], index: [3, 5, 3, -3], middle: [4, 6, 3, 0], ring: [7, 8, 4, 2], pinky: [10, 10, 6, 5] };
-export const TWO = { thumb: [6, 14, 40, 0], index: [4, 6, 3, -3], middle: [6, 8, 4, 2], ring: [70, 66, 36, 1], pinky: [74, 66, 38, 3] }; // 검지·중지만 폄
-export const FIST = { thumb: [10, 20, 48, 0], index: [68, 72, 40, 0], middle: [74, 76, 42, 0], ring: [76, 76, 42, 0], pinky: [76, 74, 42, 2] };
-export const CLAW = { thumb: [-20, 6, 46, 0], index: [6, 52, 44, -10], middle: [10, 56, 46, -2], ring: [15, 56, 46, 7], pinky: [20, 54, 44, 16] };
-export const POINT = { thumb: [6, 16, 44, 0], index: [2, 5, 3, 0], middle: [66, 70, 40, 0], ring: [72, 72, 40, 1], pinky: [72, 70, 40, 3] };
-export const RIP = (p, d = 1) => (t) => { const w = (i) => Math.sin(p * t - i * 0.75) * 0.5 + 0.5; return { thumb: [-10, 2, 26, 0], index: [8 + 26 * d * w(0), 10 + 26 * d * w(0.3), 7 + 14 * d * w(0.5), -6], middle: [10 + 28 * d * w(1), 12 + 28 * d * w(1.3), 8 + 14 * d * w(1.5), -1], ring: [13 + 30 * d * w(2), 14 + 28 * d * w(2.3), 9 + 14 * d * w(2.5), 5], pinky: [16 + 30 * d * w(3), 16 + 28 * d * w(3.3), 10 + 14 * d * w(3.5), 11] }; }; // 물결치는 손가락
+// 손 모양 [밑마디, 가운데, 끝, 벌림] · 엄지는 [손바닥 앞으로 든 각, 가운데, 끝, 검지 쪽으로 벌린 각]
+export const OPEN = { thumb: [32, 12, 16, 44], index: [16, 14, 8, -7], middle: [22, 19, 10, -1], ring: [28, 23, 13, 5], pinky: [33, 26, 15, 12] };
+export const WIDE = { thumb: [24, 5, 8, 58], index: [2, 9, 5, -12], middle: [8, 12, 8, -2], ring: [14, 15, 9, 7], pinky: [18, 18, 11, 17] };
+export const LOOSE = { thumb: [42, 20, 28, 26], index: [36, 30, 18, -3], middle: [44, 36, 22, 0], ring: [50, 40, 24, 3], pinky: [48, 40, 26, 7] };
+export const FLAT = { thumb: [14, 6, 8, 28], index: [3, 5, 3, -3], middle: [4, 6, 3, 0], ring: [7, 8, 4, 2], pinky: [10, 10, 6, 5] };
+export const TWO = { thumb: [64, 34, 44, 4], index: [4, 6, 3, -3], middle: [6, 8, 4, 2], ring: [70, 66, 36, 1], pinky: [74, 66, 38, 3] }; // 검지·중지만 폄
+export const FIST = { thumb: [60, 36, 46, 6], index: [68, 72, 40, 0], middle: [74, 76, 42, 0], ring: [76, 76, 42, 0], pinky: [76, 74, 42, 2] };
+export const CLAW = { thumb: [44, 22, 38, 44], index: [6, 52, 44, -10], middle: [10, 56, 46, -2], ring: [15, 56, 46, 7], pinky: [20, 54, 44, 16] };
+export const POINT = { thumb: [58, 32, 42, 8], index: [2, 5, 3, 0], middle: [66, 70, 40, 0], ring: [72, 72, 40, 1], pinky: [72, 70, 40, 3] };
+export const RIP = (p, d = 1) => (t) => { const w = (i) => Math.sin(p * t - i * 0.75) * 0.5 + 0.5; return { thumb: [36, 14, 20, 40], index: [8 + 26 * d * w(0), 10 + 26 * d * w(0.3), 7 + 14 * d * w(0.5), -6], middle: [10 + 28 * d * w(1), 12 + 28 * d * w(1.3), 8 + 14 * d * w(1.5), -1], ring: [13 + 30 * d * w(2), 14 + 28 * d * w(2.3), 9 + 14 * d * w(2.5), 5], pinky: [16 + 30 * d * w(3), 16 + 28 * d * w(3.3), 10 + 14 * d * w(3.5), 11] }; }; // 물결치는 손가락
 
 // 총 하나의 몸짓 도구
 export class Act {
   constructor(R, w, name, dur, o) { this.R = R; this.c = new Clip(R, name, dur, o); this.dur = dur; const L = R.hand.l.p; this.pis = L.y < 0; this.Ly = L.y; this.L = L; this.big = /hammer|tempest|storm|blitz|rail|falcon/.test(R.id); this.a = this.pis ? 1.15 : this.big ? 0.82 : 0.95; this.gl = R.grip.l; this.gr = R.grip.r;
-    this.SQ = add(this.gl, { all: [6, 7, 4, 0] }); this.OFF = add(this.gr, { index: [4, -74, -10, 0] }); this.HOOK = { thumb: [-24, -4, 14, 0], index: this.gr.index, middle: [22, 26, 16, 3], ring: [16, 22, 14, 7], pinky: [12, 18, 12, 14] }; }
+    this.SQ = add(this.gl, { all: [6, 7, 4, 0] }); this.OFF = { ...this.gr, index: [12, 24, 13, 0] }; this.HOOK = { thumb: [30, 8, 12, 50], index: this.gr.index, middle: [22, 26, 16, 3], ring: [16, 22, 14, 7], pinky: [12, 18, 12, 14] }; }
   g(t, p, r, o) { this.c.gun(t, p, r.map((x, i) => x), o); return this; }
   push(t0, t1, d) { (this.P = this.P || []).push([t0, t1, d.map((x) => x * (this.pis ? 0.4 : /wasp|mist/.test(this.R.id) ? 0.6 : 1))]); return this; } // 긴 총은 그 사이에 이만큼 더 밀어 화면에 너무 붙지 않게 (G 보다 먼저 부름)
   G(...K) { for (const [t, p, r, o] of K) { let q = p; for (const [a, b, d] of this.P || []) if (t >= a && t <= b) q = q.map((x, i) => x + d[i]); this.c.gun(t, q, r, o); } return this; }
