@@ -267,6 +267,41 @@ function razorInspect(t, p) { // 3.6 초: 날개를 활짝 → 포효 + 작은 �
 function razorIdle(D, p, dt, ev) { D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookT = 4 + Math.random() * 3; D.lookDir = Math.random() < 0.5 ? -1 : 1; } }
 function razorLook(D, p) { const l = D.t - D.lookAt, e = env(l, 0, 0.15, 0.5, 0.8) * D.idleW; p.hr += 3 * D.lookDir * e; p.wo += 14 * e; p.jaw += 6 * win(l, 0.05, 0.35); }
 
+// ── 불사조 센티넬: 총이 된 황금 불사조 — 가볍고 빠른 숨, 새처럼 톡톡 끊어 보는 고개, 큰 날갯짓, 외침 ──
+// (fan 꽁지깃 대신 tx·tc 로 꽁지를 흔들고 말아 올림) 꺼내기·살펴보기 시간은 tools/anim/sets.mjs 의 phoenix 와 같음
+function phoenixDraw(t, p) { // 1.5 초: 재 속에서 불씨로 깨어나 → 날개를 펼치며 솟구침 → 고개 들고 외침 → 날개를 접으며 부리를 딱
+  const up = env(t, 0.2, 0.42, 0.9, 1.3), cry = env(t, 0.52, 0.62, 0.94, 1.08), ash = 1 - ramp(t, 0.1, 0.4);
+  p.eye *= t < 0.16 ? 0 : ramp(t, 0.16, 0.3) * (1 + 0.5 * cry); p.glow *= 1 - 0.85 * ash; p.glow += 1.5 * win(t, 0.28, 1.0);
+  p.nz += -30 * ash + 26 * cry + 8 * win(t, 0.24, 0.5); p.nx += 16 * win(t, 0.18, 0.5) + 4 * cry * Math.sin(t * 30); p.hp += -8 * ash + 10 * cry; p.hr += 10 * win(t, 1.04, 1.34);
+  p.jaw += 27 * cry + 9 * win(t, 1.14, 1.24); p.wo += 62 * up; p.wu += 30 * up + 34 * flap(t, 0.3, 2, 0.3); p.tc += -16 * up; p.tx += 14 * up * Math.sin(t * 11);
+  p.wave = ramp(t, 0.16, 0.62); p.wavek = win(t, 0.12, 0.8) * 1.3; p.flame = 1.5 * env(t, 0.56, 0.62, 0.84, 0.96);
+}
+function phoenixReload(t, p, empty) { // 2.25 / 2.7 초: 불씨가 빠지면 깃이 식음 → 손을 내려다보며 지저귐 → 새 불씨에 확 타오르며 날개를 폄 (빈 탄창: 노리쇠에 외침)
+  const k = empty ? 1.02 : 1, u = t / k, S = 1.24, see = env(u, 0.3, 0.55, 1.0, 1.22), g = u - S;
+  p.glow *= 1 - 0.78 * env(u, 0.2, 0.42, 1.08, S); p.glow += 1.7 * win(g, -0.02, 0.6); p.egg = u < 0.24 ? 1 : u < 0.5 ? 0.2 : 0.35 + 1.5 * ramp(u, 0.6, S) * (1 - 0.6 * ramp(g, 0, 0.5));
+  p.nx += 24 * see; p.nz += -46 * see + 20 * win(g, 0, 0.4); p.nb = 0.5 * env(u, 0.3, 0.55, 1.05, 1.3); p.hy += 12 * see; p.hr += 15 * (env(u, 0.52, 0.58, 0.74, 0.8) - env(u, 0.8, 0.86, 1.0, 1.06)); p.hp += -10 * see + 8 * win(g, 0, 0.3);
+  p.jaw += 8 * (win(u, 0.56, 0.66) + win(u, 0.7, 0.8) + win(u, 0.84, 0.94)) + 15 * win(g, 0.02, 0.26);
+  p.wo += 14 * win(u, 0.14, 0.42) + 9 * see + 44 * env(g, 0, 0.1, 0.34, 0.74); p.wu += 20 * flap(u, 0.16, 1, 0.24) + 32 * flap(g, 0.02, 1.5, 0.28); p.tx += 12 * see * Math.sin(u * 9); p.tc += -12 * win(g, 0, 0.6);
+  p.wave = ramp(g, 0, 0.42); p.wavek = win(g, -0.02, 0.52) * 1.5;
+  if (empty) { const r = env(t, 1.92, 2.02, 2.26, 2.42); p.nz += 26 * r; p.hp += 9 * r; p.nx += 4 * r * Math.sin(t * 32); p.jaw += 26 * r; p.wo += 48 * env(t, 1.88, 2.0, 2.3, 2.64); p.wu += 24 * r; p.glow += 1.1 * r; p.flame = 1.4 * win(t, 1.96, 2.24); }
+}
+function phoenixInspect(t, p) { // 5.2 초: 몸을 낮췄다 → 날아올라 크게 날갯짓하며 한 바퀴 → 내려앉아 날개를 접음 → 깃을 쓸어 주면 눈을 가늘게 뜨고 지저귐 → 부르르 깃을 턺
+  const crouch = win(t, 0.5, 0.84), fly = env(t, 0.78, 1.0, 2.6, 2.95), cry = env(t, 1.5, 1.62, 2.06, 2.2), pet = env(t, 3.15, 3.4, 4.05, 4.3), sh = env(t, 4.32, 4.4, 4.72, 4.86);
+  p.eye *= (1 - 0.68 * pet) * (1 + 0.5 * cry); p.glow += 0.8 * fly + 1.0 * cry;
+  p.wo += -4 * crouch + 74 * fly + 5 * pet + 16 * sh; p.wu += -10 * crouch + 18 * fly + 46 * flap(t, 0.8, 4.6, 0.46) + 7 * sh * Math.sin(t * 62);
+  p.nz += -16 * crouch + 10 * fly + 20 * cry - 9 * win(t, 2.86, 3.14) + 7 * pet; p.nx += 20 * env(t, 1.0, 1.4, 2.3, 2.7) + (26 + 7 * Math.sin(t * 5.2)) * pet + 9 * sh * Math.sin(t * 44); p.nb = 0.4 * env(t, 0.9, 1.2, 2.5, 2.9) + 0.4 * pet;
+  p.hr += 14 * pet * Math.sin(t * 2.7) + 16 * sh * Math.sin(t * 44 + 1); p.hp += 8 * cry + 6 * pet; p.hy += 9 * pet; p.jaw += 27 * cry + 6 * win(t, 3.5, 3.66) + 6 * win(t, 3.8, 3.96) + 10 * win(t, 4.9, 5.02);
+  p.tx += 22 * fly * Math.sin(t * 6.4) + 12 * sh * Math.sin(t * 40); p.tc += -18 * fly + 5 * pet; p.wave = ramp(t, 0.8, 1.5); p.wavek = win(t, 0.75, 1.7) * 1.3; p.flame = 1.6 * env(t, 1.54, 1.62, 1.98, 2.1);
+}
+function phoenixIdle(D, p, dt, ev) { // 새처럼 고개를 톡톡 끊어 돌림(0.7~2.2 초마다) · 가끔 깃을 부르르 털고 지저귐
+  D.sacT -= dt; if (D.sacT <= 0) { D.sacT = 0.7 + Math.random() * 1.5; D.sac = [-9 + Math.random() * 20, -5 + Math.random() * 11, -12 + Math.random() * 24, -5 + Math.random() * 12]; }
+  D.buzzT -= dt; if (D.buzzT <= 0) { D.buzzT = 7 + Math.random() * 6; D.buzzAt = D.t; if (Math.random() < 0.6) ev('trill', 0.5); }
+}
+function phoenixLook(D, p) {
+  const s = D.sac || [0, 0, 0, 0], w = D.idleW, l = D.t - D.buzzAt, b = env(l, 0, 0.08, 0.4, 0.55) * w; p.hy += s[0] * w; p.hp += s[1] * w; p.hr += s[2] * w; p.nx += s[3] * w; p.nz += s[1] * 0.5 * w;
+  p.wo += 12 * b; p.wu += 5 * b * Math.sin(l * 58); p.hr += 9 * b * Math.sin(l * 42); p.tx += 10 * b * Math.sin(l * 36); p.jaw += 6 * win(l, 0.06, 0.2) * w + 6 * win(l, 0.24, 0.38) * w;
+}
+
 const QF = new THREE.Quaternion();
 const SPEC = {
   dragon_titan: {
@@ -384,6 +419,30 @@ const SPEC = {
       Inspect: [[0.3, 'growl', 0.6], [1.0, 'roar', 0.7], [1.7, 'blaze'], [2.4, 'chomp', 0.6], [2.6, 'chomp', 0.6], [3.1, 'snort']],
     },
     poses: { Draw: razorDraw, Fire: razorSlash, Shot: razorSlash, Inspect: razorInspect },
+  },
+  phoenix_sentinel: {
+    breath: 2.3, pitch: 1, vol: 1, fxk: 0.72, burst: 3, showDraw: 1.5, showLen: 10, blast: true,
+    rates: { hp: 24, hy: 26, hr: 26, np: 12, ny: 12, jaw: 40, wo: 17, wu: 24, bz: 10, tl: 16, nx: 15, nz: 15, nb: 9, tx: 13, tc: 9 },
+    breathe(p, br) { p.hp += 0.8 * br; p.jaw += 0.8 * br; p.wu += 1.6 * br; p.wo += 1.0 * br; p.glow *= 0.78 + 0.5 * br; },
+    idle: phoenixIdle, look: phoenixLook,
+    fire(D, p, f) { const s = D.t - D.shotAt; p.jaw += 17 * win(s, 0, 0.12) + 5 * f; p.hp += 3 * win(s, 0, 0.12); p.wo += 5 * f; p.tc -= 4 * f; },
+    bend: { y0: 0.392, y1: 0.486, y2: 0.24, cz: 0.066 },
+    fold: 58, tuck: 150,
+    wings(N, D, C, ads) { // 어깨에서 뒤로 접힌 날개: o 바깥으로 펼침 · u 들어 올림 (정조준하면 몸 아래로 접어 시야를 비움)
+      const f = this.fold * ads * D2R; D.qb.setFromAxisAngle(AX, -C.wu * D2R);
+      D.qa.setFromAxisAngle(AZ, -Math.max(-4, C.wo) * D2R); D.qa.premultiply(QF.setFromAxisAngle(AY, -f)); setQ(N.wing_l, D.q0, D.qa, D.qb);
+      D.qa.setFromAxisAngle(AZ, Math.max(-4, C.wo) * D2R); D.qa.premultiply(QF.setFromAxisAngle(AY, f)); setQ(N.wing_r, D.q0, D.qa, D.qb);
+    },
+    mouth: [0, 0.142, -0.006], nose: [[0.008, 0.11, 0.012], [-0.008, 0.11, 0.012]], fwd: [0, 0.05, 0],
+    seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'],
+    seamS: [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0], emberDir: [0, 0, 1],
+    ev: {
+      Draw: [[0.16, 'thump'], [0.3, 'flap', 0.8], [0.4, 'blaze'], [0.56, 'cry'], [0.6, 'flap', 0.6], [1.19, 'peck', 0.7]],
+      Reload: [[0.16, 'flap', 0.5], [0.56, 'trill', 0.8], [1.25, 'flap', 0.9], [1.26, 'blaze'], [1.3, 'peck', 0.8]],
+      ReloadEmpty: [[0.16, 'flap', 0.5], [0.57, 'trill', 0.8], [1.27, 'flap', 0.9], [1.28, 'blaze'], [1.96, 'cry', 0.85], [1.98, 'blaze']],
+      Inspect: [[0.8, 'flap'], [0.84, 'blaze'], [1.26, 'flap', 0.8], [1.52, 'cry'], [1.72, 'flap', 0.7], [1.74, 'blaze'], [2.18, 'flap', 0.6], [3.45, 'trill'], [4.34, 'flap', 0.45], [4.96, 'peck', 0.6]],
+    },
+    poses: { Draw: phoenixDraw, Reload: (t, p) => phoenixReload(t, p, false), ReloadEmpty: (t, p) => phoenixReload(t, p, true), Inspect: phoenixInspect },
   },
 };
 export const isDragonSkin = (key) => !!(key && SPEC[key]);
@@ -540,7 +599,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     { const b = D.t - D.blinkAt; p.eye *= Math.max(0, 1 - win(b, 0, 0.13) - (D.blink2 ? win(b, 0.2, 0.33) : 0)); }
     // 가만히 있을 때의 버릇
     const idleLike = act === 'Idle' || (show && D.showT > S.showDraw + 0.3);
-    const ev = (k) => doEvent(k, show);
+    const ev = (k, v) => doEvent(k, show, v);
     const calmNow = idleLike && ads < 0.1 && fire < 0.05;
     D.idleW += ((calmNow ? 1 : 0) - D.idleW) * (1 - Math.exp(-dt * 6));
     if (calmNow) S.idle(D, p, dt, ev);
@@ -555,7 +614,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     const am = 1 - 0.85 * ads; p.hp *= am; p.hy *= am; p.hr *= am; p.np *= am; p.ny *= am; p.wo *= am; p.wu *= am; p.bz *= am; p.tl *= am; p.nx *= am * am; p.nz *= am * am;
     // 쏠 때 · 달아오름
     const f = Math.min(1, fire * 1.4), h = heat * heat * (3 - 2 * heat);
-    S.fire(D, p, f); p.glow += 1.1 * h;
+    S.fire(D, p, f); p.glow += 1.1 * h; if (S.tuck) p.tc += S.tuck * ads; // 정조준하면 꽁지를 아래로 내려 시야를 비움
     if (S.clampYaw !== undefined) { p.hy = Math.max(S.clampYaw, p.hy); p.ny = Math.max(S.clampYaw, p.ny); }
     if (S.limits) for (const c in S.limits) p[c] = Math.min(S.limits[c][1], Math.max(S.limits[c][0], p[c]));
     // 부드럽게 따라감 (끊긴 동작도 튀지 않게)

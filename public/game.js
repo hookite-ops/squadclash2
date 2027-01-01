@@ -41,7 +41,7 @@ renderer.debug.checkShaderErrors = location.hostname === 'localhost' && !/[?&]no
 renderer.info.autoReset = false; // 한 프레임에 그린 양을 모두 더해서 셈 (frame 에서 직접 초기화)
 renderer.toneMapping = TONE; // 밝은 곳이 하얗게 날아가지 않고 부드럽게 눌림
 const phoneSet = isTouch && gfx !== 'high'; // 휴대폰: 그림만 절반 크기인 가벼운 모델 묶음(assets/m)을 받음 → 데이터·메모리 절약
-if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(/(^|\/)assets\/((?:props|ops|vm)\/[^/]+\.glb|(?:robot|parts)\.glb|skins\/(?:dragon_(?:titan|swarm|tempest|rail|razor)|crimson_titan)\.glb)$/, '$1assets/m/$2'));
+if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(/(^|\/)assets\/((?:props|ops|vm)\/[^/]+\.glb|(?:robot|parts)\.glb|skins\/(?:dragon_(?:titan|swarm|tempest|rail|razor)|crimson_titan|phoenix_sentinel)\.glb)$/, '$1assets/m/$2'));
 setGunQuality(gfx, phoneSet);
 setGearQuality(gfx);
 initGunEnv(renderer);
@@ -203,7 +203,7 @@ function makeAvatar(info) {
 function holdGun(o, wi) { const sk = o.sk ? o.sk[wi] : 0; rigHold(o, wi, sk, o.att ? o.att[wi] : null, o.sl ? o.sl[sk] : 1); warmGun(o.guns[wi]); } // 다른 사람이 든 무기 바꾸기
 function warmGun(g) { // 처음 보는 총은 준비가 끝난 뒤에 보임 (그 자리에서 셰이더를 만드느라 멈추지 않게)
   if (!g || g.userData.wm || !g.userData.ready) return; g.userData.wm = 1; const c = g.children[0]; c.visible = false;
-  g.userData.ready.then(() => warm.add(g, scene, camera, joined ? 4 : 6, joined)).then(() => { c.visible = true; });
+  Promise.race([g.userData.ready.then(() => warm.add(g, scene, camera, joined ? 4 : 6, joined)), new Promise((r) => setTimeout(r, 4000))]).then(() => { c.visible = true; }); // 아무리 느려도 4초 뒤에는 보임
 }
 
 // ───────────── 폭탄전: 설치 지점 · 폭탄 ─────────────
@@ -258,9 +258,9 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
   mg: { pos: [0.2, -0.2, -0.5], adsZ: -0.36, kick: [0.03, 0.03], fov: 56 },
 };
 // 1인칭 손·무기: 무기고 19 로봇 팔 모델과 동작 (fpv.js). 동작 박자의 기계음은 장전 소리로
-const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 };
-const dragonSound = (k, v = 1, r = 1) => sfxSample('dragon_' + k, DRAGON_SND[k] * v, 0, r * (0.96 + Math.random() * 0.08)); // r: 새끼 용(스웜)은 높고 가늘게
-const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (DRAGON_SND[k]) dragonSound(k, v, r); });
+const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 }, PHX_SND = { cry: 0.46, trill: 0.34, flap: 0.5, peck: 0.5 }, CREATURE_SND = { ...DRAGON_SND, ...PHX_SND };
+const dragonSound = (k, v = 1, r = 1) => sfxSample((PHX_SND[k] ? 'phoenix_' : 'dragon_') + k, CREATURE_SND[k] * v, 0, r * (0.96 + Math.random() * 0.08)); // r: 새끼 용(스웜)은 높고 가늘게
+const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (CREATURE_SND[k]) dragonSound(k, v, r); });
 const isDragonGun = (wi, si) => isDragonSkin(skinModelId(si, WEAPONS[wi] && WEAPONS[wi].vm2)); // 흑룡 구조 스킨: 꺼낼 때·살펴볼 때 용이 직접 포효하므로 합성 장착음은 뺌
 // 처음 쓸 무기부터 차례로 받아 둠 (칼·권총·기본 소총 → 나머지)
 window.__fpvState = () => fpv.state() + ':' + fpv.wi + ':' + fpv.ready;

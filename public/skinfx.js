@@ -135,6 +135,14 @@ skinMain(diffuseColor.rgb, skM, skR, skE, skO); diffuseColor.rgb = gC;`)
   return m;
 }
 
+// 조각한 깃털 스킨(불사조): 구운 색은 그대로, 비스듬히 보면 금빛 → 분홍빛으로 어른거리는 깃 윤기
+export function patchPlume(m) {
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .58), roughnessFactor, metalnessFactor);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ float a = clamp(dot(normal, normalize(vViewPosition)), 0., 1.), k = (1. - metalnessFactor) * smoothstep(.02, .3, max(diffuseColor.r, diffuseColor.g));
+totalEmissiveRadiance += k * (mix(vec3(1., .5, .07), vec3(1., .09, .2), smoothstep(.1, .55, a)) * pow(1. - a, 2.2) * .34 + diffuseColor.rgb * .05); }`); };
+  m.customProgramCacheKey = () => 'sc2plume'; return m;
+}
+
 // ── 스킨 전용 총 (모양까지 스킨마다 다른 총: tools/blender/skins/forms.py) ─────────────────────────
 // 텍스처 없이 꼭짓점 값 fdat = (그늘, 모서리, 재질 번호, 조각마다 다른 값)으로 그림. 재질 0 은 살아 있는 스킨 표면(skinMain), 나머지는 스킨 색을 쓰는 금속 · 빛 · 수정
 const GEMC = { ice: ['#3f9fe0', 0.5], diamond: ['#dff0ff', 0.6], gold: ['#ff1f3c', 0.8], aurora: ['#1fd6a4', 0.75], obsidian: ['#120a1c', 0.55], darkmatter: ['#1a0830', 0.75], atomic: ['#8effa0', 0.6], aqua: ['#4fdcff', 0.7], crimson: ['#ff4a2a', 0.7], dragon: ['#ff3a14', 0.8], phoenix: ['#ff6a1a', 0.8], galaxy: ['#b48cff', 0.7], orion: ['#8fc0ff', 0.7], sakura: ['#ff9cc4', 0.5], tiger: ['#ffb02a', 0.8], halloween: ['#a23cff', 0.8] };

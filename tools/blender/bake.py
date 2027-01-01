@@ -80,6 +80,8 @@ SPEC = {
     'inkr':  dict(col='#c8453c', c2='#c8453c', r=.42, m=0, wear=None, micro='ink', grime=None, rub=1, under='#4a4f56'),
     'inky':  dict(col='#d8a62c', c2='#d8a62c', r=.42, m=0, wear=None, micro='ink', grime=None, rub=1, under='#2c2f34'),
 }
+# 깃털(plume.py): 깃대를 따라가는 좌표를 굽기 직전 고해상도 메시에 심음
+HOOK = {'pre': [], 'hi': []}
 def accent(hexc):
     """총마다 다른 빛 색: 강조 도장·글자"""
     c = np.array([int(hexc[i:i + 2], 16) for i in (1, 3, 5)]) / 255; g = c.mean(); d = np.clip(g + (c - g) * .92, 0, 1) * .86
@@ -131,6 +133,12 @@ def build(name, floater=False):
         q = t.vec(P, (1, 1, .13)); v = t.vor(t.vec(q, (1, 1, 1)), .34, 'F1'); g = t.noise(q, .8, 5, .65); h_ = t.add(t.mul(t.step(v, .05, .6), .6), t.mul(g, .5)); col = t.scalec(t.mix(t.step(g, .35, .65), A, B), t.add(.5, t.mul(h_, .75))); bump = h_; bd = .7
     elif mic == 'rock': # 돌: 크고 작은 결 + 이끼 낀 듯한 얼룩
         g = t.noise(P, .10, 7, .66); g2 = t.noise(P, .55, 5, .7); h_ = t.add(t.mul(g, .7), t.mul(g2, .4)); col = t.scalec(t.mix(t.step(t.noise(P, .035, 4), .4, .62), A, B), t.add(.62, t.mul(h_, .7))); bump = h_; bd = .55
+    elif mic == 'barb': # 깃털: 깃대 · 비스듬한 깃가지 결 · 군데군데 갈라진 틈 · 뿌리는 짙고 끝단은 밝은 색 (plume.py 가 심은 좌표: 깃대 길이 · 옆 거리 | 0..1 길이 · 0..1 옆 · 난수)
+        o = t.sep(t.n('ShaderNodeAttribute', attribute_name='brb').outputs['Vector']); w_ = t.sep(t.n('ShaderNodeAttribute', attribute_name='brb2').outputs['Vector']); av = t.ma('ABSOLUTE', o[1]); pit = sp.get('pitch', 1.9)
+        ph = t.ma('DIVIDE', t.add(t.sub(o[0], t.mul(av, 1.1)), t.mul(t.sub(t.noise(P, .30, 2), .5), 2.2)), pit); b = t.mul(t.ma('PINGPONG', ph, .5), 2); cv = t.n('ShaderNodeCombineXYZ'); t.set(cv.inputs[0], t.mul(ph, .30)); t.set(cv.inputs[1], t.add(t.mul(w_[2], 61), t.mul(t.ma('SIGN', o[1]), 9))); cl = t.noise(cv.outputs[0], 1.0, 3, .65)
+        q = t.step(t.ma('DIVIDE', av, t.sub(1.25, t.mul(w_[0], .85))), .95, .45); sl = t.mul(t.step(cl, .60, .66), t.step(w_[1], .45, .85)); e = t.mx(t.step(w_[1], .58, 1.0), t.step(w_[0], .74, .98)); e = t.mul(e, t.step(t.add(cl, t.mul(e, .45)), .42, .72))
+        col = t.mix(t.step(t.add(w_[0], t.mul(t.sub(cl, .5), .35)), .05, .72), B, A); col = t.mix(e, col, lin(sp['c3'])); col = t.scalec(col, t.add(t.add(.70, t.mul(w_[2], .22)), t.add(t.mul(b, .20), t.mul(t.sub(cl, .5), .5)))); col = t.mix(t.mul(sl, .6), col, lin(sp['grime'][0])); col = t.mix(t.mul(q, .85), col, lin(sp['cq']))
+        bump = t.add(t.add(t.mul(b, .30), t.mul(cl, .55)), t.sub(t.mul(q, .9), t.mul(sl, .5))); bd = .55; rough = t.add(rough, t.add(t.mul(t.sub(.5, b), .12), t.mul(sl, .15)))
     elif mic == 'ink':
         w = t.mx(t.step(t.noise(P, .5, 5, .7), .58, .66), t.step(t.noise(t.rotv(t.vec(P, (1, .12, 1)), (35, 0, 0)), 1.1, 3), .66, .72)); col = t.mix(t.mul(w, .8 * CLEAN), A, lin(sp['under']))
     # 잔 긁힘
@@ -315,6 +323,7 @@ def blur_in(a, mask, s):
 def srgb(x): x = np.clip(x, 0, 1); return np.where(x <= .0031308, x * 12.92, 1.055 * x ** (1 / 2.4) - .055)
 
 def solid(o):
+    if o.get('solo'): return False  # 깃털처럼 얇게 겹친 낱장: 서로 잘라 내지 않고 그대로 겹침 (조각이 잘게 부서지지 않음)
     b = bmesh.new(); b.from_mesh(o.data); r = len(b.faces) > 3 and all(len(e.link_faces) == 2 for e in b.edges); b.free(); return r
 def unite(objs, name):
     """겹친 조각들을 겉껍질 하나로 (안에 묻힌 면이 없어져 텍스처와 삼각형을 아낌)"""
@@ -332,7 +341,7 @@ def unite(objs, name):
     return join(S + R, name)
 def low_objects(hide=True, ang=40, verbose=True):
     """GROUPS → 뼈·역할마다 정리된 게임 메시 하나씩"""
-    L = {}; t0 = time.time(); tot = 0
+    L = {}; t0 = time.time(); tot = 0; [f() for f in HOOK['pre']]
     for k, os_ in GROUPS.items():
         o = unite(os_, f'{k[0]}|{k[1]}'); n0 = len(o.data.polygons)
         h = drop_hidden(o) if hide else 0
@@ -357,13 +366,13 @@ def bakeset(low, size, spp=(6, 14), floats=None, ext=.8, name='tex', px_=4, uv=T
     B = {}; F = {}; high = []
     def nm(x): return x.name.split('.')[0]
     for k, o in zip(keys, objs):
-        h = dup(o, 'hi')
+        h = dup(o, 'hi'); [f(h) for f in HOOK['hi']]
         for s in h.material_slots:
             n = nm(s.material); B[n] = B.get(n) or build(n); s.material = B[n]['m']
         hs = [h]
         fl = [f for f in floats.get(k, [])]
         if fl:
-            f = join(fl, 'fl'); f.data.polygons.foreach_set('use_smooth', [False] * len(f.data.polygons))
+            f = join(fl, 'fl'); [q(f) for q in HOOK['hi']]; f.data.polygons.foreach_set('use_smooth', [False] * len(f.data.polygons))
             for i, mt in enumerate(list(f.data.materials)): n = nm(mt); F[n] = F.get(n) or build(n, True); f.data.materials[i] = F[n]['m']
             hs.append(f)
         high.append(hs)

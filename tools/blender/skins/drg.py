@@ -118,7 +118,7 @@ class Beast:
     def place(s, M, bone='root', cat='muz', Mj=None):
         """머리에 붙는 것은 역할@head, 턱은 역할@jaw …"""
         for n, L in s.P.items():
-            for o in L: add(xf(o, Mj if Mj and n == 'jaw' else M), bone=bone, cat=f'{cat}@{n}')
+            for o in L: (addf if o.get('over') else add)(xf(o, Mj if Mj and n == 'jaw' else M), bone=bone, cat=f'{cat}@{n}')  # over: 고해상도에만 얹는 것
         for n, o, name, mat in s.G: glow(xf(o, Mj if Mj and n == 'jaw' else M), name, mat, bone, f'{cat}@{n}')
 def two(o): return [o, xf(dup(o), MIR)]
 def ribbon(path, prof, sc, mat, n=5, name='ribbon', up=(0, 0, 1)):
