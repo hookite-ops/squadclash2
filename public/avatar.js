@@ -22,7 +22,7 @@ export function setAvatarFlash(tex) { flashTex = tex; }
 export function makeRig(tex, bandMat) {
   const r = buildRobot(tex, bandMat);
   r.guns = []; r.hands = []; r.w = -1; r.flash = null;
-  r.an = { walk: 0, cr: 0, air: 0, spr: 0, kick: 0, flinch: 0, lean: 0, roll: 0, dead: 0, deadT: 0, t: Math.random() * 9, fall: 0, tw: 0.3, hr: new THREE.Vector3(0.2, -0.07, -0.34), hl: new THREE.Vector3(0.2, 0, -0.7) };
+  r.an = { walk: 0, cr: 0, air: 0, spr: 0, kick: 0, flinch: 0, lean: 0, roll: 0, dead: 0, deadT: 0, rl: 0, rlD: 0, rlN: 1, eq: 0, fx: 0, fz: 0, fh: 0, fl: 0, t: Math.random() * 9, fall: 0, tw: 0.3, hr: new THREE.Vector3(0.2, -0.07, -0.34), hl: new THREE.Vector3(0.2, 0, -0.7) };
   return r;
 }
 // 무기를 쥐여 줌 (모델은 처음 필요할 때 만든다). sk·parts·lv = 스킨, 파츠, 스킨 레벨
@@ -38,6 +38,7 @@ export function rigHold(o, wi, sk = 0, parts = null, lv = 1) {
     o.hands[wi] = { id: WEAPONS[wi].vm2, kind, sc, at, r: at(info.grip), l: kind === 2 ? new THREE.Vector3(-0.3, -0.38, -0.14) : at(info.fore), rq: null, lq: null, twist: kind === 0 ? 0.5 : kind === 1 ? 0.1 : 0.22, muzzle: at(info.muzzle) };
   }
   o.guns.forEach((gg, i) => { if (gg) gg.visible = i === wi; });
+  if (o.w >= 0) o.an.eq = 1; o.an.rlD = 0; showMag(o, true); // 새 무기는 아래에서 들어 올리고, 하던 장전은 그만둠
   o.w = wi; o.gripped = -1;
 }
 // 총마다 손목 자리·손 방향·손가락을 맞춤 (로봇 모델을 받은 뒤 한 번)
@@ -52,13 +53,18 @@ function takeGrip(o) {
 }
 // 사격: 팔이 뒤로 튀고 총구에 불꽃이 번쩍임
 export function rigShot(o, quiet) {
-  o.an.kick = 1;
+  o.an.kick = 1; if (o.an.rlD) { o.an.rlD = 0; showMag(o, true); }
   if (quiet || !flashTex) return;
   if (!o.flash) { o.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: 0xffd9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); o.flash.visible = false; o.arms.add(o.flash); }
   const H = o.hands[o.w] || NOH;
   o.flash.position.copy(H.muzzle); o.flash.position.z -= 0.08; o.flash.scale.setScalar(0.55 + Math.random() * 0.3); o.flash.material.rotation = Math.random() * 3; o.flash.visible = true; o.flashT = 0.055;
 }
-export function rigFlinch(o) { o.an.flinch = 1; }
+// 맞은 자리와 방향에 따라 다르게 움찔: 머리는 젖혀지고, 다리는 휘청하고, 몸은 맞은 쪽에서 밀려남. rel = 몸 앞쪽 기준으로 공격이 온 방향
+export function rigFlinch(o, rel = 0, head = false, leg = false) { const a = o.an; a.flinch = 1; a.fx = Math.cos(rel); a.fz = Math.sin(rel); a.fh = head ? 1 : 0; a.fl = leg ? 1 : 0; }
+// 장전: 왼손이 탄창을 빼 허리춤으로 내려갔다가 새 탄창을 끼우고 총을 다시 잡음 (산탄은 여러 번). ms = 걸리는 시간
+export function rigReload(o, ms, n = 1) { const a = o.an; if (a.dead || !o.hands[o.w] || o.hands[o.w].kind === 2) return; a.rl = 0; a.rlD = Math.max(0.3, ms / 1000); a.rlN = n; }
+function showMag(o, on) { const g = o.guns[o.w]; if (!g) return; if (!g.userData.magN) { if (on) return; g.userData.magN = g.getObjectByName('mag') || null; } if (g.userData.magN) g.userData.magN.visible = on; }
+const POUCH = new THREE.Vector3(-0.2, -0.47, -0.06), MAGP = new THREE.Vector3(), ss = (v, a, b) => { const k = clampN((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
 // 뼈의 세로축(-y)을 dir 로, 굽는 축(x)을 팔꿈치가 접히는 축에 맞춤 → 팔꿈치 경첩이 실제로 굽는 쪽을 향함
 function aimBone(b, dir, hinge) {
@@ -100,7 +106,9 @@ export function animate(o, dt, s) {
   a.cr += ((s.crouch && !s.dead ? 1 : 0) - a.cr) * Math.min(1, dt * 12);
   a.air += ((s.air && !s.dead && !seat ? 1 : 0) - a.air) * Math.min(1, dt * 9);
   a.spr += ((s.sprint && !s.dead && !seat ? 1 : 0) - a.spr) * Math.min(1, dt * 7);
-  a.kick = Math.max(0, a.kick - dt * 9); a.flinch = Math.max(0, a.flinch - dt * 4.5);
+  a.kick = Math.max(0, a.kick - dt * 9); a.flinch = Math.max(0, a.flinch - dt * 4.5); a.eq = Math.max(0, a.eq - dt * 3.2);
+  let rE = 0, rA = 0, rU = 0; // 장전: 자세에 섞인 정도 · 손이 총에서 떠난 정도 · 밀어 넣는 순간
+  if (a.rlD) { a.rl += dt; const u = a.rl / a.rlD; if (u >= 1 || s.dead || seat) { a.rlD = 0; showMag(o, true); } else { const q = u < 0.14 || u > 0.84 ? 0 : ((u - 0.14) / 0.70 * a.rlN) % 1; rE = ss(u, 0, 0.12) * (1 - ss(u, 0.84, 1)); rA = ss(q, 0.02, 0.34) * (1 - ss(q, 0.50, 0.84)); rU = Math.max(0, 1 - Math.abs(q - 0.90) / 0.08); showMag(o, a.rlN > 1 || u < 0.17 || u > 0.66); } }
   a.lean += ((seat ? -0.09 : clampN((s.vf || 0) * 0.024, -0.1, 0.2) * (1 - f)) - a.lean) * Math.min(1, dt * 8);
   a.roll += ((seat ? 0 : clampN(-(s.vs || 0) * 0.03, -0.14, 0.14) * (1 - f)) - a.roll) * Math.min(1, dt * 8);
   a.tw += (H.twist * (1 - f) - a.tw) * Math.min(1, dt * 10);
@@ -120,22 +128,22 @@ export function animate(o, dt, s) {
     const L = o.legs[i]; L.thigh.rotation.set(th, 0, side * (0.035 * still + 0.12 * f)); L.knee.rotation.x = kn;
     foot = Math.max(foot, TH * Math.cos(th) + SHIN * Math.cos(th + kn));
   }
-  o.hips.position.y = foot + (0.76 - foot) * a.air * 0.6;
+  o.hips.position.y = foot + (0.76 - foot) * a.air * 0.6 - a.flinch * a.fl * 0.07;
 
   // 허리·머리
-  const lean = 0.05 * (1 - f) + a.lean + a.cr * 0.4 + a.spr * 0.14 - a.flinch * 0.17, sway = Math.sin(a.walk) * 0.07 * amp;
-  o.spine.rotation.set(-lean, -a.tw + sway, a.roll);
+  const lean = 0.05 * (1 - f) + a.lean + a.cr * 0.4 + a.spr * 0.14 - a.flinch * 0.17 * a.fx + rE * 0.05, sway = Math.sin(a.walk) * 0.07 * amp;
+  o.spine.rotation.set(-lean, -a.tw + sway, a.roll + a.flinch * a.fz * 0.16);
   o.spine.position.y = Math.sin(a.t * 1.7) * 0.004 * (1 - f);
   const pitch = (s.pitch || 0) * (1 - f);
-  o.head.rotation.set(pitch * 0.75 + lean * 0.8 + a.flinch * 0.2 - f * 0.25, a.tw - sway, -a.roll * 0.6 + f * 0.3);
+  o.head.rotation.set(pitch * 0.75 + lean * 0.8 + a.flinch * (0.2 + a.fh * 0.35) * (a.fh ? Math.sign(a.fx || 1) : 1) - f * 0.25 - rE * 0.24, a.tw - sway + rE * 0.12, -a.roll * 0.6 + f * 0.3);
   // 조준 묶음(팔·총): 몸통의 비틀림·기울임을 되돌려 조준 방향만 남긴다. 달릴 때는 총을 비스듬히 내림
-  o.arms.rotation.set((seat ? 0 : pitch) + lean - a.spr * 0.55 + a.kick * 0.05, a.tw + a.spr * 0.5 - sway, 0);
+  o.arms.rotation.set((seat ? 0 : pitch) + lean - a.spr * 0.55 + a.kick * 0.05 + rE * 0.10 + rU * 0.06 - a.eq * a.eq * 0.75, a.tw + a.spr * 0.5 - sway, rE * 0.30);
   o.arms.position.z = a.kick * 0.045;
   // 팔: 손은 총을 따라가고(쓰러지면 옆으로 벌어짐), 어깨는 몸통에 붙어 있다
-  a.hr.copy(H.r).lerp(RAG_R, f); a.hl.copy(H.l).lerp(RAG_L, f);
+  a.hr.copy(H.r).lerp(RAG_R, f); a.hl.copy(H.l); if (rE > 0) { MAGP.copy(H.r); MAGP.x -= 0.03; MAGP.y -= H.kind === 1 ? 0.12 : 0.09; MAGP.z -= H.kind === 1 ? 0.0 : 0.16; a.hl.lerp(MAGP, rE).lerp(POUCH, rA); a.hl.y += rU * 0.05; } a.hl.lerp(RAG_L, f);
   _q.copy(o.arms.quaternion).invert();
   _s.copy(SHO[0]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armR, o.hand.R, _s, a.hr, H.rq, f, 1);
-  _s.copy(SHO[1]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armL, o.hand.L, _s, a.hl, H.lq, f, -1);
+  _s.copy(SHO[1]); _s.z -= o.arms.position.z; _s.applyQuaternion(_q); solveArm(o.armL, o.hand.L, _s, a.hl, H.lq, Math.max(f, rA * 0.85), -1);
 
   // 쓰러짐: 발을 축으로 넘어감 (0 뒤로 눕듯이, 1 앞으로 엎어짐, 2 옆으로), 조금 뒤 땅으로 가라앉음
   if (a.dead) {

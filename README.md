@@ -9,6 +9,7 @@ https://squadclash2-394173969859.asia-northeast3.run.app
 
 - **캐릭터:** Blender 로 설계한 휴머노이드 로봇(RX-7) — 흰 장갑에 그린 그림·요원 스킨·봇 도색이 입혀지고, 빛나는 줄이 팀 색
 - **무기:** 오리지널 무기 18종 — 익숙한 총 모양에 작은 미래 기술(발광 줄, 옆면 잔탄 화면, 셀 탄창, 디지털 조준경)을 더해 Blender 로 전부 새로 설계. 로봇 팔도 새 모델, 실제 손·동작(꺼내기·사격·장전·빈 탄창 장전·볼트·펌프·꺾기·리볼버 실린더·칼 베기·살펴보기)
+- **움직임:** 여러 FPS 의 애니메이션을 조사해 정한 원칙을 모든 총·스킨에 한꺼번에 적용 (`public/handling.js`) — 시점을 돌리면 총이 늦게 따라왔다 제자리에 앉고, 무거운 총일수록 느리고 크게 출렁임 · 달리기·멈춤·착지·앉기·피격 충격 · 달린 뒤 숨참 · 발마다 조금씩 다른 허리 사격 반동 · 탄창·노리쇠 소리에 맞춰 화면도 톡. 모두 겉모습만 바꾸며 반동·탄 퍼짐·쏠 수 있는 시간은 그대로. 다른 사람도 장전(왼손이 탄창을 갈아 끼움)·무기 꺼내기·맞은 곳과 방향에 따른 움찔이 보임
 - **정조준:** 뒤 가늠자 → 가늠쇠 선을 화면 정면에 맞추고, 정조준하면 눈앞의 뒤 가늠자가 흐려짐(초점). 궤적은 실제 총구에서
   - 조준경 화면: 저격총(밀 도트), 센티넬(지정사수), 3배율(붉은 V)
 - **총격·조작 = 발로란트 수치** (`shared.js` 무기표, 무기마다 대응하는 발로란트 무기 `val`)
@@ -57,7 +58,7 @@ https://squadclash2-394173969859.asia-northeast3.run.app
 ## 구성
 - `server.js` — 게임 서버 (방, 라운드, 돈, 생존전, 봇, 피격 판정) · Node.js + ws
 - `public/` — 화면 (Three.js r186)
-  - `fpv.js` 1인칭 손·무기·정조준 · `guns.js` 무기 모델·스킨 · `warm.js` 경기 중 멈춤 없게 셰이더·그림 미리 준비 · `attach.js` 파츠 붙이기 · `shared.js` 무기 성능(서버와 같이 씀) · `maps.js`/`world.js` 맵 · `post.js` 화면 효과(그늘·빛 번짐·색)
+  - `fpv.js` 1인칭 손·무기·정조준 · `handling.js` 총의 무게감 · `guns.js` 무기 모델·스킨 · `warm.js` 경기 중 멈춤 없게 셰이더·그림 미리 준비 · `attach.js` 파츠 붙이기 · `shared.js` 무기 성능(서버와 같이 씀) · `maps.js`/`world.js` 맵 · `post.js` 화면 효과(그늘·빛 번짐·색)
   - `robot.js` 로봇 몸(뼈 12개) · `avatar.js` 동작 · `paint.js` 그림 · `operators.js` 요원 스킨
   - `assets/vm/*.glb` 무기 모델(내장 부품은 역할별로 나뉨, `lo/` 는 가벼운 3인칭용), `assets/vm/arms.glb` 로봇 팔, `assets/parts.glb` 파츠, `assets/skins/<스킨>_<무기>.glb` 구조 스킨, `assets/kits.glb` 스킨 장식, `assets/props/*.glb` 맵 소품, `assets/robot*.glb` 로봇 몸 (meshopt 압축)
 - `tools/anim/` — 스킨 전용 1인칭 동작. `rig.mjs` 손·손가락·총·부품을 시간표로 짜는 도구, `dragon_titan.mjs` 흑룡 타이탄(꺼내기·장전·빈 장전·살펴보기) → `public/assets/anim/<스킨 모델>.glb`. `sets.mjs` 세트 20종의 꺼내기·살펴보기(세트마다 다른 몸짓). 쓰는 스킨은 `guns.js` 의 `hasSkinAnim` (없는 동작은 총의 원래 동작). 실행: `GT=<gltf-transform 폴더> node tools/anim/dragon_titan.mjs`

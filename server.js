@@ -1160,6 +1160,7 @@ function botTick(room, b, dt, now) {
   const wi = b.prim || b.side, W = WEAPONS[wi];
   if (b.magW !== wi) { b.magW = wi; b.mag = W.mag; b.reloadUntil = 0; }
   if (b.reloadUntil && now >= b.reloadUntil) { b.reloadUntil = 0; b.mag = W.mag; }
+  if (b.reloadUntil && b.rlSent !== b.reloadUntil) { b.rlSent = b.reloadUntil; room.broadcast({ t: 'rl', id: b.id, ms: Math.round(b.reloadUntil - now) }); }
   b.w = wi;
   // ── 보기: 시야각 안에서 가려지지 않은 적 (쫓던 적·나를 쏜 적은 방향과 상관없이 알아챔) ──
   let vis = null, vs = 1e9, vd = 0, near = null, nd = 1e9;
@@ -1463,6 +1464,9 @@ wss.on('connection', (ws) => {
       }
       if (room.owns(me, m.w)) me.w = m.w;
       me.c = !!m.c; me.wk = !!m.k; // 앉기 · 걷기(발소리 없음)
+    } else if (m.t === 'rl') { // 장전 몸짓을 다른 사람에게 보여 줌 (겉모습만)
+      if (!me.alive || !num(m.ms) || now - (me.rlAt || 0) < 400 || WEAPONS[me.w].melee) return;
+      me.rlAt = now; room.broadcast({ t: 'rl', id: me.id, ms: clamp(Math.round(m.ms), 300, 7000) }, me);
     } else if (m.t === 'act') {
       me.acting = !!m.on;
     } else if (m.t === 'use') {

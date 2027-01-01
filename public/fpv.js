@@ -213,7 +213,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     }
     _o.multiply(_h); _o.decompose(wg.position, wg.quaternion, _v);
     // 정조준: 조준점을 화면 한가운데로, 가늠자 선(조준경은 총열)을 화면 정면으로
-    const ads = m.ads || 0, K = S.kick; FOLD.value = ads;
+    const ads = m.ads || 0, K = S.kick; FOLD.value = ads; if (m.settle) { K[4] += 0.07 * m.settle; K[5] -= 0.10 * m.settle; K[7] += 0.16 * m.settle; } // 정조준이 끝나는 순간 총이 한 번 앉음
     for (let n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n, i = 0; i < n; i++) for (let c = 0; c < 4; c++) { const k = c ? 300 : 380, d = c ? 24 : 30; K[c + 4] += (-k * K[c] - d * K[c + 4]) * h; K[c] += K[c + 4] * h; } // 반동 용수철
     if (S.lArm && ads > 1e-3) { const L = S.lArm; S.lBase.copy(L.position); S.lOff = true; _v.set(0, 0, 1).transformDirection(S.root.matrixWorld).multiplyScalar(-S.low * ads); _qc.copy(L.parent.getWorldQuaternion(_qc)).invert(); L.position.add(_v.applyQuaternion(_qc)); }
     if (ads > 1e-3 && S.root && !S.knife) {
