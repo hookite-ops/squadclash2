@@ -16,8 +16,9 @@ class dragon(Whole, themes_d.dragon):
     def clip(s, c, m): return s.orb(c, m, 'g', 't', 27) + around_path([(0, *m.p(m.L * .3)), (0, *m.p(m.L * .42))], [8, 8], [8, 8], [.5], range(0, 360, 60), lambda p, d, o, t, a: tooth(tuple(p), tuple(o + d * .8), 3, 24, tuple(d * 8), 't', 6))
 class phoenix(Whole, themes_d.phoenix):
     """날개를 편 불사조. 목이 앞, 큰 날개와 긴 꼬리깃이 뒤, 발톱은 태양(탄창)을 쥠"""
-    def quill(s, c, p, q, w, mats='at', bend=(0, 0, 8), side=1): P, Q = c.P([p, q]); k = c.k; m = (np.array(P) + np.array(Q)) / 2 + np.array(bend) * k; return [leaf(P, Q, w * k, mats[0], (side, 0, .15), tuple(np.array(bend) * k), .16, (.5, .9, 1, .8, .07)), vine([P, tuple(m), tuple(np.array(P) * .12 + np.array(Q) * .88)], [w * .17 * k, w * .13 * k, .5], None, mats[1], 6, 4)]
-    def plum(s, c, P, W, H, T, A, L, w, mats='tag'):
+    slim = .56; droop = .9
+    def quill(s, c, p, q, w, mats='at', bend=(0, 0, 8), side=1): P, Q = c.P([p, q]); k = c.k; m = (np.array(P) + np.array(Q)) / 2 + np.array(bend) * k; return [leaf(P, Q, w * k, mats[0], (side, 0, .15), tuple(np.array(bend) * k), .16, (.5, .9, 1, .8, .07)), vine([P, tuple(m), tuple(np.array(P) * .12 + np.array(Q) * .88)], [w * .17 * k, w * .13 * k, .5], None, mats[1], 6, 4)][:2 if mats[0] != mats[1] else 1]
+    def plum(s, c, P, W, H, T, A, L, w, mats='a'):
         i = [0]
         def f(p, d, o, t, a): i[0] += 1; l = L * c.k; return leaf(tuple(p - d * l * .3), tuple(p + d * l * .75 + o * 4.6 * c.k), w * c.k, mats[(i[0] + int(t * 40)) % len(mats)], tuple(o), tuple(o * 3 * c.k), .2, (.6, 1, .96, .7, .08))
         return around_path(P, W, H, T, A, f)
@@ -28,11 +29,11 @@ class phoenix(Whole, themes_d.phoenix):
         R = 'stock'                                                                                # 날개: 첫째 깃 8장 + 둘째 깃 + 덮깃
         for q in (-1, 1):
             T = [(66, -258, 106), (74, -288, 74), (76, -296, 38), (74, -286, 2), (68, -262, -32), (60, -226, -60), (50, -180, -78), (40, -132, -84)]
-            for i, t in enumerate(T): c.add(R, s.quill(c, (q * (22 + 1.5 * i), 40 - 15 * i, 88 - 5.4 * i), (q * t[0], t[1], t[2]), 15, 'at' if i % 2 else 'ta', (q * 6, 0, 18), q))
-            for i in range(6): t = T[i + 1]; c.add(R, s.quill(c, (q * (25 + i), 56 - 14 * i, 88 - 5 * i), (q * (t[0] * .66 + 14), t[1] * .52, 62 + (t[2] - 62) * .55 + 6), 12, 'gt', (q * 8, 0, 14), q))
-            for i in range(5): c.add(R, s.quill(c, (q * 24, 92 - 17 * i, 88 - 5 * i), (q * (36 + 2 * i), -14 - 22 * i, 86 - 11 * i), 12, 'ag', (q * 7, 0, 8), q))
+            for i, t in enumerate(T): c.add(R, s.quill(c, (q * (22 + 1.5 * i), 40 - 15 * i, 88 - 5.4 * i), (q * t[0], t[1], t[2]), 15, 'aa', (q * 6, 0, 18), q))
+            for i in range(6): t = T[i + 1]; c.add(R, s.quill(c, (q * (25 + i), 56 - 14 * i, 88 - 5 * i), (q * (t[0] * .66 + 14), t[1] * .52, 62 + (t[2] - 62) * .55 + 6), 12, 'aa', (q * 8, 0, 14), q))
+            for i in range(5): c.add(R, s.quill(c, (q * 24, 92 - 17 * i, 88 - 5 * i), (q * (36 + 2 * i), -14 - 22 * i, 86 - 11 * i), 12, 'aa', (q * 7, 0, 8), q))
             c.add('body', vine(c.P([(q * 18, 128, 78), (q * 30, 90, 92), (q * 32, 30, 92), (q * 30, -50, 74)]), c.w([9, 9, 7, 3]), None, 't', 10, 5))
-        for i, (x, y1, z1, b) in enumerate(((0, -392, 78, 26), (-14, -372, 40, 18), (14, -372, 40, 18), (0, -346, 8, 10))): c.add(R, s.quill(c, (x * .4, -96, 58 - 5 * i), (x, y1, z1), 12, 'ct' if i % 2 else 'gt', (0, 0, b), 1), [ball(c.P([(x, y1 + 10, z1)])[0], 7 * k, 'g', 12, (.5, 1.5, 1))])
+        for i, (x, y1, z1, b) in enumerate(((0, -392, 78, 26), (-14, -372, 40, 18), (14, -372, 40, 18), (0, -346, 8, 10))): c.add(R, s.quill(c, (x * .4, -96, 58 - 5 * i), (x, y1, z1), 12, 'at', (0, 0, b), 1), [ball(c.P([(x, y1 + 10, z1)])[0], 7 * k, 'g', 12, (.5, 1.5, 1))])
         if L: c.add('body', leg(c, [(15, 190, 40), (25, 204, 8), (22, 188, -30)], 6.4, 3, 20, 't', 'w', (-.45, -.4, -1)) if c.g.well else leg(c, [(15, 196, 40), (25, 206, 10), (20, 212, -20)], 6, 3, 18, 't', 'w', (0, 1, -.6)))
         else: c.add('body', leg(c, [(12, 340, 40), (24, 380, 12), (20, 440, 4)], 7, 3, 20, 't', 'w', (0, 1, -.4)))
     def clip(s, c, m): y, z = m.p(m.L * .66); return s.orb(c, m, 'g', 't', 23) + [xf(limb([(0, 0, 22), (0, 2, 29), (0, 4 if i % 2 else 0, 40 if i % 2 == 0 else 33)], [6, 5, .5], [5, 3.6, .5], 't', EDGE, 3), Matrix.Translation((0, y, z)) @ Matrix.Rotation(i * math.pi / 7, 4, 'X')) for i in range(14)]
@@ -59,7 +60,7 @@ class tiger(Whole, themes_b.tiger):
         k = c.k; L = c.long; hk = (1.62 if L else 1.8) * k
         B = [(0, 540, 62), (0, 490, 58), (0, 430, 56), (0, 350, 55), (0, 282, 57), (0, 214, 60), (0, 140, 60), (0, 60, 66), (0, -10, 68), (0, -70, 64), (0, -112, 54), (0, -136, 44)]; P = c.P(B); W = c.w([24, 28, 29, 24, 18.5, 25, 29, 25, 22, 26, 22, 8]); H = c.w([22, 27, 30, 25, 16, 25, 31, 27, 23, 27, 24, 8])
         c.add('body', limb(P, W, H, 'a', sup(2.15, 24), 6), limb([(x, y, z - 6 * k) for x, y, z in P[1:9]], [q * .78 for q in W[1:9]], [q * .92 for q in H[1:9]], 'c', sup(2.1, 18), 5)); c.add('muz', s.head(c.e - 2 * k, c.Z, hk))
-        for j, (y, l, w, n) in enumerate(((498, 46, 29, 13), (470, 50, 31, 13), (440, 46, 30, 12))): c.add('body', s.tufts(c.y(y), c.z(58), w * k, w * k, n, l * k, 11 * k, -80, 260, 'abca'[j:] + 'ab', j + 3, .42))
+        for j, (y, l, w, n) in enumerate(((498, 46, 29, 13), (470, 50, 31, 13), (440, 46, 30, 12))): c.add('body', s.tufts(c.y(y), c.z(58), w * k, w * k, n, l * k, 11 * k, -80, 260, 'aaa', j + 3, .42))
         c.add('body', s.tufts(c.y(196), c.z(46), 20 * k, 20 * k, 6, 30 * k, 8 * k, 200, 340, 'ca', 5, .3))
         def limb_(P_, r, pk, yaw=0): Q = c.P(P_); o = [vine(Q, [r * k * v for v in np.interp(np.linspace(0, 1, len(Q)), [0, .3, .65, 1], [1.5, 1.2, .74, .82])], None, 'a', 14, 5)]; return mir(*o, *xf(s.paw(0, 0, pk * k), Matrix.Translation((Q[-1][0], Q[-1][1] + 8 * k, Q[-1][2] - 6 * k)) @ Matrix.Rotation(yaw * D2R, 4, 'X')))
         if L: c.add('body', limb_([(20, 440, 42), (30, 404, 4), (27, 432, -34), (24, 486, -44)], 13, .74, -8))

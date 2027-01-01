@@ -71,7 +71,7 @@ function animM(skin, a, fp) {
 
 // ── 떠다니는 입자 (1인칭·무기고): 불씨 · 눈 · 꽃잎 · 별빛 · 물방울 ─────────────
 // kind 0 불씨 1 반짝임 2 꽃잎 3 눈 4 물방울 · n 개수 · 크기(mm) · 위로 흐르는 속도 · 뒤로 흐르는 속도
-const MOTE = { lava: [0, 46, 2.2, 34, 26], phoenix: [0, 60, 2.6, 42, 46], dragon: [0, 50, 2.3, 36, 34], crimson: [0, 26, 1.6, 26, 40], halloween: [0, 30, 2.6, 20, 12], ice: [3, 44, 3.2, -14, 12], sakura: [2, 26, 6.5, -16, 26], gold: [1, 34, 4.2, 6, 6], platinum: [1, 26, 4, 5, 8], diamond: [1, 40, 5, 4, 4], damascus: [0, 22, 1.7, 22, 22], galaxy: [1, 46, 3.6, 5, 12], aurora: [1, 34, 3.8, 14, 14], orion: [1, 40, 4.4, 4, 9], darkmatter: [0, 44, 2.6, -18, 18], obsidian: [0, 28, 2.2, 14, 14], atomic: [4, 30, 3, 24, 5], neon: [1, 22, 3.2, 10, 40], aqua: [4, 38, 3.6, 22, 12] };
+const MOTE = { lava: [0, 14, 2.2, 34, 26], phoenix: [0, 18, 2.6, 42, 46], dragon: [0, 15, 2.3, 36, 34], crimson: [0, 8, 1.6, 26, 40], halloween: [0, 9, 2.6, 20, 12], ice: [3, 13, 3.2, -14, 12], sakura: [2, 8, 6.5, -16, 26], gold: [1, 10, 4.2, 6, 6], platinum: [1, 8, 4, 5, 8], diamond: [1, 12, 5, 4, 4], damascus: [0, 7, 1.7, 22, 22], galaxy: [1, 14, 3.6, 5, 12], aurora: [1, 10, 3.8, 14, 14], orion: [1, 12, 4.4, 4, 9], darkmatter: [0, 13, 2.6, -18, 18], obsidian: [0, 8, 2.2, 14, 14], atomic: [4, 9, 3, 24, 5], neon: [1, 7, 3.2, 10, 40], aqua: [4, 11, 3.6, 22, 12] };
 const GEO = {}, MMAT = {}, PXS = { value: 700 };
 function motes(id, y1, z0, fp) {
   const [kind, n, size, up, back] = MOTE[id], D = SKDEF[id]; let g = GEO[n];

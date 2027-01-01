@@ -1806,7 +1806,7 @@ function lkRefresh() {
   for (const b of $('lkLeft').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.w === lkW);
   const k = SKINS[lkSkin];
   $('lkName').textContent = WEAPONS[lkW].name;
-  $('lkSkin').textContent = `${k.name} · ${k.free ? '무료' : k.tier + (k.bundle ? ' · 형태·이펙트·소리 전부 변경' : ' · 형태 변경')}${unlocked.has(lkSkin) ? '' : ' · 잠김'}`; $('lkSkin').className = 't' + (TIERN[k.tier] || 0);
+  $('lkSkin').textContent = `${k.name} · ${k.free ? '무료' : k.tier + (k.bundle ? ' · 모양·효과·소리 전용' : ' · 전용 모양')}${unlocked.has(lkSkin) ? '' : ' · 잠김'}`; $('lkSkin').className = 't' + (TIERN[k.tier] || 0);
   for (const b of $('lkSkins').children) { const i = +b.dataset.s; b.classList.toggle('on', i === lkSkin); b.classList.toggle('eq', mySk[lkW] === i); b.classList.toggle('lock', !unlocked.has(i)); b.classList.toggle('hide', !skinOn(i, lkW)); }
   { const L = skinGuns(lkSkin), box = $('lkSer'); box.textContent = ''; box.classList.toggle('hide', !lkSkin); if (lkSkin) { const t = document.createElement('b'); t.textContent = `${k.name} 시리즈 · 무기 ${L.length}종`; box.append(t); for (const w of L) { const b = document.createElement('button'); b.textContent = WEAPONS[w].name; b.classList.toggle('on', w === lkW); b.classList.toggle('eq', mySk[w] === lkSkin); b.onclick = () => { lkW = w; sfxSample('ui', 0.5); lkRefresh(); }; box.append(b); } } $('lkAll').textContent = lkSkin ? '시리즈 적용' : '모두 기본'; }
   for (const b of $('lkTabs').children) b.classList.toggle('on', b.dataset.tab === lkTab);
@@ -2364,6 +2364,7 @@ function frame(now) {
   if (dbgStep) now = dbgStep.t = (dbgStep.t || now) + dbgStep.dt * 1000; // 촬영: 화면 시계도 한 칸씩 (무기고 회전 등)
   const dt = dbgStep ? (dbgStep.n--, dbgStep.dt) : Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
+  if (!joined) fpv.group.visible = false; // 메뉴에서 미리 준비하는 1인칭 팔·총이 무기고·그리기 화면을 덮지 않게 (경기에 들어가면 fpv.update 가 다시 켬)
   lkGlow.visible = false; vmRim.color.set(0xcfe2ff); // 무기고에서 물들인 빛은 매 프레임 되돌림 (무기고면 아래에서 다시 칠함)
   if (!joined && paintUI.open) { // 캐릭터 그리기: 오른쪽에 그린 그림을 입은 캐릭터를 돌려 보여 줌
     const r = $('ptPrev').getBoundingClientRect(), asp = vmCam.aspect;

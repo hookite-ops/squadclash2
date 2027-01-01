@@ -109,7 +109,7 @@ class sakura(Theme):
     def branch(s, P, r0, r1, sd=0, tw=3, mat='f', bl=8):
         """가지: 옆으로 잔가지와 꽃"""
         rng = np.random.default_rng(sd + 5); Q = [np.array(q) for q in catmull(P, 6)]; o = [vine(P, r0, r1, mat, 8)]
-        for i in range(tw):
+        for i in range(min(tw, 2)):
             k = int((i + .6) / tw * (len(Q) - 1)); q = Q[k]; side = 1 if q[0] >= 0 else -1; d = Vector((side * rng.uniform(.3, .9), rng.uniform(-.6, .6), rng.uniform(-.6, .9))).normalized(); e = q + np.array(d) * bl * rng.uniform(1.1, 1.8); o.append(vine([tuple(q), tuple((q + e) / 2 + np.array([0, 0, 2])), tuple(e)], r1 * .8, r1 * .45, mat, 6, 3)); o += blossom(tuple(e), (side, d.y * .4, d.z * .4), bl * rng.uniform(.85, 1.2))
         return o
     def trunk(s, y0, y1, zc, w, h, sd=1, n=6, mat='f'): rng = np.random.default_rng(sd); P = [(0, y0 + (y1 - y0) * i / n, zc) for i in range(n + 1)]; k = [1 + rng.uniform(-.07, .05) for _ in P]; k[0] *= .9; k[-1] *= .92; return limb(P, [w * q for q in k], [h * q for q in k[::-1]], mat, [(a * (1 + .06 * math.sin(i * 2.6)), b * (1 + .06 * math.sin(i * 2.6))) for i, (a, b) in enumerate(sup(2.7, 26))], 4)
@@ -126,14 +126,14 @@ class sakura(Theme):
         return o
     def receiver(s, g):
         y0, y1, zb, zt, hw = g.rc; zc, h, L = (zb + zt) / 2, (zt - zb) / 2, y1 - y0; o = [limb([(0, y0 + 4, zc + 2), (0, y0 + L * .3, zc + 1), (0, y1 - L * .3, zc), (0, y1 - 4, zc)], [hw * .82, hw * .88, hw * .88, hw * .9], [h * .84, h * .95, h * .98, h * .94], 'a', sup(3, 24), 4)]
-        for sd, (za, zb_, zc_) in enumerate(((zt - 12, zc + 2, zt - 16), (zb + 12, zc - 2, zb + 12))): o += mir(vine([(hw * .66, y0 - 6, za), (hw * .98, y0 + L * .24, zb_), (hw * .96, y0 + L * .56, zc_), (hw * .98, y1 - 26, zb_ + 2), (hw * .8, y1 + 8, za)], [7, 5.4, 5, 5.6, 7], None, 'f', 9))
-        return o + mir(*[q for p, r in (((hw * 1.02, y0 + 30, zc + 12), 13), ((hw * 1.04, y0 + 52, zc - 4), 9), ((hw * .98, y0 + 12, zc - 8), 8), ((hw * 1.02, y1 - 30, zc + 14), 11), ((hw * 1.05, y1 - 50, zc + 1), 8), ((hw * 1.02, y1 - 14, zc - 6), 8)) for q in s.bl(p, (1, -.1, .2), r)])
+        for sd, (za, zb_, zc_) in enumerate(((zb + 12, zc - 2, zb + 12),)): o += mir(vine([(hw * .66, y0 - 6, za), (hw * .98, y0 + L * .24, zb_), (hw * .96, y0 + L * .56, zc_), (hw * .98, y1 - 26, zb_ + 2), (hw * .8, y1 + 8, za)], [7, 5.4, 5, 5.6, 7], None, 'f', 9))
+        return o + mir(*[q for p, r in (((hw * .98, y1 - 34, zc + 6), 17), ((hw * 1.0, y1 - 62, zc - 5), 11)) for q in s.bl(p, (1, -.1, .2), r)])
     def fore(s, g):
-        y0, y1, zb, zt, hw = g.fg; zc, h, L = (zb + zt) / 2, (zt - zb) / 2, y1 - y0; o = [s.trunk(y0 - 2, y1 - 18, zc, hw * .80, h * .84, 3)]
-        for i, a in enumerate((60, 120, 180, 0, -50, 230)): c, q = math.cos(a * D2R), math.sin(a * D2R); w = lambda u: a + 26 * math.sin(u * 5 + i); R = lambda u, k: (hw * k * math.cos(w(u) * D2R) * .86, y0 + (y1 - y0) * u, zc + h * k * math.sin(w(u) * D2R) * .86); o.append(vine([R(-.02, .94), R(.25, 1.0), R(.5, .98), R(.78, .92), R(1.02, .74)], [6, 6.8, 6, 5, 3], None, 'f', 8, 5))
-        o += [q for sd, sg in ((1, 1), (2, -1)) for q in s.branch([(sg * 8, y1 - 60, zb + 12), (sg * 13, y1 - 26, zb - 4), (sg * 11, y1 + 12, zb - 6), (sg * 20, y1 + 46, zb - 16)], 5, 2, sd, 4, 'f', 10)]
-        return o + [limb([(0, y, zc), (0, y + 7, zc)], [hw * 1.0] * 2, [h * 1.0] * 2, 't', sup(2.7, 26), 2, sm=False) for y in (y0 + 6,)] + mir(*[q for p, r in (((hw * .8, y1 - 34, zc + h * .5), 11), ((hw * .86, y1 - 12, zc + 2), 9)) for q in s.bl(p, (1, .3, .3), r)])
-    def barrel(s, g, y0, y1, r, z, x=0): L = y1 - y0; t = max(1.0, L / 90); return [cyl(y0, y1, z, r, 's', 20, x)] + [vine([(r * 1.35 * math.cos(b), y0 + L * u, z + r * 1.35 * math.sin(b)) for u in np.linspace(-.04, 1.0, max(6, int(L / 22))) for b in [k * 2 * math.pi / 3 + u * t * math.pi]], 4.6, 3.2, 'f', 7, 3) for k in range(3)] + [q for i in range(max(1, int(L / 60))) for q in s.bl((r * 1.8 * math.cos(i * 2.2 + .4), y0 + 26 + i * 52, z + r * 1.8 * math.sin(i * 2.2 + .4)), (math.cos(i * 2.2 + .4), 0, math.sin(i * 2.2 + .4)), 8.5)]
+        y0, y1, zb, zt, hw = g.fg; zc, h, L = (zb + zt) / 2, (zt - zb) / 2, y1 - y0; o = [s.trunk(y0 - 2, y1 - 18, zc, hw * .88, h * .92, 3, 6, 'a')]
+        for i, a in enumerate((-20, 200)): c, q = math.cos(a * D2R), math.sin(a * D2R); w = lambda u: a + 26 * math.sin(u * 5 + i); R = lambda u, k: (hw * k * math.cos(w(u) * D2R) * .86, y0 + (y1 - y0) * u, zc + h * k * math.sin(w(u) * D2R) * .86); o.append(vine([R(-.02, .94), R(.25, 1.0), R(.5, .98), R(.78, .92), R(1.02, .74)], [6, 6.8, 6, 5, 3], None, 'f', 8, 5))
+        o += [q for sd, sg in ((1, 1),) for q in s.branch([(sg * 8, y1 - 60, zb + 12), (sg * 13, y1 - 26, zb - 4), (sg * 11, y1 + 12, zb - 6), (sg * 20, y1 + 46, zb - 16)], 5, 2, sd, 4, 'f', 10)]
+        return o + [limb([(0, y, zc), (0, y + 7, zc)], [hw * 1.0] * 2, [h * 1.0] * 2, 't', sup(2.7, 26), 2, sm=False) for y in (y0 + 6,)]
+    def barrel(s, g, y0, y1, r, z, x=0): L = y1 - y0; t = max(.6, L / 190); return [cyl(y0, y1, z, r * 1.12, 'a', 24, x), vine([(x + r * 1.25 * math.cos(b), y0 + L * u, z + r * 1.25 * math.sin(b)) for u in np.linspace(-.04, 1.0, max(8, int(L / 16))) for b in [u * t * 2 * math.pi]], 3.6, 2.4, 'f', 7, 3)]
     def muzzle(s, g, y0, y1, r, z, sup=False, x=0):
         L = y1 - y0
         if sup: return [q for i in range(4) for q in [lathe([(y0 + L * i / 4, r * .96), (y0 + L * i / 4 + 3, r * .90), (y0 + L * (i + .5) / 4, r * .84), (y0 + L * (i + 1) / 4 - 4, r * .90), (y0 + L * (i + 1) / 4 - 1, r * .96)], 'a', (0, z), 'y', 28)]] + s.branch([(r * .8, y0 + 4, z - 6), (r, y0 + L * .35, z + 6), (r * .9, y0 + L * .7, z - 2)], 2.6, 1.6, 12, 4, 'f', 8) + s.petals(y1 - 26, z, r * .7, r * 1.45, 28, 5, 90, 'bcb')
@@ -142,11 +142,11 @@ class sakura(Theme):
     def stock(s, g):
         y0, y1, zb, zt, hw, zn = g.stk; L = y1 - y0; o = [vine([(0, y1 + 6, zt - 18), (3, y1 - L * .25, zt - 12), (-3, y1 - L * .55, zt - 20), (2, y0 + 40, zt - 12), (0, y0 + 6, zt - 18)], [14, 11, 8.6, 8.6, 11], None, 'f', 12), vine([(0, y1 + 6, zn + 12), (-4, y1 - L * .24, zn - 2), (3, y1 - L * .5, zn - 20), (0, y0 + 40, zb + 24), (0, y0 + 6, zb + 18)], [13, 9, 7.4, 7.6, 10], None, 'f', 12), vine([(3, y1 - L * .22, zt - 14), (6, y1 - L * .40, (zt + zn) / 2 - 6), (2, y1 - L * .62, zn - 20)], [6, 4.6, 5], None, 'f', 9), vine([(-3, y1 - L * .58, zt - 20), (-7, y1 - L * .74, zt - 48), (-1, y0 + 30, zb + 26)], [5.4, 4, 5], None, 'f', 9)]
         o += [slab([(y0 + 13, zt - 3, 8), (y0 - 1, zt - 5, 8), (y0 + 4, (zt + zb) / 2, 40), (y0 - 1, zb + 2, 8), (y0 + 13, zb, 8), (y0 + 19, (zt + zb) / 2, 40)], hw * .94, 'a', 3.6, 0)]
-        return o + mir(*[q for p, r in (((9, y1 - L * .34, zt - 20), 12), ((10, y1 - L * .5, zn + 2), 14), ((8, y1 - L * .68, zt - 30), 10), ((8, y0 + 40, zb + 34), 11), ((6, y1 - L * .4, zn - 14), 8)) for q in s.bl(p, (1, 0, .2), r)])
+        return o + mir(*[q for p, r in (((9, y1 - L * .52, zn + 2), 14),) for q in s.bl(p, (1, 0, .2), r)])
     def magbody(s, g, m, t0, t1): # 종이 등불
         L = t1 - t0; n = max(3, int(L / 13)); o = [m.seg(t0, t0 + 5, 1.6, 2, 'f', 1, n=1), m.seg(t1 - 9, t1 - 2, 1.6, 2, 'f', 1.6, n=1), m.seg(t0 + 3, t1 - 7, -1, -1, 'h', 1)]; a, b = t0 + 5, t1 - 9
-        for i in range(n): u = (i + .5) / n; k = 1.2 + 1.6 * math.sin(math.pi * u); o.append(m.seg(a + (b - a) * i / n + .7, a + (b - a) * (i + 1) / n - .7, k, k + .4, 'c' if i % 2 else 'b', 2.2, r=5, n=1))
-        return o + [q for sg in (-1, 1) for q in s.bl((sg * (m.hw + 3), *m.p(t0 + L * .45)), (sg, 0, 0), min(9, m.d * .30))] + [vine([(0, *m.p(t1 - 2)), (0, *m.p(t1 + 9)), (0, *m.p(t1 + 18))], 1.8, 3.4, 't', 8, 3)]
+        for i in range(n): u = (i + .5) / n; k = 1.2 + 1.6 * math.sin(math.pi * u); o.append(m.seg(a + (b - a) * i / n + .7, a + (b - a) * (i + 1) / n - .7, k, k + .4, 'a', 2.2, r=5, n=1))
+        return o + [vine([(0, *m.p(t1 - 2)), (0, *m.p(t1 + 9)), (0, *m.p(t1 + 18))], 1.8, 3.4, 't', 8, 3)]
     def drum(s, g, yc, zc, R, hw): # 종이우산
         o = [lathe([(-hw, R * .34), (-hw * .6, R * .8), (-hw * .2, R), (hw * .2, R), (hw * .6, R * .8), (hw, R * .34)], 'a', (yc, zc), 'x', 32)]
         return o + mir(*[xf(vine([(hw * 1.02, R * .16, 0), (hw * .72, R * .74, 0), (hw * .26, R * 1.03, 0)], 1.6, 1.2, 't', 6, 4), Matrix.Translation((0, yc, zc)) @ Matrix.Rotation(i * math.pi / 8, 4, 'X')) for i in range(16)], *s.bl((hw + 2, yc, zc), (1, 0, 0), R * .42))

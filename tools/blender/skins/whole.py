@@ -98,8 +98,23 @@ def moon(c, y, z, R, off, r2, w, mat='a', a0=0, k=.14):
 
 class Whole:
     """총 칸이 없는 조립. 세트는 form(c) 로 전체를 그리고, 필요하면 clip(탄창)·hold(왼손 자리)를 바꿈"""
-    core = 's'; corer = 7.5; palmm = 'a'
+    core = 's'; corer = 7.5; palmm = 'a'; slim = 1.0; droop = 0
     def form(s, c): raise NotImplementedError
+    def cast(s, c): n = {k: len(v) for k, v in GROUPS.items()}; s.form(c); s.tame(c, [o for k, v in GROUPS.items() for o in v[n.get(k, 0):] if k[1] in ('body', 'stock')], [o for k, v in GROUPS.items() for o in v[n.get(k, 0):] if k[1] == 'stock'])
+    def tame(s, c, objs, tail): # 스킨이 화면을 더 가리지 않게: 눈 가까이에 오는 뒤쪽은 조준선 아래로 내리고 옆으로 퍼진 것은 몸에 붙임
+        g = c.g; a, zs = (g.scope[0], g.scope[2]) if g.scope else (g.holo[0], g.holo[1]) if g.holo else (g.iron[0], g.iron[2]) if g.iron else {'revolver': (-1, 90.6), 'punk': (77, 83.4)}.get(g.kind) or (g.sights[0], g.sights[2]); sl = .11 if c.long else .15; gap = 5 if c.long else 4.5
+        get = lambda o: (lambda v: (o.data.vertices.foreach_get('co', v), v.reshape(-1, 3))[1])(np.empty(len(o.data.vertices) * 3, np.float32)); put = lambda o, v: (o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()), o.data.update()); lim = lambda y: zs - gap - sl * np.clip(a - y, 0, 400)
+        T = [get(o) for o in tail]; k = 1.0
+        if T:
+            V = np.concatenate(T); y1 = V[:, 1].max(); Q = V[V[:, 1] > y1 - 14]; A = np.array([0, y1, min(Q[:, 2].mean(), lim(y1) - 8)])
+            if not c.long: k = .78
+            while k > .56 and ((A + (V - A) * k)[:, 2] - lim((A + (V - A) * k)[:, 1])).max() > 3: k -= .04
+            for o, v in zip(tail, T): k < .999 and put(o, A + (v - A) * k)
+        for o in objs:
+            v = get(o); y = v[:, 1]; L = lim(y); w = 9.0; z = v[:, 2]; t = L - w; z2 = np.where((z > t) & (y < a + 40), t + w * np.tanh((z - t) / w), z); x = np.abs(v[:, 0]); x0 = np.interp(y, [a - 60, a + 40, a + 140], [24, 30, 60]) * (1.1 if g.big else 1) * s.slim; x2 = np.where(x > x0, x0 + 12 * np.tanh((x - x0) / 12), x) * np.sign(v[:, 0])
+            z2 = z2 - s.droop * np.clip(np.abs(x2) - 12, 0, 40) * np.clip((a + 30 - y) / 60, 0, 1) if s.droop else z2
+            if (np.abs(z2 - z) > .01).any() or (np.abs(x2 - v[:, 0]) > .01).any(): put(o, np.stack([x2, y, z2], 1))
+        print(f'   꼬리 {k:.2f}배' if k < .999 else '', end='')
     def hold(s, c, a, b, zb, hw): # 왼손이 감싸는 곳: 양 끝이 몸으로 스며드는 매끈한 손잡이
         zc = zb + 15.6; return [limb([(0, a - 24, zc + 5), (0, a - 4, zc + 1), (0, a + 14, zc), (0, (a + b) / 2, zc), (0, b - 14, zc), (0, b + 4, zc + 1), (0, b + 24, zc + 5)], [hw * .66, hw * .92, hw, hw * .97, hw, hw * .92, hw * .66], [10, 14.4, 15.6, 15.2, 15.6, 14.4, 10], s.palmm, sup(2.7, 24), 3)]
     def palm(s, g): y0, y1, zb, zt, hw = g.fg; return s.hold(s.c, g.hand - 46, g.hand + 50, zb, hw)
@@ -127,7 +142,7 @@ class Whole:
         if g.bipod:
             with Part('bipod', 'body'): add(s.bipod(g))
         with Part('root', 'barrel'): s.core and add(cyl(min(120, c.h - 40), c.e - 6, c.Z, s.corer, s.core, 20))
-        s.form(c)
+        s.cast(c)
         with Part('root', g.muz[3] if g.muz else 'muz'): add(s.bore(c.e, c.Z, 6.2 if not g.big else 7.4))
         if g.cover:
             with Part('cover', 'body'): y0, y1, zb, zt, hw = g.cover; add(limb([(0, y0, zb + 9), (0, y0 + 40, zb + 12), (0, y1 - 40, zb + 12), (0, y1, zb + 7)], [hw * .6, hw * .86, hw * .86, hw * .5], [8, 12, 12, 6], 'a', sup(2.7, 22), 5))
@@ -147,14 +162,14 @@ class Whole:
         c = s.c = Ctx(s, g); m = s.magof(g); y0, y1, zb, zt, hw = g.sl; z = g.Z; putmovers(g.id, out, ('cyl',))
         with Part('slide', 'body'): add(slab([(y0, zb), (y0 + 3, zt - 5), (y0 + 9, zt), (84, zt, 5), (104, z + 6), (104, zb)], hw * .92, 'f', 2, 0), cyl(80, (g.muz[0] if g.muz else y1) - 1, z, 7, 's', 18)); g.id == 'whisper' or g.muz or add(s.bore(y1 + 1.8, z, 5))
         with Part('root', 'body'): add(slab([(-37, 47), (-37, 43, 4), (-14, 35, 8), (2, 29, 4), (96, 29, 4), (116, 38, 6), (118, 47)], 11.4, 'f', 3, 0)); add(s.guard(g)); s.putgrip(g, 1, 32, False)
-        s.form(c); a, b, q = g.sights
+        s.cast(c); a, b, q = g.sights
         with Part('slide', 'ironr'): add(s.psight_r(a, zt, q))
         with Part('slide', 'irons'): add(s.psight_f(b, min(zt, max(c.top(b, 6), z)), q))
         if g.muz:
             with Part('root' if g.muz[3] == 'sup' else 'slide', g.muz[3]): add(cyl(g.muz[0] - 4, g.muz[1] - 3, z, 7, 's', 18)); add(s.bore(g.muz[1], z, 5))
         s.putmag(g, m)
     def b_revolver(s, g, out):
-        c = s.c = Ctx(s, g); putmovers(g.id, out, ()); z = g.Z; a, b, r = g.bar; s.form(c); carve((-60, 15.2, 38.8), (60, 83.6, 81.4), keys=BODY)
+        c = s.c = Ctx(s, g); putmovers(g.id, out, ()); z = g.Z; a, b, r = g.bar; s.cast(c); carve((-60, 15.2, 38.8), (60, 83.6, 81.4), keys=BODY)
         with Part('root', 'body'):
             F = [slab([(-30, 38, 5), (-30, 54, 6), (-20, 68, 8), (-6, 80, 4), (4, 86, 3), (98, 86.6), (98, 30), (0, 30), (-18, 30, 8)], 12.6, 'f', 3, 0)]; cut(F[0], box(-40, 40, 15.2, 83.6, 38.8, 81.4, 'f')); add(F); carve((-4.4, -60, 69), (4.4, 0, 100), keys=BODY); add(s.guard(g)); s.putgrip(g, 0, 33, False, hw=15.6)
         with Part('root', 'barrel'): add(cyl(a - 4, b - 1, z, r, 's')); add(s.bore(b, z, 6))
@@ -165,7 +180,7 @@ class Whole:
         with Part('barrels', 'body'):
             for q in (-1, 1): add(cyl(84, 249, z, 8.5, 's', 28, q * X)); add(s.bore(250, z, 6.6, q * X))
             add(slab([(79, 30, 3), (92, 28), (112, 40), (112, 52), (79, 52)], 6.8, 'f', 1.2))
-        s.form(c)
+        s.cast(c)
         with Part('root', 'body'): add(slab([(-33, 38, 5), (-32, 50, 6), (-6, 56, 10), (24, 62, 14), (50, 76, 10), (82.4, 79), (82.4, 29, 4), (-10, 29, 8)], 13.6, 'f', 3, 0)); carve((-60, -80, 55), (60, 22, 200), keys=BODY, mk=lambda: prism([(-90, 53), (-30, 55), (10, 58), (30, 65), (52, 76), (60, 80.5), (60, 200), (-90, 200)], -60, 60, 'k', 'x')); add(s.guard(g)); s.putgrip(g, 0, 32, False)
         with Part('root', 'ironr'): add(s.psight_r(77, 77.6, 83.4))
         with Part('barrels', 'irons'): add(s.psight_f(234, max(z + 7, min(77.4, c.top(234, 6))), 83.4))

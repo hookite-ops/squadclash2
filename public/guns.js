@@ -8,7 +8,7 @@ import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js
 import { WEAPONS, SKINS } from './shared.js';
 import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, flat, MOUNT, SKIN_MOUNT, mountOf } from './attach.js';
 import { shrink } from './props.js';
-import { patchPlume, patchSea, patchSkin, formMat, T, PULSE, SKDEF } from './skinfx.js';
+import { patchPlume, patchSea, patchSkin, formMat, markForm, T, PULSE, SKDEF } from './skinfx.js';
 import { loadKits, fitKit, hasKit, kitsReady } from './kits.js';
 
 // 모델마다 잰 값 (총 뼈 'root' 기준, x 오른쪽 · y 총구 방향 · z 위): 오른손·왼손 손바닥, 총구, 조준점(가늠쇠·도트·조준경 렌즈), 크기
@@ -132,13 +132,19 @@ const skinFile = (key) => key.replace(/^(desert|forest|urban)_/, 'camo_');
 const SKM = {}, SKM_P = {};
 export function skinModelId(si, vmId) { const t = SKIN_MODELS[SKINS[si] && SKINS[si].id]; return (t && t[vmId]) || null; }
 export const skinModelReady = (key) => !!SKM[key];
+function settle(scene, form, knife) { // 압축이 부품마다 옮겨 둔 자리를 꼭짓점에 되돌려 넣어 모두 무기 기준 좌표로 맞춤 → 색과 무늬가 부품 경계에서 끊기지 않음
+  const L = [], one = new THREE.Quaternion(), still = (o) => Math.abs(o.quaternion.dot(one)) > 0.9999, tops = new Set();
+  for (const o of form) { let t = o; while (t.parent && t.parent !== scene) t = t.parent; const off = o === t ? o.position.clone() : o.position.clone().add(t.position), ok = still(o) && still(t) && (o === t || o.parent === t); L.push({ geo: o.geometry, mag: (t.userData || {}).bone === 'mag', off: ok ? null : off }); if (ok && o.geometry.attributes.position.array instanceof Float32Array) { o.geometry.translate(off.x, off.y, off.z); o.position.set(0, 0, 0); tops.add(t); } else L[L.length - 1].off = off; }
+  for (const t of tops) if (!form.includes(t)) { for (const c of t.children) if (!form.includes(c)) c.position.add(t.position); t.position.set(0, 0, 0); }
+  markForm(L, knife);
+}
 export function loadSkinModel(key) {
   if (SKM[key]) return Promise.resolve(SKM[key]);
   if (SKM_P[key]) return SKM_P[key];
   SKM_P[key] = loader.loadAsync(`assets/skins/${skinFile(key)}.glb`).then(async (g) => {
-    const nodes = [], fam = key.split('_')[0]; for (const q of g.scene.children) if (!q.isMesh && q.scale.x !== 1 && q.children.length && q.children.every((c) => c.isMesh)) { for (const c of q.children) { c.position.multiply(q.scale); c.scale.multiply(q.scale); } q.scale.set(1, 1, 1); } /* 조각이 여럿인 부품은 묶음이 가진 크기를 조각으로 내려서 풂 */
-    g.scene.traverse((o) => { if (!o.isMesh) return; flat(o); if (o.material.name === 'form') { const q = o.geometry; q.setAttribute('fdat', q.attributes.color); q.deleteAttribute('color'); o.material = formMat(fam); } });
-    if (g.scene.userData.mount && !SKIN_MOUNT[key]) SKIN_MOUNT[key] = g.scene.userData.mount;
+    const nodes = [], form = [], fam = key.split('_')[0]; for (const q of g.scene.children) if (!q.isMesh && q.scale.x !== 1 && q.children.length && q.children.every((c) => c.isMesh)) { for (const c of q.children) { c.position.multiply(q.scale); c.scale.multiply(q.scale); } q.scale.set(1, 1, 1); } /* 조각이 여럿인 부품은 묶음이 가진 크기를 조각으로 내려서 풂 */
+    g.scene.traverse((o) => { if (!o.isMesh) return; flat(o); if (o.material.name === 'form') { const q = o.geometry; q.setAttribute('fdat', q.attributes.color); q.deleteAttribute('color'); o.material = formMat(fam); form.push(o); } }); if (form.length) settle(g.scene, form, key.endsWith('_razor'));
+    if (g.scene.userData.mount && !SKIN_MOUNT[key]) SKIN_MOUNT[key] = { whole: fam !== 'camo', ...g.scene.userData.mount }; // 위장 스킨 말고는 모두 통짜 모양이라 총구·개머리판 부착물을 달아도 모습을 지킴
     g.scene.updateMatrixWorld(true);
     for (const o0 of [...g.scene.children]) {
       o0.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; } });

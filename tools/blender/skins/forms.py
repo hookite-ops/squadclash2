@@ -67,7 +67,7 @@ def pair(pts, x0, x1, mat='a', ch=1.6, r=1.2, ch0=0, holes=()):
 def mir(*os): return [q for o in flat(os) for q in (o, xf(dup(o), MIR))]
 def facets(st, seed=1, n=9, j=.13, mat='x', cap=.5):
     """깎인 돌·얼음 덩어리. st = [(y, x, z, 반폭, 반높이)]"""
-    rng = np.random.default_rng(seed); R = []; a0 = np.sort((np.arange(n) + rng.uniform(-.22, .22, n)) * 2 * math.pi / n)
+    rng = np.random.default_rng(abs(int(seed))); R = []; a0 = np.sort((np.arange(n) + rng.uniform(-.22, .22, n)) * 2 * math.pi / n)
     S_ = list(st); S_ = [(S_[0][0] - cap, *S_[0][1:3], S_[0][3] * .55, S_[0][4] * .55)] + S_ + [(S_[-1][0] + cap, *S_[-1][1:3], S_[-1][3] * .55, S_[-1][4] * .55)] if cap else S_
     for i, (y, x, z, w, h) in enumerate(S_): r = 1 + rng.uniform(-j, j * .6, n); a = a0 + rng.uniform(-.10, .10, n); f = lambda v: math.copysign(abs(v) ** .8, v); R.append([(x + w * r[q] * f(math.cos(a[q])), y + (0 if i in (0, len(S_) - 1) else rng.uniform(-3, 3)), z + h * r[q] * f(math.sin(a[q]))) for q in range(n)])
     o = loft(R, mat, 'facets'); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=b.faces, quad_method='SHORT_EDGE'); b.to_mesh(o.data); b.free(); o.data.update(); return o
