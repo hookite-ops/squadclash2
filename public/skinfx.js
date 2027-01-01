@@ -137,9 +137,9 @@ skinMain(diffuseColor.rgb, skM, skR, skE, skO); diffuseColor.rgb = gC;`)
 
 // 조각한 깃털 스킨(불사조): 구운 색은 그대로, 비스듬히 보면 금빛 → 분홍빛으로 어른거리는 깃 윤기
 export function patchPlume(m) {
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .58), roughnessFactor, metalnessFactor);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor = mix(max(roughnessFactor, .58), roughnessFactor, metalnessFactor);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = mix(.12, material.specularF90, metalnessFactor);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float a = clamp(dot(normal, normalize(vViewPosition)), 0., 1.), k = (1. - metalnessFactor) * smoothstep(.02, .3, max(diffuseColor.r, diffuseColor.g));
-totalEmissiveRadiance += k * (mix(vec3(1., .5, .07), vec3(1., .09, .2), smoothstep(.1, .55, a)) * pow(1. - a, 2.2) * .34 + diffuseColor.rgb * .05); }`); };
+totalEmissiveRadiance += k * (mix(vec3(1., .5, .07), vec3(1., .09, .2), smoothstep(.1, .55, a)) * pow(1. - a, 2.2) * smoothstep(.02, .3, a) * .42 + diffuseColor.rgb * .05); }`); };
   m.customProgramCacheKey = () => 'sc2plume'; return m;
 }
 
