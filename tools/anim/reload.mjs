@@ -1,21 +1,8 @@
-// 탄창 총 14종의 장전 · 빈 장전 동작. 총은 살짝 기울여 탄창 구멍을 보여 주고, 왼손이 탄창 몸통을 쥐어 빼고 → 새 탄창을 구멍에 맞춰 대고 → 탁 밀어 넣음
+// 탄창 총 14종의 장전 · 빈 장전. 무기마다 그 종류의 장전이 가장 좋은 게임을 정해, 영상에서 잰 총구 자리·총열 기울기(ref.json, 60fps 프레임)를 우리 총이 화면에서 그대로 지나가게 하고(aim.mjs)
+// 손·탄창·노리쇠가 움직이는 프레임도 그 영상에 맞춤(scores.mjs). 게임 수치인 장전 시간은 그대로 두고 프레임을 그 길이에 맞게 늘이거나 줄임
 // GT=<gltf-transform 폴더> node tools/anim/reload.mjs [총 이름 …]   → public/assets/vm/<총>.glb 와 휴대폰용 m/vm/<총>.glb 안의 Reload · ReloadEmpty 를 바꿔 넣음
-import { loadRig, Clip, patch, rot, V, Q, mj } from './rig.mjs'; import { OPEN, WIDE, LOOSE, FLAT, FIST } from './act.mjs'; import { fit, chain, jointsOf, tubes } from './hand.mjs';
-const add = (g, d) => Object.fromEntries(Object.entries(g).map(([f, a]) => [f, a.map((x, i) => x + ((d[f] || d.all || [])[i] || 0))])), D = Math.PI / 180;
-
-// T: 쏠 수 있게 되는 순간(초, shared.js 의 reload) · k: 탄창 바꾸는 빠르기 배수 [장전, 빈 장전] · hold: 탄창 쥐는 법(side 옆을 감쌈 · cup 밑을 받침 · base 손잡이 속 탄창을 손바닥으로 밀어 올림)
-// way: 빈 장전에서 탄을 물리는 방법 · p r: 총을 드는 자리와 기울기 · well: 구멍 입구까지 길이 · heavy: 무거울수록 느리게 따라옴
-const RIF = { T: 2.5, k: [1, 1], way: 'catch', hold: 'side', p: [-0.045, -0.005, 0.062], r: [20, 11, 40], well: 0.042, heavy: 1 };
-const PIS = { T: 1.75, k: [1, 1], way: 'slide', hold: 'base', p: [-0.030, 0.065, 0.088], r: [16, 12, 52], well: 0.098, heavy: 0.8 };
-const LMG = { ...RIF, hold: 'cup', way: 'pull', p: [-0.050, 0.01, 0.070], r: [20, 11, 36], heavy: 1.35 };
-export const GUNS = {
-  titan: RIF, nightfall: RIF, sentinel: RIF, hail: { ...RIF, well: 0.050 },
-  falcon: { ...RIF, way: 'right', heavy: 1.1, k: [1, 0.9] }, rail: { ...RIF, T: 3.7, way: 'right', heavy: 1.35, k: [1.42, 1.5] },
-  mist: { ...RIF, T: 2.25, k: [0.92, 0.92], way: 'catch', heavy: 0.9, p: [-0.035, 0, 0.058] },
-  wasp: { ...PIS, T: 2.25, k: [1.36, 1.2], way: 'catch', p: [-0.030, 0.045, 0.098], r: [18, 11, 52], well: 0.100, heavy: 0.9 },
-  tempest: { ...LMG, T: 2.2, k: [0.88, 0.9], heavy: 1.1 }, storm: { ...LMG, T: 3.25, k: [1.28, 1.24] }, blitz: { ...LMG, T: 5, k: [1.62, 1.62], rack: true, heavy: 1.5 },
-  hx9: PIS, whisper: { ...PIS, T: 1.5, k: [0.88, 0.88] }, swarm: { ...PIS, T: 1.5, k: [0.88, 0.88] },
-};
+import fs from 'fs'; import { loadRig, Clip, patch, rot, track, V, Q, mj } from './rig.mjs'; import { OPEN, WIDE, LOOSE, FLAT, FIST } from './act.mjs'; import { fit, chain, jointsOf, tubes } from './hand.mjs'; import { eye } from './aim.mjs'; import { GUNS } from './scores.mjs';
+const add = (g, d) => Object.fromEntries(Object.entries(g).map(([f, a]) => [f, a.map((x, i) => x + ((d[f] || d.all || [])[i] || 0))])), D = Math.PI / 180, REF = JSON.parse(fs.readFileSync(new URL('./ref.json', import.meta.url)));
 
 // ── 손가락이 물건에 닿을 때까지 굽히기 (손 기준 상자) ──
 function grasp(R, s, box, o = {}) { // box: { inv(p)→상자 좌표, lo, hi }
@@ -33,7 +20,7 @@ function magBox(R) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const n of R.
 
 // 탄창을 쥔 손: 탄창 뼈 기준 손목 자리 · 손가락. at: 손바닥이 닿는 점(탄창 좌표: x 옆 · y 아래로 · z 앞) · [앞으로, 손바닥, 새끼쪽] 손 안의 그 점
 function holdOf(R, B, way) {
-  const m = R.part.mag, mi = m.q.clone().invert(), mid = (B.lo[2] + B.hi[2]) / 2, c = { side: { f: [0.10, 0.86, 0.50], n: [0.96, -0.10, 0.0], at: [B.lo[0], Math.max(B.hi[1] - 0.045, 0.062), mid - 0.004], in: [0.068, 0.017, 0.002] },
+  const m = R.part.mag, mi = m.q.clone().invert(), mid = (B.lo[2] + B.hi[2]) / 2, c = { side: { f: [0.10, 0.86, 0.50], n: [0.96, -0.10, 0.0], at: [B.lo[0], B.hi[1] - 0.026, mid - 0.004], in: [0.066, 0.017, 0.002] },
     cup: { f: [0.60, 0.78, 0.16], n: [0.42, -0.12, 0.90], at: [B.lo[0] * 0.35, B.hi[1] - 0.002, mid - 0.006], in: [0.064, 0.018, 0.006] }, base: { f: [0.22, 0.95, 0.12], n: [0.10, -0.2, 0.97], at: [0, B.hi[1], mid], in: [0.060, 0.018, -0.004] } }[way];
   const hq = R.handQ('l', c.f, c.n), P = R.fing.l, wp = V(...c.at).applyQuaternion(m.q).add(m.p).sub(V(0, c.in[0], 0).addScaledVector(P.palm, c.in[1]).addScaledVector(P.side, c.in[2]).applyQuaternion(hq));
   const h = { p: wp.clone().sub(m.p).applyQuaternion(mi), q: mi.clone().multiply(hq) }; // 탄창 → 손
@@ -51,78 +38,83 @@ function handleOf(R) { const L = []; let mn = 9; for (const n of R.doc.getRoot()
 function boltCycle(R) { const N = R.N, r = N.root, S = [], dur = R.clips.Fire.dur, rest = R.hand.r; for (let t = 0; t <= dur + 1e-6; t += 1 / 60) { R.set('Fire', t); const q = r.getWorldQuaternion(Q()).invert(), w = N.r_hand.getWorldPosition(V()); S.push({ t, p: r.worldToLocal(w), q: q.multiply(N.r_hand.getWorldQuaternion(Q())), bp: N.bolt.position.clone(), bq: N.bolt.quaternion.clone() }); } R.set('Idle', 0);
   const b0 = R.part.bolt, mv = S.filter((s) => s.p.distanceTo(rest.p) > 0.006), bm = S.filter((s) => s.t > mv[0].t && (s.bp.distanceTo(b0.p) > 1e-3 || s.bq.angleTo(b0.q) > 0.02)), a = mv[0].t, z = mv[mv.length - 1].t, sh = []; for (let t = a - 0.05; t <= z + 0.08; t += 0.05) sh.push([t, R.shape('r', 'Fire', t)]); return { a, z, S: S.filter((s) => s.t >= a - 0.05 && s.t <= z + 0.05), sh, bolt: bm, b0: bm[0].t, b1: bm[bm.length - 1].t }; }
 
-function make(R, id, cfg, empty) {
-  const B = magBox(R), h = R.H || (R.H = holdOf(R, B, cfg.hold)), gl = R.grip.l, gr = R.grip.r, SQ = add(gl, { all: [6, 7, 4, 0] }), OFF = { ...gr, index: [12, 24, 13, 0] }, SQR = add(gr, { middle: [6, 7, 4, 0], ring: [7, 8, 4, 0], pinky: [8, 8, 5, 0] }), BACK = { ...OPEN, thumb: [44, 12, 18, 48] };
-  const k = cfg.k[+empty], T = cfg.T, end = T + 0.3, UP = cfg.p, RR = cfg.r, gripMag = cfg.hold === 'base', cup = cfg.hold === 'cup', two = id === 'hx9' || id === 'swarm' || id === 'whisper', free = (empty && !cfg.rack) || gripMag, mz = (dx = 0, dy = 0, dz = 0) => [UP[0] + dx, UP[1] + dy, UP[2] + dz], mr = (a = 0, b = 0, c = 0) => [RR[0] + a, RR[1] + b, RR[2] + c];
-  const ax = V(0, 1, 0).applyQuaternion(R.part.mag.q), M = (d, x = 0, y = 0, z = 0) => [ax.x * d + x, ax.y * d + y, ax.z * d + z]; // 탄창이 빠지는 쪽으로 d 만큼
-  // 박자: off 손 뗌 · grip 탄창 쥠 · click 멈치 · out 다 뽑음 · pouch 새 탄창 · al 구멍에 댐 · seat 끼움 · slap 바닥을 침 · act 노리쇠 · fore 다시 쥠
-  const b = gripMag ? { off: 0.04, click: 0.17, pouch: 0.42, al: empty ? 0.68 : 0.72, seat: empty ? 0.88 : 0.95, act: 1.34, fore: empty ? 1.20 : 1.30 } : free ? { off: 0.05, click: 0.22, pouch: 0.5, al: 0.92, seat: 1.14, act: 1.52, fore: 2.12 } : { off: 0.09, grip: 0.35, click: 0.43, out: 0.60, pouch: 0.86, al: 1.20, seat: 1.43, slap: 1.69, fore: 2.22 }; for (const q in b) b[q] *= k;
-  const way = empty ? cfg.way : cfg.rack ? 'pull' : 'slapmag', op = !(way === 'slide' || way === 'right'), C = way === 'right' && boltCycle(R), slap = !free;
-  if (empty && way === 'right') { b.fore = b.seat + 0.42 * k; b.act = T - 0.03 - (C.z - C.a); } if (op && gripMag && empty) { b.act = b.seat + 0.42; b.fore = b.act + 0.45; } if (cfg.rack) { b.act = b.slap + 0.78; b.fore = b.act + 0.92; }
-  if (empty && way === 'pull' && !cfg.rack) { b.act = b.seat + 0.62 * k; b.fore = Math.min(b.act + 0.58 * k, T - 0.16); }
-  const c = new Clip(R, empty ? 'ReloadEmpty' : 'Reload', end, { ready: T, hz: [6, 6, 6.4, 5.6, 5.4, 5.2].map((x) => x / cfg.heavy ** 0.5), z: 0.62, hold: h, ev: [] }), up = (...e) => c.ev.push(...e), F = (t, s, o) => c.fingers('l', t, s, o);
-  const push = 1 / cfg.heavy ** 0.6;
-  // ── 총: 아주 살짝 반대로 → 들어 올리며 탄창 구멍이 보이게 기울임 ──
-  c.gun(0, [0, 0, 0], [0, 0, 0]).gun(0.06 * k, [0.003, -0.006, -0.010], [-3, -1, -5]);
-  if (!free) c.gun(0.34 * k, mz(0, 0, 0.004), mr(2, 0, 3)).gun(b.click, mz(0.002, 0, 0.006), mr(3, 0, 1)).gun(b.out, mz(-0.002, 0.004, -0.010), mr(-4, 1, 3)).gun(b.out + 0.14 * k, mz(0.006, 0, 0.010), mr(5, -2, -6)).gun(b.pouch + 0.06 * k, mz(-0.016, -0.006, 0.016), mr(7, 4, 13)).kick(b.click + 0.04, [0, 0, -0.16 * push], [-30 * push, 6, 26 * push]);
-  else if (gripMag) c.gun(b.click - 0.01, mz(0.010, 0, 0.004), mr(8, -4, 14)).gun(b.click + 0.10, mz(-0.004, 0, 0.002), mr(0, 2, -5)).gun(b.pouch + 0.04, mz(0.002, -0.002, 0.006), mr(4, 2, 6)).kick(b.click, [0.04, 0, 0.12], [26, -8, -70]);
-  else c.gun(0.20 * k, mz(0.012, -0.004, 0.004), mr(8, -4, 16)).gun(0.30 * k, mz(-0.006, 0, 0.004), mr(1, 2, -6)).gun(b.pouch + 0.06 * k, mz(-0.010, -0.004, 0.010), mr(5, 3, 8)).kick(b.click, [0.05 * push, 0, 0.1 * push], [20 * push, -10, -90 * push]);
-  c.gun(b.al, mz(0, 0, -0.002), mr(0, 1, 2)).gun(b.seat - 0.07 * k, mz(-0.002, 0.002, -0.010), mr(-4, 1, 4)).gun(b.seat + 0.05, mz(0, 0, 0.014), mr(4, 0, 0)).kick(b.al, [0.02, 0, 0.05], [8, -6, -14]).kick(b.seat, [0, 0.02, 0.36 * push], [68 * push, -10, -46 * push]);
-  // ── 왼손: 낡은 탄창 ──
-  F(0, gl); F(b.off - 0.03, gl); F(b.off + 0.1, OPEN, { lead: 'index' }); c.hand('l', 0, { stop: true }).hand('l', b.off, { p: [0, 0, -0.003], stop: true });
-  const PO = { sp: 'air', mag: [0, 0, 0], at: two ? [-0.165, 0.02, -0.20] : gripMag ? [-0.190, 0.02, -0.215] : [-0.200, 0.05, -0.215], mr: two ? [6, 14, 20] : [-10, 22, 24] };
-  if (!free) { c.hand('l', b.grip - 0.14 * k, { mag: cup ? [-0.045, 0.01, -0.050] : [-0.060, 0.02, -0.012], mr: [0, 0, 8] }).hand('l', b.grip, { mag: [0, 0, 0], stop: true }).hand('l', b.click, { mag: [0, 0, 0], stop: true, k: 'in' }).hand('l', b.out, { mag: M(0.125, -0.004, 0.012), mr: [-9, 0, 4] }).hand('l', b.out + 0.15 * k, { sp: 'air', mag: [0, 0, 0], at: [-0.190, 0.095, -0.150], mr: [-26, 14, 34] }); F(b.grip - 0.07, h.op); F(b.grip + 0.01, h.sh, { lead: 'thumb', lag: 0.6 }); }
-  else { const post = ['storm', 'tempest', 'blitz', 'mist'].includes(id); if (!two && !gripMag && !post) c.hand('l', b.off + 0.17 * k, { p: [-0.075, -0.06, -0.085], r: [-10, 18, 10] }); else c.hand('l', b.off + 0.17 * k, { sp: 'air', at: two ? [-0.105, 0.075, -0.155] : [-0.125, 0.130, -0.160], f: [0.42, 0.80, 0.42], n: [0.72, -0.52, 0.46] }); F(b.off + 0.24 * k, LOOSE); }
-  c.hand('l', b.pouch, PO); F(b.pouch - 0.02, h.sh);
-  // ── 새 탄창: 아래에서 둥글게 올라와 구멍에 비스듬히 대고 → 세우며 맞추고 → 밀어 넣음 ──
-  const W = cfg.well;
-  c.hand('l', b.al - 0.15 * k, { mag: gripMag ? M(W + 0.060, -0.045, -0.02) : M(W + 0.108, -0.055, -0.028), mr: gripMag ? [14, 8, -12] : [16, 10, -10] }).hand('l', b.al, { mag: M(W + 0.008, -0.003, -0.006), mr: gripMag ? [7, 2, -5] : [9, 1, -4] });
-  c.hand('l', b.seat - 0.085 * k, { mag: M(gripMag ? W * 0.52 : W - 0.006, 0, gripMag ? 0 : -0.002), mr: gripMag ? [0, 0, 0] : [2.5, 0, -1], k: 'in', stop: !gripMag }).hand('l', b.seat, { mag: [0, 0, 0], stop: true }).hand('l', b.seat + 0.07, { mag: [0, 0, 0], stop: true });
-  if (gripMag) { F(b.seat - 0.13 * k, h.sh); F(b.seat - 0.03, FLAT, { lead: 'pinky', lag: 0.5 }); F(b.seat + 0.06, FLAT); } else F(b.seat + 0.05, h.sh);
-  up([b.click, 'click'], [b.click + 0.05, 'slide'], [b.al, 'click'], [b.seat, 'clunk']); const base = V(0, (B.lo[2] + B.hi[2]) / 2 - 0.004 + R.part.mag.p.y, R.part.mag.p.z - B.hi[1]).toArray(); let last = b.seat;
-  if (slap) { // 손바닥으로 탄창 바닥을 쳐서 확인
-    const S = (d) => touch(R, [base[0], base[1], base[2] - d], [0.34, 0.86, 0.1], [0.05, -0.10, 1]); last = b.slap;
-    c.hand('l', b.slap - 0.075 * k, { ...S(0.042), k: 'in' }).hand('l', b.slap, { ...S(0), stop: true }).hand('l', b.slap + 0.05, { ...S(0.002), stop: true }); F(b.seat + 0.13, FLAT, { lead: 'pinky', lag: 0.6 }); F(b.slap + 0.05, FLAT); up([b.slap, 'clunk']);
-    c.gun(b.slap - 0.05, mz(0, 0, -0.002), mr(-1, 0, 1)).gun(b.slap + 0.05, mz(0, 0, 0.012), mr(3, 0, -2)).kick(b.slap, [0, 0.02, 0.28 * push], [56 * push, 6, -36 * push]);
+// 손으로 잡아 당기는 모양
+const HOOK = { thumb: [54, 28, 36, 16], index: [22, 46, 30, -2], middle: [26, 50, 32, 0], ring: [34, 54, 32, 2], pinky: [40, 54, 32, 5] }, OVER = { thumb: [58, 20, 24, 40], index: [44, 42, 26, -3], middle: [46, 46, 28, 0], ring: [50, 50, 30, 2], pinky: [54, 52, 30, 5] };
+const BACK = { ...OPEN, thumb: [44, 12, 18, 48] }, lin = (K, f) => { if (!K) return 0; if (!Array.isArray(K)) return K; return track(K.map(([t, ...v]) => ({ t, v })), K[0].length - 1)(f); };
+
+// 악보 한 장을 동작으로: 모든 시각은 기준 영상의 프레임 번호
+class Play {
+  constructor(R, id, cfg, empty) {
+    const name = empty ? 'ReloadEmpty' : 'Reload', o = cfg[name], T = cfg.T, end = T + 0.3, B = magBox(R); Object.assign(this, { R, id, cfg, o, T, end, B, empty, W: cfg.well, old: [], tn: 0, gone: 0 }); this.h = R.H || (R.H = holdOf(R, B, cfg.hold)); this.ax = V(0, 1, 0).applyQuaternion(R.part.mag.q); this.ps = 1 / (cfg.heavy || 1) ** 0.6;
+    this.map = o.map || [[o.f0, 0], [o.fz, T + (o.late ?? 0.04)]]; const hv = (cfg.heavy || 1) ** 0.5, c = (this.c = new Clip(R, name, end, { ready: T, hz: [9, 9, 9, 8.5, 8, 7.5].map((x) => x / hv), z: 0.74, hold: this.h, ev: [] })); this.E = eye(R);
+    this.gl = R.grip.l; this.gr = R.grip.r; this.SQ = add(this.gl, { all: [6, 7, 4, 0] }); this.OFF = { ...this.gr, index: [12, 24, 13, 0] }; this.SQR = add(this.gr, { middle: [6, 7, 4, 0], ring: [7, 8, 4, 0], pinky: [8, 8, 5, 0] });
+    // ── 총: 기준 영상의 총구 길 ──
+    const K = o.key || REF[o.ref || id][name], lead = 0.026 * hv; let x; c.gun(0, [0, 0, 0], [0, 0, 0]);
+    for (const [f, dx, dy, a] of K) { if (f <= o.f0 || f >= o.fz || this.t(f) - lead < 0.02) continue; const g = (o.gain || 1) * (dy > 0 ? cfg.rise ?? 1.25 : 1), roll = lin(o.roll, f)[0] ?? 0, show = (o.show ?? cfg.show ?? 0.05) * Math.min(1, Math.abs(roll) / 22), y = o.yaw ? lin(o.yaw, f)[0] : 0, up = Math.min(1, Math.max(0, (dy + show) / 0.14)), L = o.lift || cfg.lift || [0, 0.085, 0.03], p = o.p ? lin(o.p, f) : L.map((v) => v * up); if (o.cut && f > o.cut) break; const sh = o.shift ? lin(o.shift, f) : [0, 0], an = o.noA || a < 27 || a > 68 ? null : a; x = this.E.solve({ d: [sh[0] + (dx - (a == null && o.dxa ? 0 : o.dx || 0)) * (o.gx || o.gain || 1), sh[1] + dy * g + show], a: an, x: o.pitch ? lin(o.pitch, f)[0] : null, wa: o.wa, wn: o.wn, roll, p, y }, x); c.gun(this.t(f) - lead, x.slice(0, 3), [x[3], x[4], roll]); }
+    for (const k of o.more || []) c.gun(...k);
+    if (!o.more) c.gun(this.t(o.fz), [0, 0, 0], [0, 0, 0]); else c.gun(T, [0, 0, 0], [0.2, 0, 0]); c.gun(end, [0, 0, 0], [0, 0, 0]);
+    c.hand('l', 0, { stop: true }); this.F(o.f0, this.gl); c.cam(0, [0, 0, 0]).cam(0.36, [-0.5, 0.5, -0.9]);
   }
+  t(f) { const M = this.map; let i = 0; while (i < M.length - 2 && M[i + 1][0] <= f) i++; const [a, s] = M[i], [b, e] = M[i + 1]; return Math.max(0, s + ((f - a) / (b - a)) * (e - s)); }
+  F(f, sh, o) { this.c.fingers('l', this.t(f), sh, o); return this; } Ft(t, sh, o) { this.c.fingers('l', t, sh, o); return this; }
+  ev(...e) { for (const [f, s, d = 0] of e) this.c.ev.push([this.t(f) + d, s]); return this; } kick(f, p, r) { const k = this.ps; this.c.kick(this.t(f), p.map((x) => x * k), r.map((x) => x * k)); return this; }
+  M(d, x = 0, y = 0, z = 0) { const a = this.ax; return [a.x * d + x, a.y * d + y, a.z * d + z]; } // 탄창이 빠지는 쪽으로 d
+  lead(t, g) { const H = this.c.H.l, a = H.length ? Math.max(...H.map((k) => k.t)) : 0; return Math.max(t - g, (a + t) / 2); } // 다가가는 자리는 앞 동작이 끝난 때와 닿는 때의 가운데보다 이르지 않게
+  // 손이 총을 떠남
+  off(f, sh = OPEN) { const t = this.t(f); this.c.hand('l', t, { p: [0, 0, -0.003], stop: true }); this.Ft(Math.max(0.01, t - 0.03), this.gl); this.Ft(t + 0.1, sh, { lead: 'index' }); return this; }
+  air(f, x, y, d, o = {}) { this.c.hand('l', this.t(f), { sp: 'air', at: this.E.air(x, y, d), f: o.f || [0.42, 0.80, 0.42], n: o.n || [0.72, -0.52, 0.46], stop: o.stop, soft: 1 }); if (o.sh) this.F(f, o.sh); return this; } // 빈손: 화면의 자리
+  near(f, p, r) { const t = this.t(f), a = Math.max(...this.c.H.l.map((k) => k.t)); if (t - a < 0.09) return this; this.c.hand('l', t, { p, r, soft: 1 }); return this; } // 총에서 조금 떨어져 따라감
+  // 헌 탄창
+  grab(f, o = {}) { const t = this.t(f), cup = this.cfg.hold === 'cup'; this.c.hand('l', this.lead(t, 0.13), { mag: o.from || (cup ? [-0.045, 0.01, -0.050] : [-0.060, 0.02, -0.012]), mr: [0, 0, 8] }).hand('l', t, { mag: [0, 0, 0], stop: true }); this.Ft(t - 0.07, this.h.op); this.Ft(t + 0.01, this.h.sh, { lead: 'thumb', lag: 0.6 }); return this; }
+  pull(f0, f1, v, mr = [-9, 0, 4], o = {}) { const t = this.t(f0); this.c.hand('l', t, { mag: [0, 0, 0], stop: true, k: 'in' }).hand('l', this.t(f1), { mag: this.M(...v), mr, ...o }); this.old.push({ t, hand: 1 }); this.click = t; this.ev([f0, 'click'], [f0, 'slide', 0.05]).kick(f0, [0, 0, -0.14], [-26, 6, 22]); return this; }
+  take(f) { this.old.push({ t: this.t(f), hand: 1 }); return this; } // 헌 탄창도 같은 손에 쥠
+  toss(f, v, w, sh = WIDE) { const t = this.t(f); this.old.push({ t, fly: { v, w } }); this.gone = t + 0.75; this.Ft(t - 0.02, this.h.op, { lag: 0.3 }); if (sh) this.Ft(t + 0.07, sh, { lag: 0.4 }); return this; } // 손에서 던짐
+  drop(f, o = {}) { const t = this.t(f); this.click = t; this.old.push({ t, fn: dropped(this.R, t, { dn: this.W + 0.02, slide: o.slide ?? 0.09, v: o.v || [-0.35, 0.03, 0], w: o.w || [-120, 60, 220] }) }); this.gone = t + 0.75; this.ev([f, 'click'], [f, 'slide', 0.05]).kick(f, [0.03, 0, 0.1], [22, -6, -50]); return this; } // 멈치를 눌러 저절로 떨어뜨림
+  flick(f, v, w) { const t = this.t(f); this.click = t; this.old.push({ t, fly: { v, w } }); this.gone = t + 0.7; this.ev([f, 'click'], [f, 'slide', 0.03]).kick(f, [0.02, 0, 0.06], [10, 0, -30]); return this; } // 총을 채서 탄창을 날려 보냄
+  hold(f) { return this.by(f, [0, 0, 0], [0, 0, 0], { stop: true }); }
+  pat(f, o = {}) { const t = this.t(f), R = this.R, P = (R.part.cover || R.part.bolt).p, S = (d, x = 0) => touch(R, [-0.006 + x, (o.y ?? P.y + 0.03), (o.z ?? 0.088) + d], o.f || [0.70, 0.62, 0.34], o.n || [0.30, 0.16, -0.94], [0.072, 0.019, 0]); this.c.hand('l', this.lead(t, 0.11), { ...S(0.050, -0.03), k: 'in' }).hand('l', t, { ...S(0), stop: true }).hand('l', t + 0.06, { ...S(0.001), stop: true }).hand('l', t + 0.18, S(0.015, -0.09)); this.Ft(t - 0.14, FLAT, { lag: 0.6 }); this.Ft(t + 0.05, FLAT); this.Ft(t + 0.2, LOOSE); this.c.ev.push([t, 'clunk']); this.kick(f, [0, 0, -0.26], [-52, 4, -10]); this.c.camKick(t, [-9, 0, 4]); return this; } // 위에서 손바닥으로 침
+  clk(f) { this.click = this.t(f); this.ev([f, 'click'], [f, 'slide', 0.05]).kick(f, [0, 0, -0.12], [-24, 6, 20]); return this; }
+  leave(f) { this.gone = this.t(f); return this; } // 헌 탄창이 화면에서 사라진 때
+  // 새 탄창
+  nu(f, x, y, d, mr = [-10, 22, 24], o = {}) { const t = this.t(f); this.c.hand('l', t, { sp: 'air', mag: [0, 0, 0], at: this.E.air(x, y, d), mr, ...o }); if (!this.tn) { this.tn = t; this.Ft(t - 0.05, this.h.sh); } return this; }
+  by(f, v, mr = [0, 0, 0], o = {}) { this.c.hand('l', this.t(f), { mag: this.M(...v), mr, ...o }); return this; } // 총 곁의 자리 [빠지는 쪽, x, y, z]
+  seat(f, o = {}) { const t = this.t(f), W = this.W, r = o.r || [9, 1, -4], base = this.cfg.hold === 'base', a = o.al ? this.t(o.al) : t - 0.2, c = this.c; this.st = t;
+    c.hand('l', a, { mag: this.M(W + (o.d ?? 0.008), o.x ?? -0.003, o.y ?? -0.006), mr: r }).hand('l', t - 0.075, { mag: this.M(base ? W * 0.52 : W * (o.in ?? 0.86), 0, 0), mr: r.map((v) => v * (o.rock ? 0.8 : 0.25)), k: 'in', stop: !base }).hand('l', t, { mag: [0, 0, 0], stop: true }).hand('l', t + 0.06, { mag: [0, 0, 0], stop: true });
+    if (base) { this.Ft(t - 0.13, this.h.sh); this.Ft(t - 0.03, FLAT, { lead: 'pinky', lag: 0.5 }); this.Ft(t + 0.06, FLAT); } else this.Ft(t + 0.05, this.h.sh);
+    c.ev.push([a, 'click'], [t, 'clunk']); const k = this.ps; c.kick(a, [0.02 * k, 0, 0.04 * k], [7 * k, -5 * k, -12 * k]).kick(t, [0, 0.02 * k, (o.hit ?? 0.30) * k], [(o.hit ?? 0.30) * 190 * k, -8 * k, -36 * k]); c.cam(a, [-0.9, 0.7, -1.2]).cam(t, [-0.7, 0.5, -1]).camKick(t, [13, 0, -8]); return this; }
+  // 손바닥으로 탄창 바닥을 쳐서 확인
+  slap(f, o = {}) { const t = this.t(f), R = this.R, B = this.B, base = V(0, (B.lo[2] + B.hi[2]) / 2 - 0.004 + R.part.mag.p.y, R.part.mag.p.z - B.hi[1]), S = (d) => touch(R, [base.x, base.y, base.z - d], [0.34, 0.86, 0.1], [0.05, -0.10, 1]); this.c.hand('l', this.lead(t, 0.085), { ...S(o.d || 0.05), k: 'in' }).hand('l', t, { ...S(0), stop: true }).hand('l', t + 0.05, { ...S(0.002), stop: true }); this.Ft(t - 0.12, FLAT, { lead: 'pinky', lag: 0.6 }); this.Ft(t + 0.05, FLAT); this.c.ev.push([t, 'clunk']); this.kick(f, [0, 0.02, 0.28], [56, 6, -32]); this.c.camKick(t, [9, 0, 5]); return this; }
   // ── 탄 물리기 ──
-  const b0 = R.part.bolt && R.part.bolt.p, held = (d) => ({ p: V(b0.x, b0.y - d, b0.z) });
-  if (way === 'catch') { // 총 왼쪽 면을 손바닥으로 탁 쳐서 노리쇠를 놓음
-    const S = (d) => touch(R, [-0.021 - d, 0.052, 0.045], [0.10, 0.62, 0.78], [1, 0.02, -0.06]); last = b.act;
-    c.hand('l', b.act - 0.085 * k, { ...S(0.055), k: 'in' }).hand('l', b.act, { ...S(0), stop: true }).hand('l', b.act + 0.06, { ...S(0.001), stop: true }); F(b.seat + 0.16, OPEN, { lead: 'index', lag: 0.6 }); F(b.act, FLAT); F(b.act + 0.06, FLAT);
-    c.gun(b.act - 0.1, mz(0.004, 0.020, -0.004), mr(-5, -1, -12)).gun(b.act + 0.05, mz(0.012, 0.016, 0.002), mr(-2, -3, -8)).kick(b.act, [0.16, 0.05, 0.05], [-34, -46, 60]); up([b.act, 'clunk'], [b.act + 0.03, 'slide']); c.part('bolt', (t) => { const u = (t - b.act) / 0.05; return u >= 1 ? null : held(0.022 * (u < 0 ? 1 : 1 - u * u)); });
-  } else if (way === 'slap') { // 뒤로 걸려 있던 왼쪽 손잡이를 손바닥으로 앞으로 쳐 보냄
-    const H = handleOf(R).add(V(0, -0.022, 0)), S = (x, y, z) => touch(R, [H.x + x, H.y + y, H.z + z], [0.16, 0.60, 0.78], [0.94, 0.30, -0.10], [0.058, 0.018, -0.002]); last = b.act;
-    c.hand('l', b.act - 0.10 * k, { ...S(-0.050, -0.040, -0.012), k: 'in' }).hand('l', b.act, S(0, 0, 0)).hand('l', b.act + 0.055, S(-0.004, 0.026, 0.004)); F(b.seat + 0.16, OPEN, { lead: 'index', lag: 0.6 }); F(b.act - 0.03, FLAT); F(b.act + 0.08, FLAT);
-    c.gun(b.act - 0.1, mz(0.006, 0.02, -0.012), mr(-5, -2, -14)).gun(b.act + 0.06, mz(0.012, 0.03, -0.010), mr(-5, -4, -10)).kick(b.act, [0.10, 0.16, 0.02], [-40, -40, 44]); up([b.act, 'clunk'], [b.act + 0.02, 'slide']); c.part('bolt', (t) => { const u = (t - b.act) / 0.045; return u >= 1 ? null : held(0.022 * (u < 0 ? 1 : 1 - u * u)); });
-  } else if (way === 'pull') { // 왼쪽 손잡이를 걸어 당겼다 놓음
-    const L0 = empty ? 0.022 : 0, L1 = 0.036, H = handleOf(R), S = (d, x = 0, z = 0) => touch(R, [H.x + 0.004 + x, H.y - d + 0.004, H.z + z], [0.35, 0.55, 0.75], [0.75, -0.65, 0.10], [0.106, 0.004, -0.008]), g0 = b.act - 0.16 * k, HK = { thumb: [54, 28, 36, 16], index: [22, 46, 30, -2], middle: [26, 50, 32, 0], ring: [34, 54, 32, 2], pinky: [40, 54, 32, 5] }; last = b.act;
-    c.hand('l', g0 - 0.14 * k, { ...S(L0 - 0.03, -0.05, 0.02) }).hand('l', g0, { ...S(L0), stop: true }).hand('l', g0 + 0.05, { ...S(L0), stop: true, k: 'in' }).hand('l', b.act, { ...S(L1), stop: true }).hand('l', b.act + 0.10, S(L1 + 0.012, -0.050, -0.02)); F(g0 - 0.10, OPEN); F(g0 + 0.02, HK, { lead: 'index', lag: 0.5 }); F(b.act, HK); F(b.act + 0.07, OPEN, { lag: 0.4 });
-    c.gun(g0 - 0.06, mz(0.004, 0.072, 0.002), mr(-4, 2, -10)).gun(b.act - 0.02, mz(0.006, 0.060, 0.004), mr(-1, 0, -6)).gun(b.act + 0.08, mz(0.006, 0.080, -0.002), mr(-7, 0, -12)).kick(b.act + 0.03, [0, 0.20, -0.06], [-50, 10, -40]); up([g0 + 0.05, 'click'], [b.act - 0.03, 'slide'], [b.act + 0.05, 'clunk']);
-    c.part('bolt', (t) => { const a = g0 + 0.05; if (t < a) return held(L0); if (t < b.act) { let u = (t - a) / (b.act - a); u = u * u * (0.3 + 0.7 * u); return held(L0 + (L1 - L0) * u); } const u = (t - b.act - 0.015) / 0.045; return u >= 1 ? null : held(L1 * (u < 0 ? 1 : 1 - u * u)); });
-  } else if (way === 'slide') { // 엄지로 멈치를 눌러 슬라이드를 앞으로
-    last = b.act; c.gun(b.act - 0.10, [-0.006, -0.012, 0.016], [6, 3, 8]).gun(b.act + 0.05, [0, 0.010, 0.004], [1, 1, 3]).kick(b.act, [0, 0.16, -0.08], [-64, 6, -26]); up([b.act, 'slide'], [b.act + 0.04, 'clunk']); c.fingers('r', b.act - 0.12, { ...OFF, thumb: [60, 8, 12, 44, -35] }).fingers('r', b.act, { ...OFF, thumb: [70, 22, 34, 38, -40] });
-    c.part('slide', (t) => { const p = R.part.slide.p, u = (t - b.act) / 0.045; return u >= 1 ? null : { p: V(p.x, p.y - 0.028 * (u < 0 ? 1 : 1 - u * u), p.z) }; });
-  } else if (way === 'right') { // 저격총: 오른손으로 노리쇠를 젖혀 당겼다 밂
-    const at = (t) => t - b.act + C.a; last = b.fore; c.hand('r', 0, { stop: true }).hand('r', b.act - 0.06, { stop: true }); for (const s of C.S) c.hand('r', b.act + s.t - C.a, { fn: (G, x) => x.toW(G, { p: s.p, q: s.q }) }); c.hand('r', T + 0.06, { stop: true }).hand('r', end, { stop: true });
-    for (const [t, sh] of C.sh) c.fingers('r', b.act + t - C.a, sh); const t0 = b.act + C.b0 - C.a, mid = b.act + (C.b0 + C.b1) / 2 - C.a; c.gun(b.fore + 0.06, [-0.050, 0.030, 0.012], [3, 2, -8]).gun(t0 - 0.05, [-0.080, 0.035, 0.022], [4, 3, -18]).gun(mid - 0.05, [-0.076, 0.015, 0.020], [7, 2, -21]).gun(mid + 0.16, [-0.076, 0.040, 0.016], [2, 3, -17]).kick(t0, [0, 0, 0.05], [14, 0, -40]).kick(mid - 0.08, [0, -0.16, 0], [30, 0, 12]).kick(b.act + C.b1 - C.a - 0.06, [0, 0.14, -0.05], [-26, 0, 30]);
-    up([t0, 'click'], [mid - 0.14, 'slide'], [mid - 0.05, 'clunk'], [b.act + C.b1 - C.a - 0.16, 'slide'], [b.act + C.b1 - C.a - 0.03, 'clunk']);
-    c.part('bolt', (t) => { const L = C.bolt, u = at(t); if (u <= L[0].t || u >= L[L.length - 1].t) return null; let i = 0; while (L[i + 1].t < u) i++; const f = (u - L[i].t) / (L[i + 1].t - L[i].t); return { p: L[i].bp.clone().lerp(L[i + 1].bp, f), q: L[i].bq.clone().slerp(L[i + 1].bq, f) }; });
-  }
-  // ── 다시 쥐고 정착 ──
-  const from = op ? last : b.seat, n = b.fore, gap = Math.min(0.34 * k, (n - from) * 0.55);
-  c.hand('l', n - Math.min(0.2 * k, (n - from) * 0.4), two ? { p: [-0.045, 0.0, -0.045], r: [0, 10, -6] } : { p: [-0.062, -0.060, -0.072], r: [2, 14, -6] }).hand('l', n, { stop: true }).hand('l', end, { stop: true }); F(from + 0.15 * k, BACK, { lead: 'index' }); F(n - 0.09, { ...OPEN, thumb: BACK.thumb }); F(n + 0.02, SQ, { lead: 'pinky', lag: 0.5 }); F(n + 0.2, gl);
-  c.gun(n - gap, mz(0.008, 0, -0.012), mr(-3, -1, -6)).gun(n - 0.05, [-0.004, -0.008, 0.006], [3, 1, 6]).kick(n, [0.015, 0, -0.10], [-26, 6, -10]); if (way !== 'slide' && way !== 'right') c.gun(n + 0.07, [0, -0.006, -0.005], [-1.4, 0, -1.5]).gun(Math.min(n + 0.26, T), [0, 0, 0], [0.2, 0, 0]); else c.gun(T, [0, 0, 0], [0.2, 0, 0]); c.gun(end, [0, 0, 0], [0, 0, 0]);
-  if (way !== 'right') { c.fingers('r', 0, gr).fingers('r', 0.14, OFF).fingers('r', b.seat - 0.1, OFF).fingers('r', b.seat, { ...SQR, index: OFF.index }); if (way !== 'slide') c.fingers('r', n - 0.1, OFF); c.fingers('r', T - 0.05, gr); } else c.fingers('r', 0, gr).fingers('r', 0.14, OFF).fingers('r', b.seat, { ...SQR, index: OFF.index });
-  // 시선: 구멍 쪽으로 살짝 숙였다가 돌아옴
-  c.cam(0, [0, 0, 0]).cam(0.36 * k, [-0.5, 0.5, -1]).cam(b.al, [-0.9, 0.7, -1.2]).cam(b.seat, [-0.7, 0.5, -1.1]).cam(Math.max(n, last) + 0.05, [0.1, 0, 0]).cam(end, [0, 0, 0]).camKick(b.seat, [15, 0, -9]).camKick(last, [9, way === 'catch' ? -10 : 0, 6]);
-  const inHand = (x) => { const w = x.hand('l'), iq = w.q.clone().multiply(h.q.clone().invert()); return { q: iq, p: w.p.clone().sub(h.p.clone().applyQuaternion(iq)) }; }, drop = free && dropped(R, b.click + 0.01, { dn: W + 0.02, slide: gripMag ? 0.13 : 0.1, v: [-0.35, 0.03, 0.0], w: [-120, 60, 220] });
-  c.part('mag', (t, x) => t >= b.seat ? null : free ? (t < b.click + 0.01 ? null : t < b.pouch - 0.02 ? drop(t, x) : inHand(x)) : t < b.click ? null : inHand(x));
-  const O = two ? { s: 1.06, e: 1.95, E: 2.3, f: 1.45, a: 1.38 } : { s: 1.33, e: 2.25, E: 2.7, f: 1.9, a: 1.66 }; // 살아 있는 스킨(dragon.js)의 몸짓은 옛 시간표로 적혀 있어 거기에 맞추는 표
-  c.old = empty && free ? (way === 'right' ? [[0, 0], [b.click, 0.24], [b.seat, O.s], [b.act, 1.72], [T, 3.0], [end, 3.18]] : [[0, 0], [b.click, 0.2], [b.seat, O.s], [b.act, O.a], [T, O.E - 0.3], [end, O.E]]) : [[0, 0], [b.click, 0.2], [b.seat, O.s], [Math.min(b.fore, T - 0.05), O.f], [end, O.e]];
-  return c;
+  held(d) { const p = this.R.part.bolt.p; return { p: V(p.x, p.y - d, p.z) }; }
+  hit(f, o = {}) { // 총 왼쪽 면의 노리쇠 멈치를 손바닥으로 침
+    const t = (this.act = this.t(f)), S = (d, y = 0) => touch(this.R, [-0.021 - d, 0.052 + y, 0.045], [0.10, 0.62, 0.78], [1, 0.02, -0.06]); this.c.hand('l', this.lead(t, 0.09), { ...S(o.d || 0.07, -0.01), k: 'in' }).hand('l', t, { ...S(0), stop: true }).hand('l', t + 0.055, { ...S(0.001), stop: true }); this.Ft(t - 0.16, OPEN, { lead: 'index', lag: 0.6 }); this.Ft(t, FLAT); this.Ft(t + 0.06, FLAT); this.kick(f, [0.16, 0.05, 0.05], [-30, -42, 54]); this.c.ev.push([t, 'clunk'], [t + 0.03, 'slide']); this.c.camKick(t, [8, -9, 6]);
+    this.c.part('bolt', (x) => { const u = (x - t) / 0.05; return u >= 1 ? null : this.held(0.022 * (u < 0 ? 1 : 1 - u * u)); }); return this; }
+  rack(f0, f1, o = {}) { // 노리쇠 손잡이를 걸어 당겼다 놓음. side: 왼쪽 손잡이를 옆에서 · top: 총 위로 손을 넘겨서
+    const R = this.R, a = this.t(f0), b = (this.act = this.t(f1)), nm = o.part || 'bolt', P = R.part[nm], L0 = o.L0 ?? 0, L1 = o.L1 ?? 0.036, top = o.way === 'top', und = o.way === 'under', H = o.at ? V(...o.at) : und ? V(0.019, P.p.y + 0.030, P.p.z + 0.002) : top ? V(-0.002, P.p.y + 0.012, P.p.z + 0.017) : handleOf(R), SH = o.sh || (top || und ? OVER : HOOK);
+    const S = (d, x = 0, y = 0, z = 0) => und ? touch(R, [H.x + x, H.y - d + y, H.z + z], o.f || [-0.10, 0.30, 0.95], o.n || [-0.94, -0.28, 0.10], o.in || [0.092, 0.020, 0]) : top ? touch(R, [H.x + x, H.y - d + y, H.z + z], o.f || [0.90, 0.30, -0.22], o.n || [-0.20, -0.18, -0.96], o.in || [0.082, 0.020, 0]) : touch(R, [H.x + 0.004 + x, H.y - d + 0.004 + y, H.z + z], o.f || [0.35, 0.55, 0.75], o.n || [0.75, -0.65, 0.10], o.in || [0.106, 0.004, -0.008]);
+    const pre = und ? S(L0, 0.030, 0.01, -0.05) : top ? S(L0 - 0.01, -0.055, 0.01, 0.028) : S(L0 - 0.03, -0.05, 0, 0.02); this.c.hand('l', this.lead(a, 0.13), pre).hand('l', a, { ...S(L0), stop: true }).hand('l', a + 0.04, { ...S(L0), stop: true, k: 'in' }).hand('l', b, { ...S(L1), stop: true }).hand('l', b + 0.10, und ? S(L1 + 0.01, 0.035, 0, -0.06) : top ? S(L1 + 0.015, -0.060, 0, 0.018) : S(L1 + 0.012, -0.050, 0, -0.02)); this.Ft(a - 0.11, OPEN); this.Ft(a + 0.02, SH, { lead: 'index', lag: 0.5 }); this.Ft(b, SH); this.Ft(b + 0.07, OPEN, { lag: 0.4 });
+    this.kick(f0, [0, -0.05, 0], [14, 0, 0]); this.c.kick(b + 0.03, [0, 0.20 * this.ps, -0.05], [-46 * this.ps, 8, -30 * this.ps]); this.c.ev.push([a + 0.04, 'click'], [b - 0.03, 'slide'], [b + 0.05, 'clunk']); this.c.camKick(b + 0.04, [9, 0, 6]);
+    const q = (d) => ({ p: V(P.p.x, P.p.y - d, P.p.z) }); this.c.part(nm, (t) => { const s = a + 0.04; if (t < s) return L0 ? q(L0) : null; if (t < b) { let u = (t - s) / (b - s); u = u * u * (0.3 + 0.7 * u); return q(L0 + (L1 - L0) * u); } const u = (t - b - 0.015) / 0.045; return u >= 1 ? null : q(L1 * (u < 0 ? 1 : 1 - u * u)); }); return this; }
+  thumb(f) { const t = (this.act = this.t(f)), R = this.R; this.kick(f, [0, 0.16, -0.08], [-60, 6, -24]); this.c.ev.push([t, 'slide'], [t + 0.04, 'clunk']); this.c.fingers('r', t - 0.12, { ...this.OFF, thumb: [60, 8, 12, 44, -35] }).fingers('r', t, { ...this.OFF, thumb: [70, 22, 34, 38, -40] }); this.c.part('slide', (x) => { const p = R.part.slide.p, u = (x - t) / 0.045; return u >= 1 ? null : { p: V(p.x, p.y - 0.028 * (u < 0 ? 1 : 1 - u * u), p.z) }; }); return this; } // 엄지로 슬라이드 멈치
+  rslide(f0, f1, o = {}) { // 권총: 손을 위로 넘겨 슬라이드 뒤를 쥐고 당겼다 놓음
+    const P = this.R.part.slide.p; return this.rack(f0, f1, { part: 'slide', way: 'top', L0: 0.028, L1: 0.036, at: [-0.001, P.y + 0.016, P.z + 0.016], f: [0.66, 0.30, 0.68], n: [0.66, -0.32, -0.68], in: [0.078, 0.014, 0], ...o }); }
+  bolt(f) { // 저격총: 오른손으로 노리쇠를 젖혀 당겼다 밂 (쏜 뒤 동작과 같은 손놀림)
+    const R = this.R, C = boltCycle(R), c = this.c, T = this.T, s = (this.act = this.t(f)), at = (t) => t - s + C.a; c.hand('r', 0, { stop: true }).hand('r', s - 0.06, { stop: true }); for (const k of C.S) c.hand('r', s + k.t - C.a, { fn: (G, x) => x.toW(G, { p: k.p, q: k.q }) }); const z = s + C.z - C.a; c.hand('r', z + 0.06, { stop: true }).hand('r', Math.max(this.end, z + 0.07), { stop: true }); this.boltEnd = z;
+    for (const [t, sh] of C.sh) c.fingers('r', s + t - C.a, sh); const t0 = s + C.b0 - C.a, mid = s + (C.b0 + C.b1) / 2 - C.a, t1 = s + C.b1 - C.a; c.kick(t0, [0, 0, 0.05], [14, 0, -40]).kick(mid - 0.08, [0, -0.16, 0], [30, 0, 12]).kick(t1 - 0.06, [0, 0.14, -0.05], [-26, 0, 30]); c.ev.push([t0, 'click'], [mid - 0.14, 'slide'], [mid - 0.05, 'clunk'], [t1 - 0.16, 'slide'], [t1 - 0.03, 'clunk']);
+    c.part('bolt', (t) => { const L = C.bolt, u = at(t); if (u <= L[0].t || u >= L[L.length - 1].t) return null; let i = 0; while (L[i + 1].t < u) i++; const g = (u - L[i].t) / (L[i + 1].t - L[i].t); return { p: L[i].bp.clone().lerp(L[i + 1].bp, g), q: L[i].bq.clone().slerp(L[i + 1].bq, g) }; }); return this; }
+  // 다시 총을 쥠
+  fore(f, o = {}) { const t = (this.ft = this.t(f)), two = this.cfg.two, g = t - this.lead(t, o.g ?? 0.13); this.c.hand('l', t - g, o.p ? { p: o.p, r: o.r || [2, 14, -6] } : two ? { p: [-0.045, 0.0, -0.045], r: [0, 10, -6] } : { p: [-0.062, -0.040, -0.072], r: [2, 14, -6] }).hand('l', t, { stop: true }).hand('l', this.end, { stop: true }); this.Ft(t - g - 0.08, BACK, { lead: 'index' }); this.Ft(t - 0.08, { ...OPEN, thumb: BACK.thumb }); this.Ft(t + 0.02, this.SQ, { lead: 'pinky', lag: 0.5 }); this.Ft(t + 0.2, this.gl); this.kick(f, [0.015, 0, -0.10], [-24, 6, -10]); return this; }
+  done() {
+    const HK = this.c.H.l.sort((a, b) => a.t - b.t); for (let i = HK.length - 2; i > 0; i--) if (HK[i].soft && (HK[i + 1].t - HK[i].t < 0.10 || HK[i].t - HK[i - 1].t < 0.07)) HK.splice(i, 1); // 지나가는 자리가 다음 자리와 너무 붙으면 뺌 (손이 순간이동하지 않게)
+    const { c, R, T, end, h, gr, OFF, SQR, tn, st, gone } = this, inv = (A) => { const q = A.q.clone().invert(); return { p: A.p.clone().negate().applyQuaternion(q), q }; }, mul = (A, B) => ({ p: B.p.clone().applyQuaternion(A.q).add(A.p), q: A.q.clone().multiply(B.q) }), rest = { p: R.part.mag.p, q: R.part.mag.q }; this.old.sort((a, b) => a.t - b.t);
+    if (!this.boltEnd) { c.fingers('r', 0, gr).fingers('r', 0.14, OFF).fingers('r', st - 0.1, OFF).fingers('r', st, { ...SQR, index: OFF.index }); if (!this.c.parts.slide) c.fingers('r', this.ft - 0.1, OFF); c.fingers('r', T - 0.05, gr); } else c.fingers('r', 0, gr).fingers('r', 0.14, OFF).fingers('r', st, { ...SQR, index: OFF.index });
+    c.cam(Math.max(this.ft, this.act || 0) + 0.05, [0.1, 0, 0]).cam(end, [0, 0, 0]);
+    let prev = rest; const oldAt = (t, x) => { let m = null; for (const k of this.old) if (t >= k.t) m = k; if (!m) return null; if (m.fn) return (prev = m.fn(t, x) || rest); if (m.hand) { const w = x.hand('l'); m.rel = m.rel || mul(inv(w), prev); return (prev = mul(w, m.rel)); }
+      const w0 = (m.w0 = m.w0 || x.toW(x.G, prev)), u = t - m.t, { v, w } = m.fly, g = V(v[0] * u, v[1] * u, v[2] * u - 4.6 * u * u).applyQuaternion(R.q0), q = R.q0.clone().multiply(rot(w.map((a) => a * u))).multiply(R.q0.clone().invert()).multiply(w0.q); return (prev = x.toL(x.G, { p: w0.p.clone().add(g), q })); };
+    const iH = inv(h), inHand = (x) => mul(x.hand('l'), iH); c.part('mag', (t, x) => (t < tn ? oldAt(t, x) : t >= st ? null : inHand(x))).part('mag2', (t, x) => (t >= tn && t < gone ? oldAt(t, x) : null)); c.vis = { mag2: gone > tn ? [[0, 0], [tn, 1], [gone, 0]] : [[0, 0]] };
+    const two = this.cfg.two, O = two ? { s: 1.06, e: 1.95, E: 2.3, f: 1.45, a: 1.38 } : { s: 1.33, e: 2.25, E: 2.7, f: 1.9, a: 1.66 }, ck = this.click, act = this.act, mono = (L) => L.filter((k, i) => !i || k[0] > L[i - 1][0] + 0.01); // 살아 있는 스킨(dragon.js)의 몸짓은 옛 시간표로 적혀 있어 거기에 맞추는 표
+    c.old = mono(this.empty ? (this.boltEnd ? [[0, 0], [ck, 0.24], [st, O.s], [act, 1.72], [T, 3.0], [end, 3.18]] : [[0, 0], [ck, 0.2], [st, O.s], [act, O.a], [T, O.E - 0.3], [end, O.E]]) : [[0, 0], [ck, 0.2], [st, O.s], [Math.min(this.ft, T - 0.05), O.f], [end, O.e]]); c.ev.sort((a, b) => a[0] - b[0]); return c; }
 }
 
-if (process.env.INFO) for (const id in GUNS) { const R = await loadRig(id); if (R.part.bolt) console.log(id, handleOf(R).toArray().map((x) => x.toFixed(3)).join(',')); }
 const list = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(GUNS);
-for (const id of list) { const R = await loadRig(id), L = [make(R, id, GUNS[id], false), make(R, id, GUNS[id], true)]; await patch(R, L, ['vm', 'm/vm'].map((d) => new URL(`../../public/assets/${d}/${id}.glb`, import.meta.url).pathname)); }
+for (const id of list) { const R = await loadRig(id), L = [false, true].map((e) => { const S = new Play(R, id, GUNS[id], e); GUNS[id][e ? 'ReloadEmpty' : 'Reload'].play(S); return S.done(); }); await patch(R, L, ['vm', 'm/vm'].map((d) => new URL(`../../public/assets/${d}/${id}.glb`, import.meta.url).pathname)); }

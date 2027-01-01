@@ -172,9 +172,14 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     play(name, { fade: W.auto ? 0.02 : 0.03, ts }); S.state = 'fire';
   }
   // 장전: 탄창이 들어가 쏠 수 있게 되는 순간이 ms 에 오도록 동작 속도를 맞춘다
+  function spareMag() { // 헌 탄창 자리(mag2)에 지금 탄창 모양을 채움: 새 탄창과 함께 보이는 순간이 있음 (도형·재질은 같이 씀)
+    const a = S.root && S.root.getObjectByName('mag'), b = S.root && S.root.getObjectByName('mag2'); if (!a || !b) return; b.clear();
+    const put = (o, to) => { if (!o.visible || o.isSprite) return; const c = o.isMesh ? new THREE.Mesh(o.geometry, o.material) : new THREE.Group(); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.renderOrder = o.renderOrder; c.frustumCulled = o.frustumCulled; to.add(c); for (const k of o.children) put(k, c); };
+    for (const o of a.children) put(o, b);
+  }
   function reload(empty, ms) {
     if (!S.ready || S.knife) return;
-    const name = empty && S.clips.ReloadEmpty ? 'ReloadEmpty' : 'Reload', clip = S.clips[name]; if (!clip) return;
+    const name = empty && S.clips.ReloadEmpty ? 'ReloadEmpty' : 'Reload', clip = S.clips[name]; if (!clip) return; spareMag();
     const ts = THREE.MathUtils.clamp((clip.userData.ready || clip.duration * (empty ? 0.86 : 0.84)) / Math.max(0.3, ms / 1000), 0.55, 1.8);
     play(name, { fade: 0.1, ts }); S.state = 'reload';
   }

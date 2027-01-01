@@ -1,0 +1,16 @@
+// 화면 맞추기: 기준 영상에서 잰 총구 자리(화면 높이 기준)와 총열 기울기에 우리 총이 오도록 총의 자리·돌림을 거꾸로 구함
+import * as THREE from '../../public/vendor/three.module.js'; import { V, Q, rot, D } from './rig.mjs';
+const H = { PIS: [[0.088, -0.092, -0.285], [1.5, 4, -2]], SMG: [[0.106, -0.12, -0.245], [1.5, 4, -3]], RIF: [[0.13, -0.14, -0.25], [1.5, 4, -3]], BIG: [[0.14, -0.15, -0.25], [1.5, 4, -3]] }; // public/fpv.js 의 허리 자세와 같은 값
+const HIP = { hx9: 'PIS', swarm: 'PIS', whisper: 'PIS', punk: 'PIS', highnoon: 'PIS', wasp: 'SMG', mist: 'SMG', hammer: 'BIG', tempest: 'BIG', rail: 'BIG', storm: 'BIG', blitz: 'BIG' }, F = 2 * Math.tan(27 * D);
+export function eye(R, piv = [0, -0.02, 0]) { // 총의 자리·돌림 → 화면
+  const [hp, hr] = H[HIP[R.id] || 'RIF'], q = Q().setFromEuler(new THREE.Euler(hr[0] * D, hr[1] * D, hr[2] * D, 'YXZ')), pv = V(...piv), ip = R.idle.p.clone().add(pv.clone().applyQuaternion(R.idle.q)), mz = R.N.flash.position.clone();
+  const at = (p, r, L) => { const gq = R.q0.clone().multiply(rot(r)).multiply(R.d0), w = ip.clone().add(V(...p).applyQuaternion(R.q0)).sub(pv.clone().applyQuaternion(gq)).add(L.clone().applyQuaternion(gq)); return w.applyQuaternion(q).add(V(...hp)); }, scr = (c) => [c.x / -c.z / F, c.y / -c.z / F];
+  const look = (p, r) => { const a = scr(at(p, r, mz)), b = scr(at(p, r, V(mz.x, mz.y * 0.45, mz.z))); return { m: a, a: Math.atan2(a[1] - b[1], b[0] - a[0]) / D }; }, rest = look([0, 0, 0], [0, 0, 0]);
+  // k: { d:[오른쪽, 위] 총구가 움직인 만큼, a: 총열 기울기(0 가로 90 세로) 또는 null, roll, p:[자리 바탕], y: 좌우 돌림 바탕 }
+  const solve = (k, x0) => { const P = k.p || [0, 0, 0], wa = k.a == null ? k.wn ?? 0.35 : k.wa ?? 1, tgt = [rest.m[0] + k.d[0], rest.m[1] + k.d[1]]; let x = (x0 || [...P, 0, k.y || 0]).slice();
+    const res = (x) => { const s = look(x.slice(0, 3), [x[3], x[4], k.roll || 0]); return [(s.m[0] - tgt[0]) / 0.006, (s.m[1] - tgt[1]) / 0.006, wa * (s.a - (k.a ?? rest.a)) / 3, (x[0] - P[0]) / 0.045, (x[1] - P[1]) / 0.03, (x[2] - P[2]) / 0.04, (x[3] - (k.x || 0)) / (k.x == null ? 20 : 6), (x[4] - (k.y || 0)) / 11]; }, st = [1e-4, 1e-4, 1e-4, 0.02, 0.02];
+    for (let it = 0; it < 24; it++) { const r = res(x), J = st.map((h, j) => { const y = x.slice(); y[j] += h; return res(y).map((v, i) => (v - r[i]) / h); }), A = J.map((a, i) => J.map((b, j) => a.reduce((s, v, n) => s + v * b[n], 0) * (i === j ? 1.01 : 1))), g = J.map((a) => -a.reduce((s, v, n) => s + v * r[n], 0)); // 가우스-뉴턴
+      for (let i = 0; i < 5; i++) { let m = i; for (let j = i + 1; j < 5; j++) if (Math.abs(A[j][i]) > Math.abs(A[m][i])) m = j; [A[i], A[m]] = [A[m], A[i]]; [g[i], g[m]] = [g[m], g[i]]; for (let j = i + 1; j < 5; j++) { const f = A[j][i] / A[i][i]; for (let n = i; n < 5; n++) A[j][n] -= f * A[i][n]; g[j] -= f * g[i]; } } const dx = [0, 0, 0, 0, 0]; for (let i = 4; i >= 0; i--) { let s = g[i]; for (let n = i + 1; n < 5; n++) s -= A[i][n] * dx[n]; dx[i] = s / A[i][i]; } x = x.map((v, i) => v + Math.max(-[0.03, 0.03, 0.03, 12, 12][i], Math.min([0.03, 0.03, 0.03, 12, 12][i], dx[i]))); }
+    return x; };
+  const air = (x, y, d) => V(x * F * d, y * F * d, -d).sub(V(...hp)).applyQuaternion(q.clone().invert()).applyQuaternion(R.q0.clone().invert()).toArray(); // 화면의 점(가운데 0, 화면 높이 1) + 거리 → 허공 자리
+  return { rest, look, solve, air }; }
