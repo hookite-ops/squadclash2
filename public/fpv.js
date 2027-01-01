@@ -6,7 +6,6 @@ import { WEAPONS, SKINS } from './shared.js';
 import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, loadSkinAnim, wearSkin, skinNodesOf, ammoScreen, drawAmmo, tintAmmo, skinGlow } from './guns.js';
 import { fitKit, loadKits, hasKit, FOLD } from './kits.js';
 import { fitParts, loadParts, MOUNT, unfit, mountOf } from './attach.js';
-import { makeDragon, makeDragonFx } from './dragon.js';
 
 const D2R = Math.PI / 180;
 // 허리 자세 (무기고 19 갤러리와 같은 값: 총 뼈 위치·기울기)
@@ -40,7 +39,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
   const S = { lArm: null, lBase: new THREE.Vector3(), lOff: false, low: 0, wi: -1, id: null, model: null, mixer: null, clips: {}, action: null, actName: '', evQ: [], clipT: 0, root: null, flash: null, cam: null, camRest: new THREE.Quaternion(),
     sight: new THREE.Vector3(), sdir: new THREE.Vector3(0, 1, 0), adsZ: -0.4, ret: null, retObj: null, emitter: null, hip: PIS, state: 'none', knife: false, swingT: -1, swingDir: 1, ready: false, req: 0,
     kick: [0, 0, 0, 0, 0, 0, 0, 0] }; // kick: 정조준 반동 용수철 [뒤로, 위로, 옆, 비틀림] 위치·속도
-  const dfx = makeDragonFx(vmScene); // 흑룡: 입의 불꽃 · 연기 · 목의 불티
   const camDelta = new THREE.Quaternion(), muzzle = new THREE.Vector3(0.15, -0.1, -0.5), eject = new THREE.Vector3(0.1, -0.06, -0.35);
   // 도트 조준경의 붉은 점 (정조준하면 렌즈 가운데 = 화면 한가운데에 뜸)
   const dotTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,60,50,1)'); gr.addColorStop(0.45, 'rgba(255,30,30,0.35)'); gr.addColorStop(1, 'rgba(255,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -52,18 +50,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     g.fillStyle = 'rgba(255,120,100,1)'; g.beginPath(); g.arc(64, 64, 3.4, 0, Math.PI * 2); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const holo = new THREE.Sprite(new THREE.SpriteMaterial({ map: holoTex, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
   holo.scale.setScalar(0.021); holo.renderOrder = 10; holo.visible = false; vmScene.add(holo);
-  // 용의 눈 조준점 (흑룡 구조 스킨의 내장 조준경): 옅은 고리 + 세로로 갈라진 동공 + 가운데 점 · 크기는 렌즈 거리에 맞춤
-  const drgTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    g.shadowColor = 'rgba(255,90,20,0.95)'; g.shadowBlur = 7; g.strokeStyle = 'rgba(255,140,50,1)'; g.lineWidth = 3;
-    g.globalAlpha = 0.5; g.beginPath(); g.arc(64, 64, 46, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
-    g.beginPath(); g.moveTo(64, 30); g.quadraticCurveTo(79, 64, 64, 98); g.quadraticCurveTo(49, 64, 64, 30); g.stroke();
-    for (const k of [-1, 1]) { g.beginPath(); g.moveTo(64 + k * 46, 64); g.lineTo(64 + k * 34, 64); g.stroke(); }
-    g.fillStyle = 'rgba(255,225,170,1)'; g.beginPath(); g.arc(64, 64, 3.3, 0, Math.PI * 2); g.fill();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const sonTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.translate(64, 64); g.lineCap = 'round'; for (const [w, col] of [[7, 'rgba(20,170,255,0.35)'], [2.6, '#9ff6ff']]) { g.strokeStyle = col; g.lineWidth = w; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(0, 0, 40, i * Math.PI / 2 + 0.28, (i + 1) * Math.PI / 2 - 0.28); g.stroke(); g.beginPath(); g.moveTo(Math.cos(i * Math.PI / 2) * 30, Math.sin(i * Math.PI / 2) * 30); g.lineTo(Math.cos(i * Math.PI / 2) * 50, Math.sin(i * Math.PI / 2) * 50); g.stroke(); } } g.fillStyle = '#e6feff'; g.shadowColor = '#22c8ff'; g.shadowBlur = 8; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); // 음파 탐지 조준점 (메갈로돈)
-  const clawTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.translate(64, 64); const claw = (w) => { for (const k of [1, -1]) { g.beginPath(); g.moveTo(k * 20, -40); g.quadraticCurveTo(k * (54 + w), -16, k * (38 + w), 36); g.quadraticCurveTo(k * (38 - w), -6, k * 20, -40); g.fill(); } }; g.fillStyle = 'rgba(255,120,10,0.34)'; claw(5); g.fillStyle = '#ffc66a'; claw(0); g.fillStyle = '#fff3d6'; g.shadowColor = '#ff8a14'; g.shadowBlur = 8; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); // 발톱 두 개 사이의 점 (맹호)
-  const drg = new THREE.Sprite(new THREE.SpriteMaterial({ map: drgTex, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
-  drg.renderOrder = 10; drg.visible = false; vmScene.add(drg);
   const lensed = new WeakSet();
   function glassLens(scene) { // 렌즈 재질을 비치는 유리로 (처음 한 번)
     scene.traverse((o) => { if (!o.isMesh || !/lens/.test(o.name) || lensed.has(o)) return; lensed.add(o); const m = o.material.clone(); m.transparent = true; m.opacity = 0.16; m.depthWrite = false; m.metalness = 0.2; m.roughness = 0.05; if (m.emissive) m.emissiveIntensity = 0.15; o.material = m; o.renderOrder = 5; });
@@ -75,7 +61,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     const G = { fire: 0, heat: 0, claws: [], vents: [], glows: [], eyes: [] };
     const own = (o) => { o.traverse((m) => { if (m.isMesh && !m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; } }); return o; };
     for (const k in CLAW_A) for (const o of N[k] || []) { const a = CLAW_A[k] * D2R; G.claws.push({ o, q0: o.quaternion.clone(), ax: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) }); }
-    G.dragon = makeDragon(root, { fx: dfx, sound: onSound }); // 흑룡: 숨·눈·머리·턱·날개·불빛·불꽃을 동작마다 (dragon.js)
     for (let i = 0; N['vent' + i]; i++) for (const o of N['vent' + i]) G.vents.push({ o, q0: o.quaternion.clone(), i });
     for (const o of N.heat || []) { own(o); o.traverse((m) => { if (m.isMesh) G.glows.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
     for (const o of N.eye || []) { own(o); o.traverse((m) => { if (m.isMesh) G.eyes.push({ m: m.material, k: m.material.emissiveIntensity }); }); }
@@ -93,7 +78,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     for (const v of G.vents) v.o.quaternion.copy(v.q0).multiply(_gq.setFromAxisAngle(_X, -(0.08 + 0.95 * Math.min(1, h * 1.15 + v.i * 0.02))));
     for (const g of G.glows) g.m.emissiveIntensity = g.k * (0.35 + 1.5 * h);
     for (const e of G.eyes) e.m.emissiveIntensity = e.k * ((1 - 0.65 * ads) + 0.08 * Math.sin(S.clipT * 7.3)); // 정조준하면 외눈 고리를 낮춰 빛 번짐이 가늠구멍을 가리지 않게
-    if (G.dragon) G.dragon.tick(dt, { act: S.actName, ct: S.action ? oldT(S.action.time, S.action.getClip().userData.old) : 0, fire: G.fire, heat: G.heat, ads, shot: G.shots || 0, vis: wg.visible });
   }
   function play(name, { fade = 0.12, loop = false, ts = 1 } = {}) {
     const clip = S.clips[name]; if (!clip || !S.mixer) return null;
@@ -134,7 +118,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     const f = FIT[id] || {}, M = mountOf(S.root, id); // 구조 스킨은 가늠자 선이 다를 수 있음
     S.ret = null; S.retObj = null; S.sdir.set(0, 1, 0); S.optic = null; S.emitter = fi ? fi.emitter : null;
     if (fi && fi.ret) { S.sight.fromArray(fi.sight); S.retObj = fi.retObj; S.optic = fi.ret; S.ret = fi.ret === 'x3' ? null : fi.ret === 'holo' ? 'holo' : 'dot'; S.adsZ = ADSZ[fi.ret]; }
-    else if (M && M.ret) { S.sight.fromArray(M.ret.at); const own = { sonar: sonTex, claw: clawTex }[M.ret.kind]; S.ret = own ? 'dragon' : M.ret.kind; { const t = own || drgTex; if (drg.material.map !== t) { drg.material.map = t; drg.material.needsUpdate = true; } } S.adsZ = M.ret.z; drg.scale.setScalar(Math.abs(M.ret.z) * 0.09); } // 구조 스킨의 내장 조준경 (흑룡: 용의 눈)
     else if (M && M.sight) { const r = M.sight.r, q = M.sight.f; S.sight.set(0, q[0], q[1]); S.sdir.set(0, q[0] - r[0], q[1] - r[1]).normalize(); S.adsZ = -(Math.hypot(q[0] - r[0], q[1] - r[1]) + M.sight.e); }
     else {
       if (SIGHT_FIX[id]) S.sight.fromArray(SIGHT_FIX[id]); else if (f.sight) S.sight.fromArray(f.sight); else if (f.muzzle) S.sight.set(f.muzzle[0], f.muzzle[1] - 0.01, f.muzzle[2] + 0.028); // 가늠쇠가 따로 없으면 총구 위
@@ -203,7 +186,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     if (S.lOff) { S.lArm.position.copy(S.lBase); S.lOff = false; } // 지난 장면에서 낮춘 만큼 되돌림
     S.mixer.update(dt);
     tickGimmicks(dt, m.ads || 0);
-    dfx.visible = wg.visible; dfx.update(dt);
     if (S.cam) camDelta.copy(S.cam.quaternion).multiply(S.camRest); else camDelta.identity();
     // 자세 = 흔들림(바깥) × 허리 자세
     _e.set(m.rot[0], m.rot[1], m.rot[2], 'YXZ'); _qo.setFromEuler(_e); _o.compose(_v.fromArray(m.pos), _qo, _one);
@@ -241,8 +223,8 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     }
     if (S.rear && S.rear.length) { const o = 1 - S.rearK * ease(Math.min(1, Math.max(0, (ads - 0.45) / 0.5))); for (const mt of S.rear) { mt.opacity = o; mt.depthWrite = o > 0.98; } }
     wg.updateMatrixWorld(true);
-    const showRet = !!S.ret && ads > 0.55 && wg.visible, rs = S.ret === 'holo' ? holo : S.ret === 'dragon' ? drg : dot;
-    dot.visible = showRet && rs === dot; holo.visible = showRet && rs === holo; drg.visible = showRet && rs === drg;
+    const showRet = !!S.ret && ads > 0.55 && wg.visible, rs = S.ret === 'holo' ? holo : dot;
+    dot.visible = showRet && rs === dot; holo.visible = showRet && rs === holo;
     if (showRet && S.root) { if (S.retObj) S.retObj.getWorldPosition(rs.position); else rs.position.copy(S.sight).applyMatrix4(S.root.matrixWorld); rs.material.opacity = Math.min(1, (ads - 0.55) / 0.3); }
     if (S.flash) S.flash.getWorldPosition(muzzle);
     if (S.root) S.root.localToWorld(eject.set(0.03, 0.12, 0.06));

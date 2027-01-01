@@ -8,7 +8,7 @@ import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js
 import { WEAPONS, SKINS } from './shared.js';
 import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, flat, MOUNT, SKIN_MOUNT, mountOf } from './attach.js';
 import { shrink } from './props.js';
-import { patchPlume, patchSea, patchSkin, formMat, markForm, T, PULSE, SKDEF } from './skinfx.js';
+import { patchSkin, formMat, markForm, T, PULSE, SKDEF } from './skinfx.js';
 import { loadKits, fitKit, hasKit, kitsReady } from './kits.js';
 
 // 모델마다 잰 값 (총 뼈 'root' 기준, x 오른쪽 · y 총구 방향 · z 위): 오른손·왼손 손바닥, 총구, 조준점(가늠쇠·도트·조준경 렌즈), 크기
@@ -124,9 +124,8 @@ export function fadeMat(o, si) {
 // ── 구조 스킨: 총 모양 자체가 바뀌는 스킨 (assets/skins/<스킨>_<무기>.glb) ─────────────
 // 모델 노드 extras: bone(붙일 뼈) · cat(파츠 역할: muz·barrel·irons·ironr·stock …) · node(움직이는 부품). 좌표는 무기 root 기준 (x 오른쪽 · y 총구 · z 위).
 // 붙이면 원래 총 메시(root 아래)를 숨기고 역할 표시를 떼어 두고, 스킨 메시를 같은 이름의 뼈에 붙인다 → 손·장전 동작이 그대로 맞고 파츠도 스킨 부품을 숨기고 옮긴다.
-const SCULPT = new Set(['dragon_titan', 'phoenix_sentinel', 'aqua_storm', 'tiger_titan']); // 비늘까지 하나하나 조각한 모델: 구운 색을 그대로 두고 틈새 불빛만 흐르게
-export const SKIN_MODELS = { crimson: { titan: 'crimson_titan' }, dragon: { titan: 'dragon_titan', swarm: 'dragon_swarm', tempest: 'dragon_tempest', rail: 'dragon_rail', razor: 'dragon_razor' }, phoenix: { sentinel: 'phoenix_sentinel' }, aqua: { storm: 'aqua_storm' }, tiger: { titan: 'tiger_titan' } };
-// 나머지도 모두 스킨 전용 총: 시리즈에 든 무기(shared.js guns)마다 총 전체가 다른 모양 (tools/blender/skins/forms.py). 위장 세 가지는 같은 군용 개조 총을 다르게 칠함
+export const SKIN_MODELS = {};
+// 모두 스킨 전용 총: 시리즈에 든 무기(shared.js guns)마다 총 전체가 다른 모양 (tools/blender/skins/forms.py). 위장 세 가지는 같은 군용 개조 총을 다르게 칠함
 for (const { id } of SKINS) if (SKDEF[id] && SKDEF[id].mode) { const t = SKIN_MODELS[id] || (SKIN_MODELS[id] = {}); for (const g of SKINS.find((k) => k.id === id).guns || []) if (FIT[g] && !t[g]) t[g] = `${id}_${g}`; }
 const skinFile = (key) => key.replace(/^(desert|forest|urban)_/, 'camo_');
 const SKM = {}, SKM_P = {};
@@ -158,10 +157,6 @@ export function loadSkinModel(key) {
       nodes.push({ obj: o, bone: u.bone || 'root', cat: u.cat || 'body', node: u.node || '', w: u.w, h: u.h });
     }
     envOf(g.scene); smaller(g.scene, texK());
-    { let calm = null, base = null; // 머리·날개는 매끈한 옻칠 그대로, 몸통에만 살아 있는 비늘
-      for (const n of nodes) n.obj.traverse((o) => { if (!o.isMesh || !/^skin_(dragon|crimson)/.test(o.material.name || '')) return; const m = o.material; if (fam !== 'dragon') { if (!base) base = patchSkin(m, fam, 2); return; } if (!base) { base = m; calm = patchSkin(m.clone(), fam, 3); } if (SCULPT.has(key) || /^(head|jaw|wing|ear|neck)/.test(n.node)) o.material = calm; });
-      if (fam === 'dragon' && base) patchSkin(base, fam, 1); }
-    { const pat = SCULPT.has(key) && { phoenix: patchPlume, aqua: patchSea }[fam]; if (pat) { const seen = new Set(); g.scene.traverse((o) => { if (o.isMesh && (o.material.name || '').startsWith('skin_' + fam) && !seen.has(o.material)) { seen.add(o.material); pat(o.material, GQ === 'low'); } }); } }
     if (RD) await upload(g.scene);
     return (SKM[key] = { key, nodes });
   }).catch((e) => { console.warn('스킨 모델을 못 불러옴', key, e); delete SKM_P[key]; throw e; });

@@ -171,8 +171,3 @@ class Theme:
         with Part('root', 'body'): s.putgrip(g, 1, 30, False, hw=13.8, z0=-70); add(s.knife(g)); s.crest(g)
 def register(*c):
     for q in c: forms.THEMES[q.__name__] = q
-import themes_a
-for n_ in ('themes_b', 'themes_c', 'themes_d'):
-    try: importlib.import_module(n_)
-    except ModuleNotFoundError as e:
-        if e.name != n_: raise

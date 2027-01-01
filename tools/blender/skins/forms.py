@@ -210,14 +210,19 @@ def tris(o, key, seed):
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); vi = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get('vertices', vi); li = np.empty(n * 3, np.int32); me.loop_triangles.foreach_get('loops', li); pi = np.empty(n, np.int32); me.loop_triangles.foreach_get('polygon_index', pi); mi = np.empty(n, np.int32); me.loop_triangles.foreach_get('material_index', mi)
     cn = np.empty(len(me.loops) * 3, np.float32); me.corner_normals.foreach_get('vector', cn); cn = cn.reshape(-1, 3); ids = np.array([MID.get(m, 1) for m in mats])[np.minimum(mi, len(mats) - 1)]
     P = co[vi].reshape(-1, 3, 3); N = cn[li].reshape(-1, 3, 3); a = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1); ok = a > 2e-3; return P[ok], N[ok], np.stack([E[pi][ok], ids[ok], np.full(ok.sum(), seed)], 1)
-def split(P, N, A, L=19.0):
-    """긴 삼각형을 나눔 (그늘이 넓은 면에도 담기게). 가늘고 긴 삼각형은 덜 나눔"""
-    n0 = len(P); L *= max(1, (n0 / 9000) ** .5)
-    for _ in range(9):
-        d = np.linalg.norm(P - np.roll(P, -1, 1), axis=2); i = d.argmax(1); mx = d[np.arange(len(d)), i]; al = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / (mx + 1e-6); m = mx > np.where(al > 7, L, np.where(al > 3, L * 2.2, L * 4.5))
-        if not m.any(): break
-        p, n, a, j = P[m], N[m], A[m], i[m]; q = np.arange(len(j)); r = lambda k: (q, (j + k) % 3); mp = (p[r(0)] + p[r(1)]) / 2; mn = n[r(0)] + n[r(1)]; mn /= np.linalg.norm(mn, axis=1, keepdims=True) + 1e-9
-        P = np.concatenate([P[~m], np.stack([p[r(0)], mp, p[r(2)]], 1), np.stack([mp, p[r(1)], p[r(2)]], 1)]); N = np.concatenate([N[~m], np.stack([n[r(0)], mn, n[r(2)]], 1), np.stack([mn, n[r(1)], n[r(2)]], 1)]); A = np.concatenate([A[~m], a, a])
+def split(P, N, A, L=26.0):
+    """긴 모서리를 나눔 (그늘이 넓은 면에도 담기게). 모서리 길이만 보고 정하므로 이웃한 두 삼각형이 늘 같은 점에서 나뉘어 틈이 안 생김"""
+    L *= max(1, (len(P) / 7000) ** .5)
+    for _ in range(7):
+        d = np.round(np.linalg.norm(P - np.roll(P, -1, 1), axis=2), 3); M = d > L; c = M.sum(1)
+        if not c.any(): break
+        m = (P + np.roll(P, -1, 1)) / 2; n = N + np.roll(N, -1, 1); n /= np.linalg.norm(n, axis=2, keepdims=True) + 1e-9; T = [(P[c == 0], N[c == 0], A[c == 0])]
+        for k in (1, 2, 3):
+            q = c == k
+            if not q.any(): continue
+            p_, n_, m_, h_, a_, M_ = P[q], N[q], m[q], n[q], A[q], M[q]; s = M_.argmax(1) if k == 1 else ((~M_).argmax(1) + 1) % 3 if k == 2 else np.zeros(len(p_), int); I = np.arange(len(p_)); v = [(p_[I, (s + i) % 3], n_[I, (s + i) % 3]) for i in range(3)]; w = [(m_[I, (s + i) % 3], h_[I, (s + i) % 3]) for i in range(3)]
+            for t in {1: ((v[0], w[0], v[2]), (w[0], v[1], v[2])), 2: ((w[0], v[1], w[1]), (v[0], w[0], w[1]), (v[0], w[1], v[2])), 3: ((v[0], w[0], w[2]), (w[0], v[1], w[1]), (w[2], w[1], v[2]), (w[0], w[1], w[2]))}[k]: T.append((np.stack([x[0] for x in t], 1), np.stack([x[1] for x in t], 1), a_))
+        P, N, A = (np.concatenate(x) for x in zip(*T))
     return P, N, A
 def shade_ao(P, N, bvh, dist=42):
     Pf, Nf = P.reshape(-1, 3), N.reshape(-1, 3); u, inv = np.unique(np.round(np.concatenate([Pf * 20, Nf * 12], 1)).astype(np.int32), axis=0, return_inverse=True); inv = inv.ravel(); first = np.zeros(len(u), np.int64); first[inv] = np.arange(len(inv)); H = hemi(); out = np.empty(len(u), np.float32); rc = bvh.ray_cast
@@ -285,7 +290,7 @@ def make(key, out):
     t0 = time.time(); sk, id = key.split('_', 1); g = GUNS[id]; mv = movers(id, out); reset(); ANIM.clear(); t = THEMES[sk](); t.g = g; t.build(g, out); safe(t.slot(g) if hasattr(t, "slot") else g); t.after(g); scr = screenpod(g, t); info = {'form': 1, 'skin': sk, 'gun': id}; scr and info.update(screen=scr); x = lasx(g); x and info.update(mount={'las': {'x': x}})
     n = export(key, f'{out}/{key}.raw.glb', info); print(f'{key:22s} 삼각형 {n:6d} {time.time() - t0:.1f}s', flush=True); return n
 if __name__ == '__main__':
-    import forms, themes, whole; out = sys.argv[1]
+    import forms, themes, arms_a, arms_b, arms_c, arms_d; out = sys.argv[1]
     for key in sys.argv[2:]:
         try: forms.make(key, out)
         except Exception as e: import traceback; print('  !! 실패', key); traceback.print_exc()
