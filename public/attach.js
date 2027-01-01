@@ -15,6 +15,7 @@ export const MOUNT = {"swarm":{"muz":{"y0":0.1972,"z":0.063,"r":0.0065,"end":0.2
 export const SKIN_MOUNT = { crimson_titan: { sight: { r: [-0.05115, 0.123], f: [0.424, 0.123], e: 0.075 }, las: { x: 0.0246 }, acc: '#ff9a3a' },
   dragon_titan: { whole: true, ret: { kind: 'dragon', at: [0, 0.008, 0.129], z: -0.125 }, las: { x: 0.0196 }, acc: '#ff5a26' }, // 흑룡: 가늠자 대신 용의 눈 조준경 (눈은 125mm 뒤) · 레이저는 목 오른쪽
   phoenix_sentinel: { whole: true, las: { x: 0.0265 }, acc: '#ffa21e' }, // 불사조: 총구·총열·개머리판 파츠는 성능만
+  aqua_storm: { whole: true, ret: { kind: 'sonar', at: [0, 0.0095, 0.1295], z: -0.115 }, las: { x: 0.0365 }, acc: '#2af0ff' }, // 메갈로돈: 잠수함 창 조준경
   dragon_swarm: { acc: '#ff5a26' }, dragon_rail: { acc: '#ff5a26' },
   dragon_tempest: { ret: { kind: 'dragon', at: [0, 0.012, 0.1176], z: -0.2 }, acc: '#ff5a26' } }; // 흑룡 템페스트: 넓은 투구 눈구멍 조준경 (눈은 200mm 뒤)
 

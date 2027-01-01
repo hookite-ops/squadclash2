@@ -104,6 +104,10 @@ def build(name, floater=False):
     rough = t.add(sp['r'], t.mul(t.sub(n2, .5), .09)); metal = sp['m']
     # 손때·문지름: 넓은 모서리는 옅게 밝아짐
     if sp['rub'] != 1: col = t.mix(t.mul(t.step(edge, .02, .5), t.step(n2, .3, .6)), col, t.scalec(col, sp['rub']))
+    if sp.get('grad'): z0, z1, gc_ = sp['grad']; col = t.mix(t.step(t.add(t.sep(P)[2], t.mul(t.sub(n2, .5), 14)), z0, z1), col, lin(gc_))   # 아래에서 위로 갈수록 짙어지는 등
+    if sp.get('caus'):  # 물결무늬: 수면에서 내려온 빛줄기 같은 그물 무늬 (등 쪽만)
+        wv = t.n('ShaderNodeVectorMath', operation='ADD'); nv = t.n('ShaderNodeTexNoise'); t.set(nv.inputs['Vector'], P); nv.inputs['Scale'].default_value = .035; sv_ = t.n('ShaderNodeVectorMath', operation='SCALE'); t.set(sv_.inputs[0], nv.outputs['Color']); sv_.inputs['Scale'].default_value = 26; t.set(wv.inputs[0], P); t.set(wv.inputs[1], sv_.outputs[0])
+        ce = t.vor(wv.outputs[0], .047, 'DISTANCE_TO_EDGE'); col = t.scalec(col, t.add(1, t.mul(t.step(ce, .13, .0), sp['caus'] * 3.2)))
     bump = None; bd = .04
     if mic == 'satin':
         col = t.scalec(col, t.add(.975, t.mul(n3, .05)))

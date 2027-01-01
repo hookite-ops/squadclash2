@@ -27,6 +27,9 @@ function texes() {
     ember: mk(radial([[0, 'rgba(255,255,235,1)'], [0.22, 'rgba(255,180,70,1)'], [0.55, 'rgba(255,70,15,0.4)'], [1, 'rgba(255,30,0,0)']])),
     flame: mk(radial([[0, 'rgba(255,250,215,1)'], [0.28, 'rgba(255,195,90,0.95)'], [0.62, 'rgba(255,80,20,0.5)'], [1, 'rgba(190,20,0,0)']])),
     smoke: mk((g) => { for (let i = 0; i < 8; i++) { const x = 18 + Math.random() * 28, y = 18 + Math.random() * 28, r = 9 + Math.random() * 13, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } }),
+    jet: mk(radial([[0, 'rgba(240,255,255,1)'], [0.25, 'rgba(120,235,255,0.95)'], [0.6, 'rgba(20,140,255,0.42)'], [1, 'rgba(0,60,200,0)']])),
+    spray: mk((g) => { for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, r = Math.pow(Math.random(), 0.7) * 27, q = 1 + Math.random() * 3.4, x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(235,252,255,0.95)'); gr.addColorStop(1, 'rgba(150,225,255,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); } }),
+    bubble: mk((g) => { const gr = g.createRadialGradient(32, 32, 15, 32, 32, 28); gr.addColorStop(0, 'rgba(120,220,255,0.05)'); gr.addColorStop(0.7, 'rgba(150,230,255,0.28)'); gr.addColorStop(0.9, 'rgba(230,252,255,0.95)'); gr.addColorStop(1, 'rgba(200,245,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const h = g.createRadialGradient(23, 22, 0, 23, 22, 7); h.addColorStop(0, 'rgba(255,255,255,1)'); h.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = h; g.fillRect(0, 0, 64, 64); }),
   };
   return TEX;
 }
@@ -44,7 +47,7 @@ export function makeDragonFx(parent, n = 130) {
     let p = null;
     for (let i = 0; i < n; i++) { const q = P[(next + i) % n]; if (q.life <= 0) { p = q; next = (next + i + 1) % n; break; } }
     if (!p) { p = P[next]; next = (next + 1) % n; } // 다 쓰이면 가장 오래된 것부터
-    if (p.k !== k) { p.k = k; p.m.map = T[k]; p.m.blending = k === 'smoke' ? THREE.NormalBlending : THREE.AdditiveBlending; p.m.needsUpdate = true; }
+    if (p.k !== k) { p.k = k; p.m.map = T[k]; p.m.blending = k === 'smoke' || k === 'bubble' ? THREE.NormalBlending : THREE.AdditiveBlending; p.m.needsUpdate = true; }
     G.updateWorldMatrix(true, false);
     p.s.position.copy(G.worldToLocal(tmp.copy(wpos))); p.v.copy(wvel); p.life = p.max = life; p.s0 = s0; p.s1 = s1; p.rot = (Math.random() - 0.5) * 2;
     p.m.rotation = Math.random() * 6.28; p.s.visible = true; p.s.scale.setScalar(s0);
@@ -56,6 +59,9 @@ export function makeDragonFx(parent, n = 130) {
       const t = 1 - p.life / p.max;
       if (p.k === 'smoke') { p.v.y += 0.03 * dt; p.v.multiplyScalar(1 - 0.9 * dt); p.m.rotation += p.rot * dt; p.m.color.setRGB(0.34, 0.32, 0.33); p.m.opacity = 0.8 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), 0.7); }
       else if (p.k === 'flame') { p.v.multiplyScalar(1 - 4.5 * dt); p.m.color.setRGB(1, 1 - 0.55 * t, 0.85 - 0.8 * t); p.m.opacity = Math.pow(1 - t, 1.3); }
+      else if (p.k === 'jet') { p.v.multiplyScalar(1 - 4.5 * dt); p.m.color.setRGB(0.75 - 0.6 * t, 0.95 - 0.35 * t, 1); p.m.opacity = 0.85 * Math.pow(1 - t, 1.3); }
+      else if (p.k === 'spray') { p.v.y -= 0.5 * dt; p.v.multiplyScalar(1 - 2.6 * dt); p.m.rotation += p.rot * dt; p.m.color.setRGB(0.8, 0.95, 1); p.m.opacity = 0.8 * Math.pow(1 - t, 1.5); }
+      else if (p.k === 'bubble') { p.v.y += 0.05 * dt; p.v.multiplyScalar(1 - 1.6 * dt); p.m.rotation = 0; p.s.position.x += Math.sin(p.seed + t * 16) * 0.012 * dt; p.m.color.setRGB(1, 1, 1); p.m.opacity = 0.85 * Math.min(1, (1 - t) * 6, t * 12); }
       else { p.v.y += 0.02 * dt; p.v.multiplyScalar(1 - 1.4 * dt); p.m.color.setRGB(1, 0.72 - 0.3 * t, 0.35 - 0.25 * t); p.m.opacity = (1 - t) * (0.65 + 0.35 * Math.sin(p.seed + t * 38)); }
       p.s.position.addScaledVector(p.v, dt);
       p.s.scale.setScalar(p.s0 + (p.s1 - p.s0) * (p.k === 'flame' ? Math.sqrt(t) : t));
@@ -302,8 +308,66 @@ function phoenixLook(D, p) {
   p.wo += 12 * b; p.wu += 5 * b * Math.sin(l * 58); p.hr += 9 * b * Math.sin(l * 42); p.tx += 10 * b * Math.sin(l * 36); p.jaw += 6 * win(l, 0.06, 0.2) * w + 6 * win(l, 0.24, 0.38) * w;
 }
 
+// ── 메갈로돈 스톰: 총이 된 기계 상어 — 느리게 헤엄치는 몸, 접혀 들어가는 등지느러미, 강철 턱 ──
+// (wu 가슴지느러미를 들어 올림 · wo 비틂 · tl 좌우 엇갈려 기울임 · bz 등지느러미가 접힌 정도 0~100) 꺼내기·살펴보기 시간은 tools/anim/sets.mjs 의 aqua 와 같음
+function sharkDraw(t, p) { // 1.75 초: 어두운 물속에서 눈을 켜고 → 꼬리를 크게 치며 솟구쳐 → 입을 쩍 벌렸다가 내려앉으며 콱 → 등지느러미가 착착 펴짐
+  const dark = 1 - ramp(t, 0.16, 0.44), leap = env(t, 0.1, 0.4, 0.78, 1.0), bite = env(t, 0.42, 0.72, 0.9, 0.97);
+  p.eye *= t < 0.12 ? 0 : ramp(t, 0.12, 0.24) * (1 + 0.8 * win(t, 0.5, 1.0)); p.glow *= 1 - 0.85 * dark; p.glow += 1.3 * win(t, 0.8, 1.5);
+  p.tx += 34 * leap * Math.sin(t * 13.5); p.nx += -9 * leap * Math.sin(t * 13.5 - 0.9) + 5 * env(t, 0.97, 1.0, 1.04, 1.3) * Math.sin(t * 36); p.nz += 12 * win(t, 0.1, 0.6) - 13 * win(t, 0.6, 0.98) + 6 * win(t, 0.98, 1.3); p.hp += 11 * bite - 5 * win(t, 0.94, 1.12);
+  p.jaw += 21 * bite - 15 * env(t, 0.96, 0.99, 1.2, 1.5); p.wu += 20 * leap - 16 * win(t, 0.86, 1.2); p.tl += 10 * leap * Math.sin(t * 9); p.bz += 100 * (1 - ramp(t, 1.0, 1.26));
+  p.wave = ramp(t, 0.9, 1.35); p.wavek = 1.5 * win(t, 0.86, 1.45); p.flame = 1.2 * win(t, 0.5, 0.92);
+}
+function sharkReload(t, p, empty) { // 2.25 / 2.7 초: 기뢰를 떨구면 빛이 꺼지고 음파를 쏘며 내려다봄 → 새 기뢰를 배에 물리면 이를 맞부딪치고 빛이 머리까지 차오름 (빈 탄창: 등지느러미를 접었다 펴며 으르렁)
+  const S = 1.34, see = env(t, 0.3, 0.55, 1.05, 1.28), g = t - S;
+  p.glow *= 1 - 0.7 * env(t, 0.2, 0.4, 1.1, S); p.egg = t < 0.24 ? 1 : t < 0.55 ? 0.15 : 0.5 + 1.3 * ramp(t, 0.7, S) * (1 - 0.6 * ramp(g, 0, 0.5)); p.glow += 1.4 * win(g, -0.02, 0.62);
+  p.nx += 15 * see + 5 * see * Math.sin(t * 6.2); p.nz += -17 * see + 9 * win(g, 0.02, 0.36); p.nb = 0.45 * see; p.hy += 10 * see; p.hr += 9 * see; p.hp += -7 * see + 6 * win(g, 0, 0.26);
+  p.jaw += -11 * env(t, 0.26, 0.34, 0.44, 0.6) + 6 * see + 20 * win(g, -0.24, 0.05) - 15 * env(g, 0.02, 0.05, 0.2, 0.42); p.tx += 15 * see * Math.sin(t * 7.5) + 24 * env(g, 0, 0.08, 0.3, 0.7) * Math.sin(t * 19);
+  p.wu += 12 * win(t, 0.18, 0.5) - 8 * see + 20 * win(g, 0, 0.44); p.tl += 14 * see; p.bz += 42 * see; p.wave = ramp(g, 0, 0.45); p.wavek = 1.6 * win(g, -0.02, 0.56);
+  if (empty) { const r = env(t, 1.94, 2.06, 2.34, 2.5); p.bz += 100 * env(t, 1.62, 1.74, 1.98, 2.1); p.nz += 11 * r; p.hp += 7 * r; p.nx += 3 * r * Math.sin(t * 34); p.jaw += 19 * r - 15 * win(t, 2.44, 2.62); p.wu += 20 * r; p.glow += 0.9 * r; p.tx += 16 * r * Math.sin(t * 21); p.flame = 1.1 * win(t, 2.0, 2.36); }
+}
+function sharkInspect(t, p) { // 4.8 초: 손을 떠나 몸을 굴리며 헤엄침 → 돌아와 이빨을 드러내고 이쪽을 노려봄 → 딱, 딱 → 몸을 부르르 털며 물을 튀김
+  const swim = env(t, 0.5, 0.9, 2.7, 3.05), eyeing = env(t, 3.05, 3.3, 3.95, 4.2), sh = env(t, 4.18, 4.26, 4.52, 4.66);
+  p.tx += 36 * swim * Math.sin(t * 8.4) + 20 * sh * Math.sin(t * 46); p.nx += -14 * swim * Math.sin(t * 8.4 - 1.1) + 21 * eyeing + 7 * sh * Math.sin(t * 46); p.nb = 0.9 * swim + 0.3 * eyeing; p.nz += 7 * swim * Math.sin(t * 2.6) + 4 * eyeing;
+  p.wu += 13 * swim * Math.sin(t * 4.2 + 0.5) + 16 * win(t, 2.7, 3.2) + 9 * sh * Math.sin(t * 50); p.tl += 24 * swim * Math.cos(t * 2.1); p.wo += 9 * swim * Math.sin(t * 4.2);
+  p.hy += 17 * eyeing; p.hr += -8 * eyeing + 12 * sh * Math.sin(t * 46 + 1); p.hp += 5 * eyeing; p.eye *= 1 + 0.9 * eyeing; p.glow += 0.7 * swim + 0.8 * eyeing;
+  p.jaw += 8 * swim * (0.5 + 0.5 * Math.sin(t * 4.2)) + 15 * eyeing - 30 * (env(t, 3.44, 3.5, 3.52, 3.6) + env(t, 3.7, 3.76, 3.78, 3.88)) - 14 * env(t, 2.96, 3.0, 3.03, 3.12); p.bz += 100 * win(t, 0.3, 0.86);
+  p.wave = (t * 0.9) % 1; p.wavek = 0.9 * swim; p.flame = 0.7 * win(t, 1.3, 2.1);
+}
+function sharkIdle(D, p, dt, ev) { // 천천히 헤엄치듯 좌우로 · 가끔 음파를 쏘거나 이를 딱 · 아가미에서 거품
+  D.lookT -= dt; if (D.lookT <= 0) { D.lookAt = D.t; D.lookT = 6 + Math.random() * 5; D.lookDir = Math.random() < 0.55 ? 1 : -1; D.snort = true; ev('sonar', 0.5); }
+  D.puffT -= dt; if (D.puffT <= 0) { D.puffT = 2.4 + Math.random() * 2.6; ev('puff2'); }
+}
+function sharkLook(D, p, ev) {
+  const w = D.idleW, s = D.t * 1.25, l = D.t - D.lookAt, e = env(l, 0.05, 0.7, 1.5, 2.3) * w; p.tx += 7 * w * Math.sin(s); p.nx += -3.4 * w * Math.sin(s - 0.9); p.tl += 6 * w * Math.sin(s - 0.5); p.wu += 3 * w * Math.sin(s * 0.7);
+  p.nx += 9 * D.lookDir * e; p.hy += 7 * D.lookDir * e; p.hr += -4 * D.lookDir * e; p.jaw += 5 * e - 15 * env(l, 1.52, 1.57, 1.6, 1.72) * w; p.wave = Math.max(p.wave, 1 - ramp(l, 0, 0.7)); p.wavek += 1.1 * win(l, 0, 0.75) * w; if (D.snort && l >= 1.57) { D.snort = false; if (w > 0.6) ev('clamp', 0.35); }
+}
+const DFIN = [0.0245, 0.051, 0.094], VF = new THREE.Vector3(); // 등지느러미 세 토막이 접힐 때 내려가는 길이
+
 const QF = new THREE.Quaternion();
 const SPEC = {
+  aqua_storm: {
+    breath: 4.2, pitch: 1, vol: 1, fxk: 1.7, burst: 6, showDraw: 1.75, showLen: 10, blast: true, rib: 0, smk: 0.28, halo: 0x40d8ff, kinds: { get flame() { return Math.random() < 0.5 ? 'spray' : 'jet'; }, halo: 'jet', ember: 'bubble', smoke: 'bubble' },
+    rates: { hp: 15, hy: 12, hr: 12, np: 12, ny: 12, jaw: 42, wo: 12, wu: 14, bz: 19, tl: 9, nx: 12, nz: 12, nb: 8, tx: 15, tc: 9 },
+    breathe(p, br) { p.jaw += 1.6 * br; p.wu += 1.5 * br; p.glow *= 0.78 + 0.45 * br; },
+    idle: sharkIdle, look: sharkLook,
+    fire(D, p, f) { const s = D.t - D.shotAt; p.jaw += 9 * win(s, 0, 0.09) + 7 * f; p.hp += 1.6 * win(s, 0, 0.09); p.wu -= 9 * f; p.tx += 5 * f * Math.sin(D.t * 26); },
+    bend: { y0: 0.386, y1: 0.438, y2: 0.3, cz: 0.066 },
+    fold: 52,
+    wings(N, D, C, ads) { // 가슴지느러미: 들어 올림 · 비틂 · 엇갈림 (정조준하면 몸 옆으로 접음) + 등지느러미 세 토막이 등판 속으로 접혀 들어감
+      const f = this.fold * ads; for (const [o, k] of [[N.wing_l, 1], [N.wing_r, -1]]) { D.qa.setFromAxisAngle(AY, k * (C.wu - f) * D2R); D.qb.setFromAxisAngle(AX, (-C.wo + k * C.tl) * D2R); setQ(o, D.q0, D.qa, D.qb); }
+      const F = D.fins || (D.fins = ['fin1', 'fin2', 'fin3'].map((n, i) => (N[n] || []).map((o) => ({ o, p: o.position.clone(), d: VF.set(0, 0, -DFIN[i]).clone().applyQuaternion(o.quaternion) })))), u = Math.min(1, Math.max(0, C.bz / 100, ads * 1.15));
+      for (let i = 0; i < 3; i++) { const e = sm(Math.min(1, Math.max(0, u * 1.5 - (2 - i) * 0.25))); for (const q of F[i]) q.o.position.copy(q.p).addScaledVector(q.d, e); }
+    },
+    mouth: [0, 0.199, -0.003], nose: [[0.039, -0.075, 0.004], [-0.039, -0.075, 0.004]], fwd: [0, 0.05, 0],
+    seams: ['seam0', 'seam1', 'seam2', 'seam3', 'seam4', 'seam5', 'seam6', 'seam7', 'seam8'], seamS: [0.72, 0.79, 0.86, 0.93, 0.6, 0.4, 0.24, 0.12, 0], emberDir: [0, 0, 1],
+    ev: {
+      Draw: [[0.06, 'splash'], [0.5, 'rumble', 0.8], [0.93, 'clamp'], [1.02, 'servo'], [1.0, 'puff']],
+      Reload: [[0.26, 'puff'], [0.58, 'sonar'], [1.38, 'clamp'], [1.44, 'puff']],
+      ReloadEmpty: [[0.26, 'puff'], [0.58, 'sonar'], [1.38, 'clamp'], [1.64, 'servo', 0.7], [1.98, 'rumble'], [2.02, 'servo', 0.9], [2.5, 'clamp', 0.8]],
+      Inspect: [[0.5, 'splash', 0.9], [1.35, 'rumble', 0.6], [2.98, 'clamp', 0.7], [3.48, 'clamp'], [3.74, 'clamp', 0.9], [4.2, 'splash', 0.6], [4.26, 'puff']],
+    },
+    poses: { Draw: sharkDraw, Reload: (t, p) => sharkReload(t, p, false), ReloadEmpty: (t, p) => sharkReload(t, p, true), Inspect: sharkInspect },
+  },
   dragon_titan: {
     breath: 3.4, pitch: 1, vol: 1, fxk: 1, burst: 4, showDraw: 1.6, showLen: 10, blast: true,
     rates: { hp: 16, hy: 14, hr: 14, np: 12, ny: 12, jaw: 38, wo: 15, wu: 22, bz: 10, tl: 16, nx: 13, nz: 13, nb: 9, tx: 12, tc: 8 },
@@ -480,7 +544,7 @@ function setQ(objs, q0, a, b) { if (!objs) return; for (let i = 0; i < objs.leng
 export function makeDragon(root, { fx = null, sound = null } = {}) {
   const W = skinNodesOf(root), N = W && W.nodes, S = SPEC[root && root.userData.skinModel];
   if (!N || !S || !N.head || !N.head.length) return null;
-  const head = N.head, jaw = N.jaw || [], neck = N.neck || [];
+  const head = N.head, jaw = N.jaw || [], neck = N.neck || [], K = S.kinds || { flame: 'flame', ember: 'ember', smoke: 'smoke' };
   const all = []; for (const k in N) for (const o of N[k]) all.push(o);
   const q0 = new Map(all.map((o) => [o, o.quaternion.clone()]));
   const B = S.bend, BU = B ? { uNk: { value: new THREE.Vector4(0, 0, B.y0, B.y1 - B.y0) }, uTl: { value: new THREE.Vector4() }, uBd: { value: new THREE.Vector3(0, B.cz, 0) } } : null;
@@ -490,7 +554,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
       g.traverse((m) => { if (!m.isMesh || m.userData.bent) return; mt.multiplyMatrices(ri, m.matrixWorld); const off = wing ? m.position.clone() : new THREE.Vector3().setFromMatrixPosition(mt); m.material = bendMat(m.material, BU, off, wing); m.userData.bent = m.userData.ownMat = true; }); } }
   const eggs = []; if (B) { const mg = root.getObjectByName('mag'); if (mg) mg.traverse((m) => { if (m.isMesh && /ember/.test((m.material && m.material.name) || '') && m.visible) { m.material = m.material.clone(); eggs.push({ m: m.material, k: m.material.emissiveIntensity || 1 }); } });
     if (mg) { const T = texes(); const bx = new THREE.Box3(), ec = new THREE.Vector3(0, 0, -0.05), im = new THREE.Matrix4().copy(mg.matrixWorld).invert(), mt = new THREE.Matrix4(); mg.traverse((m) => { if (m.isMesh && m.visible && /^skin_/.test(m.material.name || '')) { m.geometry.computeBoundingBox(); bx.union(m.geometry.boundingBox.clone().applyMatrix4(mt.multiplyMatrices(im, m.matrixWorld))); } }); if (!bx.isEmpty()) { bx.getCenter(ec); ec.z = bx.min.z + 0.03; } // 알의 불빛 자리
-      for (const [k, z] of [['flame', 0.105], ['ember', 0.06]]) { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: T[k], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: 0xff9038 })); h.position.copy(ec); h.scale.setScalar(z); h.renderOrder = 5; h.visible = false; h.userData.halo = true; mg.add(h); W.added.push(h); eggs.push({ h }); } } }
+      for (const [k, z] of [['flame', 0.105], ['ember', 0.06]]) { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: T[K.halo || K[k]], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: S.halo || 0xff9038 })); h.position.copy(ec); h.scale.setScalar(z); h.renderOrder = 5; h.visible = false; h.userData.halo = true; mg.add(h); W.added.push(h); eggs.push({ h }); } } }
   const mats = (objs, re) => { const out = []; for (const o of objs || []) o.traverse((m) => { if (!m.isMesh || !m.material || !re.test(m.material.name || '')) return; if (!m.userData.ownMat) { m.material = m.material.clone(); m.userData.ownMat = true; } out.push({ m: m.material, k: m.material.emissiveIntensity || 1 }); }); return out; };
   const wingObjs = [...(N.wing_l || []), ...(N.wing_r || []), ...(N.wing_u || []), ...(N.wing_d || [])];
   // 불티가 피어오를 자리: 불씨 이음 메시의 꼭짓점 중 바깥(emberDir)을 보는 것 몇 개 (이음 노드 기준 좌표)
@@ -553,18 +617,18 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
   function flame(k) { // 입에서 앞으로 뿜는 불꽃 한 조각
     mouthW(v1, v2); vel.copy(v2).multiplyScalar(0.7 + Math.random() * 0.7);
     vel.x += (Math.random() - 0.5) * 0.22; vel.y += (Math.random() - 0.5) * 0.22 + 0.05; vel.z += (Math.random() - 0.5) * 0.22;
-    fx.spawn('flame', v1, vel, 0.12 + Math.random() * 0.15, 0.011 * k * S.fxk, 0.038 * k * S.fxk);
+    fx.spawn(K.flame, v1, vel, 0.12 + Math.random() * 0.15, 0.011 * k * S.fxk, 0.038 * k * S.fxk);
   }
   function blast(k, sp0) { // 뿜는 불줄기: 입에서 좁게 나와 퍼지며 커짐
     mouthW(v1, v2); vel.copy(v2).multiplyScalar((0.5 + Math.random() * 1.9) * sp0); const sp = 0.16; vel.x += (Math.random() - 0.5) * sp; vel.y += (Math.random() - 0.5) * sp + 0.05; vel.z += (Math.random() - 0.5) * sp;
-    v1.addScaledVector(v2, Math.random() * 0.02); const big = Math.random() < 0.6; fx.spawn(big ? 'flame' : 'ember', v1, vel, (big ? 0.2 + Math.random() * 0.2 : 0.35 + Math.random() * 0.4) * (0.4 + 0.6 * sp0), big ? 0.013 * k : 0.004, big ? (0.06 + Math.random() * 0.05) * k : 0.0012);
+    v1.addScaledVector(v2, Math.random() * 0.02); const big = Math.random() < 0.6; fx.spawn(big ? K.flame : K.ember, v1, vel, (big ? 0.2 + Math.random() * 0.2 : 0.35 + Math.random() * 0.4) * (0.4 + 0.6 * sp0), big ? 0.013 * k : 0.004, big ? (0.06 + Math.random() * 0.05) * k : 0.0012);
   }
-  function emberAt(pos, up, k = 1) { vel.set((Math.random() - 0.5) * 0.02, up, (Math.random() - 0.5) * 0.02); fx.spawn('ember', pos, vel, 0.7 + Math.random() * 0.8, 0.0026 * k, 0.001); }
-  function burst(k) { for (let i = 0; i < S.burst; i++) flame(k * (0.7 + Math.random() * 0.4)); for (let i = 0; i < 2; i++) { mouthW(v1, v2); vel.copy(v2).multiplyScalar(0.4 + Math.random() * 0.5); vel.x += (Math.random() - 0.5) * 0.3; vel.y += Math.random() * 0.25; vel.z += (Math.random() - 0.5) * 0.3; fx.spawn('ember', v1, vel, 0.35 + Math.random() * 0.35, 0.0028 * Math.sqrt(S.fxk), 0.0012); } }
+  function emberAt(pos, up, k = 1) { vel.set((Math.random() - 0.5) * 0.02, up, (Math.random() - 0.5) * 0.02); fx.spawn(K.ember, pos, vel, 0.7 + Math.random() * 0.8, 0.0026 * k, 0.001); }
+  function burst(k) { for (let i = 0; i < S.burst; i++) flame(k * (0.7 + Math.random() * 0.4)); for (let i = 0; i < 2; i++) { mouthW(v1, v2); vel.copy(v2).multiplyScalar(0.4 + Math.random() * 0.5); vel.x += (Math.random() - 0.5) * 0.3; vel.y += Math.random() * 0.25; vel.z += (Math.random() - 0.5) * 0.3; fx.spawn(K.ember, v1, vel, 0.35 + Math.random() * 0.35, 0.0028 * Math.sqrt(S.fxk), 0.0012); } }
   function smoke(nose) {
     if (nose) head[0].localToWorld(v1.copy(NOSE[Math.random() < 0.5 ? 0 : 1])); else mouthW(v1);
     vel.set((Math.random() - 0.5) * 0.02, 0.03 + Math.random() * 0.03, (Math.random() - 0.5) * 0.02);
-    fx.spawn('smoke', v1, vel, 1.1 + Math.random() * 0.8, 0.01 * S.fxk, 0.05 * S.fxk);
+    const q = (S.smk || 1) * S.fxk * (S.smk ? 0.5 + Math.random() : 1); fx.spawn(K.smoke, v1, vel, 1.1 + Math.random() * 0.8, 0.01 * q, (S.smk ? 0.014 : 0.05) * q);
   }
   function seamEmber() {
     const j = (Math.random() * D.seamPts.length) | 0, L = D.seamPts[j]; if (!L || !L.length) return;
@@ -577,6 +641,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (k === 'puff2') { if (fx && head[0].visible) for (let i = 0; i < 2; i++) smoke(true); return; } // 숨 쉴 때 콧김 (소리 없음)
     if (k === 'spark') { if (fx && head[0].visible) burst(0.75); return; }
     if (k === 'blaze') { if (fx && head[0].visible) for (let i = 0; i < 16; i++) seamEmber(); return; }   // 칼날을 따라 불티 (나이프)                         // 씹을 때 입가 불티
+    if (k === 'splash' && fx && head[0].visible) for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28; head[0].localToWorld(v1.set(Math.cos(a) * 0.03, -0.3 + Math.random() * 0.45, Math.sin(a) * 0.03)); vel.set((Math.random() - 0.5) * 0.35, 0.1 + Math.random() * 0.3, (Math.random() - 0.5) * 0.3); fx.spawn(i % 3 ? 'spray' : 'bubble', v1, vel, 0.45 + Math.random() * 0.5, i % 3 ? 0.014 : 0.003, i % 3 ? 0.06 : 0.005); }
     if (k === 'snort' && fx) for (let i = 0; i < 5; i++) smoke(true);
     if (!quiet && sound) sound(k, S.vol * vol, S.pitch);
   }
@@ -623,7 +688,7 @@ export function makeDragon(root, { fx = null, sound = null } = {}) {
     if (B) { // 목·꼬리·갈비뼈·날개 끝
       if ((st.shot || 0) !== D.shotN) { if (D.shotN !== undefined) D.recV += 5.2 * (1 - 0.75 * ads); D.shotN = st.shot || 0; } D.recV += (-420 * D.rec - 26 * D.recV) * dt; D.rec += D.recV * dt; // 쏘면 목이 움찔
       const q = 1 - 0.8 * ads, sw = D.t * 1.7, y0 = B.y0 - (B.y0 - B.y2) * Math.min(1, Math.max(0, C.nb)); D.bx = -(C.nx + 1.6 * q * Math.sin(sw * 0.61)) * D2R; D.bz = (C.nz + 1.3 * q * Math.sin(sw) + 9 * D.rec * 57.3 * 0.12) * D2R; BU.uNk.value.set(D.bx, D.bz, y0, B.y1 - y0);
-      D.tph += dt * (2.1 + Math.abs(C.tx) * 0.05); BU.uTl.value.set(C.tx * D2R, C.tc * D2R, D.tph, 0.05 + Math.abs(C.tx) * 0.0016); BU.uBd.value.x = 0.05 * br * (1 - 0.6 * ads);
+      D.tph += dt * (2.1 + Math.abs(C.tx) * 0.05); BU.uTl.value.set(C.tx * D2R, C.tc * D2R, D.tph, 0.05 + Math.abs(C.tx) * 0.0016); BU.uBd.value.x = (S.rib === undefined ? 0.05 : S.rib) * br * (1 - 0.6 * ads);
       const wv = (C.wu - D.wuP) / Math.max(dt, 1e-3); D.wuP = C.wu; D.flexV += (-260 * (D.flex + wv * 0.0011) - 22 * D.flexV) * dt; D.flex += D.flexV * dt; BU.uBd.value.z = Math.max(-0.75, Math.min(0.75, D.flex));
       for (const g of eggs) if (g.h) { const o = Math.min(0.6, Math.max(0, p.egg - 1.15) * 0.22) * (0.85 + 0.15 * Math.sin(D.t * 31)); g.h.visible = o > 0.01; g.h.material.opacity = o; } else g.m.emissiveIntensity = g.k * p.egg * (0.7 + 0.5 * br);
     }

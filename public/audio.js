@@ -37,7 +37,7 @@ export function initAudio() {
   } catch { AC = null; }
 }
 // 녹음된 효과음 (public/sounds/skin_*.wav — 요원 스킨·스킨 팩 효과음). 처음 소리를 켤 때 한 번 불러 둠
-const SAMPLES = {}, SAMPLE_NAMES = ['equip', 'shot', 'kill', 'ultimate', 'hit', 'ui', 'dragon_roar', 'dragon_growl', 'dragon_snort', 'dragon_chomp', 'phoenix_cry', 'phoenix_trill', 'phoenix_flap', 'phoenix_peck']; // dragon_*: 흑룡 구조 스킨의 포효·으르렁·콧김·물기 · phoenix_*: 불사조의 외침·지저귐·날갯짓·부리 (tools/sfx/phoenix.py)
+const SAMPLES = {}, SAMPLE_NAMES = ['equip', 'shot', 'kill', 'ultimate', 'hit', 'ui', 'dragon_roar', 'dragon_growl', 'dragon_snort', 'dragon_chomp', 'phoenix_cry', 'phoenix_trill', 'phoenix_flap', 'phoenix_peck', 'aqua_rumble', 'aqua_clamp', 'aqua_sonar', 'aqua_servo', 'aqua_splash']; // dragon_*: 흑룡 구조 스킨의 포효·으르렁·콧김·물기 · phoenix_*: 불사조의 외침·지저귐·날갯짓·부리 (tools/sfx/phoenix.py) · aqua_*: 기계 상어의 으르렁·강철 턱·음파·등지느러미 모터·물보라 (tools/sfx/shark.py)
 let samplesAsked = false;
 function loadSamples() {
   if (samplesAsked || !AC) return;

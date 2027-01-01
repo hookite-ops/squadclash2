@@ -143,6 +143,18 @@ totalEmissiveRadiance += k * (mix(vec3(1., .5, .07), vec3(1., .09, .2), smoothst
   m.customProgramCacheKey = () => 'sc2plume'; return m;
 }
 
+// 기계 상어(아쿠아 메카 스톰): 위를 보는 면에 물결을 지나온 빛그물이 일렁임 · 비스듬한 빛에 등판이 하얗게 뜨지 않게
+export function patchSea(m, lite) { // lite: 휴대폰은 빛그물을 한 겹만
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = T; sh.vertexShader = 'varying vec3 vSeP, vSeN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeP = position; vSeN = normal;');
+    sh.fragmentShader = `varying vec3 vSeP, vSeN; uniform float uT;
+float seaLight(vec2 p, float t) { vec2 i = p; float c = 0.; for (int n = 0; n < ${lite ? 2 : 3}; n++) { float q = t * (1. - .32 * float(n)); i = p + vec2(cos(q - i.x) + sin(q + i.y), sin(q - i.y) + cos(q + i.x)); c += 1. / length(vec2(p.x * .0048 / (sin(i.x + q) + 1e-4), p.y * .0048 / (cos(i.y + q) + 1e-4))); } return pow(abs(1.17 - pow(c / ${lite ? '2.' : '3.'}, 1.4)), 8.); }
+` + sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = mix(.14, material.specularF90, metalnessFactor);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ float up = smoothstep(.05, .85, normalize(vSeN).z), a = clamp(dot(normal, normalize(vViewPosition)), 0., 1.), c = min(1.4, seaLight(mod(vSeP.yx * 46. + vSeP.z * 9., 6.28318) - 250., uT * .85 + 23.));
+totalEmissiveRadiance += vec3(.16, .72, 1.) * c * up * (.3 + .7 * a) * (1. - .7 * metalnessFactor) * .19 + vec3(.01, .2, .42) * pow(1. - a, 3.) * smoothstep(.1, .35, a) * .3 * (1. - metalnessFactor); }`); };
+  m.customProgramCacheKey = () => 'sc2sea' + (lite ? 1 : 0); return m;
+}
+
 // ── 스킨 전용 총 (모양까지 스킨마다 다른 총: tools/blender/skins/forms.py) ─────────────────────────
 // 텍스처 없이 꼭짓점 값 fdat = (그늘, 모서리, 재질 번호, 조각마다 다른 값)으로 그림. 재질 0 은 살아 있는 스킨 표면(skinMain), 나머지는 스킨 색을 쓰는 금속 · 빛 · 수정
 const GEMC = { ice: ['#3f9fe0', 0.5], diamond: ['#dff0ff', 0.6], gold: ['#ff1f3c', 0.8], aurora: ['#1fd6a4', 0.75], obsidian: ['#120a1c', 0.55], darkmatter: ['#1a0830', 0.75], atomic: ['#8effa0', 0.6], aqua: ['#4fdcff', 0.7], crimson: ['#ff4a2a', 0.7], dragon: ['#ff3a14', 0.8], phoenix: ['#ff6a1a', 0.8], galaxy: ['#b48cff', 0.7], orion: ['#8fc0ff', 0.7], sakura: ['#ff9cc4', 0.5], tiger: ['#ffb02a', 0.8], halloween: ['#a23cff', 0.8] };
