@@ -234,10 +234,11 @@ def bad_ngons(me, ex=0):
     return out
 def clean(o, ang=0.6):
     """이어진 평면을 한 면으로. 꼬인 면이 생기면 그 자리만 합치지 않고 다시"""
+    # 합친 큰 면에 dissolve_degenerate 를 쓰면 면이 접혀 구멍이 나므로 쓰지 않음 (맹호 옆구리)
     b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=4e-3); m0 = bpy.data.meshes.new('c0'); b.to_mesh(m0); b.free(); keep = set(); E = None
     for it in range(5):
         b = bmesh.new(); b.from_mesh(m0); b.edges.ensure_lookup_table(); ed = [e for e in b.edges if e.index not in keep] if keep else b.edges; vs = [v for v in b.verts if not any(e.index in keep for e in v.link_edges)] if keep else b.verts
-        bmesh.ops.dissolve_limit(b, angle_limit=ang * D2R, verts=vs, edges=ed, delimit={'MATERIAL'}); bmesh.ops.dissolve_degenerate(b, edges=b.edges, dist=4e-3); b.to_mesh(o.data); b.free(); o.data.update(); bad = bad_ngons(o.data)
+        bmesh.ops.dissolve_limit(b, angle_limit=ang * D2R, verts=vs, edges=ed, delimit={'MATERIAL'}); b.to_mesh(o.data); b.free(); o.data.update(); bad = bad_ngons(o.data)
         if not bad: break
         if E is None:
             V = np.empty(len(m0.vertices) * 3, np.float32); m0.vertices.foreach_get('co', V); V = V.reshape(-1, 3); E = np.empty(len(m0.edges) * 2, np.int32); m0.edges.foreach_get('vertices', E); E = E.reshape(-1, 2)

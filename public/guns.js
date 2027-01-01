@@ -124,8 +124,8 @@ export function fadeMat(o, si) {
 // ── 구조 스킨: 총 모양 자체가 바뀌는 스킨 (assets/skins/<스킨>_<무기>.glb) ─────────────
 // 모델 노드 extras: bone(붙일 뼈) · cat(파츠 역할: muz·barrel·irons·ironr·stock …) · node(움직이는 부품). 좌표는 무기 root 기준 (x 오른쪽 · y 총구 · z 위).
 // 붙이면 원래 총 메시(root 아래)를 숨기고 역할 표시를 떼어 두고, 스킨 메시를 같은 이름의 뼈에 붙인다 → 손·장전 동작이 그대로 맞고 파츠도 스킨 부품을 숨기고 옮긴다.
-const SCULPT = new Set(['dragon_titan', 'phoenix_sentinel', 'aqua_storm']); // 비늘까지 하나하나 조각한 모델: 구운 색을 그대로 두고 틈새 불빛만 흐르게
-export const SKIN_MODELS = { crimson: { titan: 'crimson_titan' }, dragon: { titan: 'dragon_titan', swarm: 'dragon_swarm', tempest: 'dragon_tempest', rail: 'dragon_rail', razor: 'dragon_razor' }, phoenix: { sentinel: 'phoenix_sentinel' }, aqua: { storm: 'aqua_storm' } };
+const SCULPT = new Set(['dragon_titan', 'phoenix_sentinel', 'aqua_storm', 'tiger_titan']); // 비늘까지 하나하나 조각한 모델: 구운 색을 그대로 두고 틈새 불빛만 흐르게
+export const SKIN_MODELS = { crimson: { titan: 'crimson_titan' }, dragon: { titan: 'dragon_titan', swarm: 'dragon_swarm', tempest: 'dragon_tempest', rail: 'dragon_rail', razor: 'dragon_razor' }, phoenix: { sentinel: 'phoenix_sentinel' }, aqua: { storm: 'aqua_storm' }, tiger: { titan: 'tiger_titan' } };
 // 나머지도 모두 스킨 전용 총: 시리즈에 든 무기(shared.js guns)마다 총 전체가 다른 모양 (tools/blender/skins/forms.py). 위장 세 가지는 같은 군용 개조 총을 다르게 칠함
 for (const { id } of SKINS) if (SKDEF[id] && SKDEF[id].mode) { const t = SKIN_MODELS[id] || (SKIN_MODELS[id] = {}); for (const g of SKINS.find((k) => k.id === id).guns || []) if (FIT[g] && !t[g]) t[g] = `${id}_${g}`; }
 const skinFile = (key) => key.replace(/^(desert|forest|urban)_/, 'camo_');

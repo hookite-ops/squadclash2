@@ -42,7 +42,7 @@ renderer.debug.checkShaderErrors = location.hostname === 'localhost' && !/[?&]no
 renderer.info.autoReset = false; // 한 프레임에 그린 양을 모두 더해서 셈 (frame 에서 직접 초기화)
 renderer.toneMapping = TONE; // 밝은 곳이 하얗게 날아가지 않고 부드럽게 눌림
 const phoneSet = isTouch && gfx !== 'high'; // 휴대폰: 그림만 절반 크기인 가벼운 모델 묶음(assets/m)을 받음 → 데이터·메모리 절약
-if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(/(^|\/)assets\/((?:props|ops|vm)\/[^/]+\.glb|(?:robot|parts)\.glb|skins\/(?:dragon_(?:titan|swarm|tempest|rail|razor)|crimson_titan|phoenix_sentinel|aqua_storm)\.glb)$/, '$1assets/m/$2'));
+if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(/(^|\/)assets\/((?:props|ops|vm)\/[^/]+\.glb|(?:robot|parts)\.glb|skins\/(?:dragon_(?:titan|swarm|tempest|rail|razor)|crimson_titan|phoenix_sentinel|aqua_storm|tiger_titan)\.glb)$/, '$1assets/m/$2'));
 setGunQuality(gfx, phoneSet);
 setGearQuality(gfx);
 initGunEnv(renderer);
@@ -259,8 +259,8 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
   mg: { pos: [0.2, -0.2, -0.5], adsZ: -0.36, kick: [0.03, 0.03], fov: 56 },
 };
 // 1인칭 손·무기: 무기고 19 로봇 팔 모델과 동작 (fpv.js). 동작 박자의 기계음은 장전 소리로
-const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 }, PHX_SND = { cry: 0.46, trill: 0.34, flap: 0.5, peck: 0.5 }, AQ_SND = { rumble: 0.55, clamp: 0.55, sonar: 0.3, servo: 0.36, splash: 0.5 }, CREATURE_SND = { ...DRAGON_SND, ...PHX_SND, ...AQ_SND };
-const dragonSound = (k, v = 1, r = 1) => sfxSample((PHX_SND[k] ? 'phoenix_' : AQ_SND[k] ? 'aqua_' : 'dragon_') + k, CREATURE_SND[k] * v, 0, r * (0.96 + Math.random() * 0.08)); // r: 새끼 용(스웜)은 높고 가늘게
+const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 }, PHX_SND = { cry: 0.46, trill: 0.34, flap: 0.5, peck: 0.5 }, AQ_SND = { rumble: 0.55, clamp: 0.55, sonar: 0.3, servo: 0.36, splash: 0.5 }, TG_SND = { maul: 0.66, snarl: 0.5, chuff: 0.46, purr: 0.42, swat: 0.5 }, CREATURE_SND = { ...DRAGON_SND, ...PHX_SND, ...AQ_SND, ...TG_SND };
+const dragonSound = (k, v = 1, r = 1) => sfxSample((PHX_SND[k] ? 'phoenix_' : AQ_SND[k] ? 'aqua_' : TG_SND[k] ? 'tiger_' : 'dragon_') + k, CREATURE_SND[k] * v, 0, r * (0.96 + Math.random() * 0.08)); // r: 새끼 용(스웜)은 높고 가늘게
 const hand = createHandling(); // 총의 무게감 (시점·걸음·달리기·착지·반동·숨)
 const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { if (joined) hand.beat(k, v || 1); if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (CREATURE_SND[k]) dragonSound(k, v, r); });
 const isDragonGun = (wi, si) => isDragonSkin(skinModelId(si, WEAPONS[wi] && WEAPONS[wi].vm2)); // 흑룡 구조 스킨: 꺼낼 때·살펴볼 때 용이 직접 포효하므로 합성 장착음은 뺌
