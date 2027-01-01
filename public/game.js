@@ -10,7 +10,7 @@ import { createHandling } from './handling.js';
 import { makeRig, rigHold, rigShot, rigSwing, rigFlinch, rigReload, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
 import { loadRobot } from './robot.js';
 import { gear, dropGear, setGearQuality } from './gear.js';
-import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sfxTone, sfxImpact as playImpact, sfxWhiz, sfxReload, sfxUI, setAmbient, engineSound, sfxSkin, sfxSample } from './audio.js';
+import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sfxTone, sfxImpact as playImpact, sfxWhiz, sfxReload, sfxUI, setAmbient, engineSound, sfxSkin, skinSound, sfxSample } from './audio.js';
 import { initFx, flashTex, addTracer, hole, clearHoles, spark, emitSpark, emitChip, puff, lightFlash, explode, addSmoke, clearSmokes, smokes, glow, shock, updateFx as tickFx } from './fx.js';
 import { buildWorld, blobShadow, MOODS, setWorldQuality } from './world.js';
 import { makePost, TONE } from './post.js';
@@ -259,7 +259,15 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
 };
 // 1인칭 손·무기: 무기고 19 로봇 팔 모델과 동작 (fpv.js). 동작 박자의 기계음은 장전 소리로
 const hand = createHandling(); // 총의 무게감 (시점·걸음·달리기·착지·반동·숨)
-const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { if (joined) hand.beat(k, v || 1); if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); });
+const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { // r: 세트 소리의 단계 (꺼내기 시작이면 쇠가 닿는 때)
+  const sid = sndSkin(me.w);
+  if (k === 'draw') { if (me.drawSnd) { me.drawSnd = false; if (!sid || !sfxSkin(sid, 'draw', 0.85, { land: r })) sfxUI('equip'); else me.drawSkin = true; } return; }
+  if (joined) hand.beat(k, v || 1);
+  if (r === 'draw' && me.drawSkin) return; // 꺼내는 소리에 이미 들어 있음
+  if (sid && r !== 'draw' && sfxSkin(sid, r, 0.9)) return;
+  if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45);
+});
+function sndSkin(w, sk = mySk[w]) { const k = SKINS[sk]; return k && k.bundle ? k.id : ''; } // 소리가 따로 있는 스킨 세트의 이름
 // 처음 쓸 무기부터 차례로 받아 둠 (칼·권총·기본 소총 → 나머지)
 const _hq = new THREE.Quaternion(), _he = new THREE.Euler(), handCam = () => _hq.setFromEuler(_he.set(hand.out.cam[0], hand.out.cam[1], hand.out.cam[2])); // 탄창·노리쇠 박자에 화면도 0.1~0.3° 톡
 window.__fpvState = () => fpv.state() + ':' + fpv.wi + ':' + fpv.ready;
@@ -747,8 +755,7 @@ function onMsg(m) {
       if (ofx.kind && o.alive && !WEAPONS[m.w].melee && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 60) muzzleFx(ofx.kind, a, d, ofx.flash);
       for (const e of m.e) { addTracer(a, e, ofx === FX0 ? 0xfff1b0 : ofx.tracer, ofx === FX0 ? 0.1 : ofx.kind ? 0.16 : 0.14, ofx.kind ? 1.5 : 1); if (ofx.kind) addTracer(a, e, 0xffffff, 0.16, 0.45); impact(e, ofx.flash, ofx.tint, ofx.kind); if (o.team !== myTeam) whiz(a, e); }
       const [v, pan] = heard(o.x, o.z, quiet ? 26 : mode === 'br' ? 220 : 90);
-      sfxShot(m.w, Math.min(1, v * 1.5) * 0.55, pan, 1 - v, Math.min(0.6, Math.hypot(o.x - camera.position.x, o.z - camera.position.z) / 340), !!m.q); // 멀수록 먹먹하고 늦게 들림
-      if (ofx.kind) sfxSkin(ofx.kind, 'shot', Math.min(1, v * 1.5) * (m.q ? 0.25 : 0.55), pan, 1 - v, Math.min(0.6, Math.hypot(o.x - camera.position.x, o.z - camera.position.z) / 340));
+      sfxShot(m.w, Math.min(1, v * 1.5) * 0.55, pan, 1 - v, Math.min(0.6, Math.hypot(o.x - camera.position.x, o.z - camera.position.z) / 340), !!m.q, sndSkin(m.w, osk)); // 멀수록 먹먹하고 늦게 들림
       break;
     }
     case 'hit':
@@ -756,8 +763,8 @@ function onMsg(m) {
         const h = $('hitm');
         h.classList.toggle('head', m.head); h.classList.add('on');
         clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('on'), 90);
-        sfxUI(m.head ? 'head' : 'hit');
-        if (myOp || (SKINS[mySk[me.w]] && SKINS[mySk[me.w]].bundle)) sfxSample('hit', m.head ? 0.55 : 0.4, 0, m.head ? 1.12 : 1); // 스킨 팩 적중음
+        { const sid = sndSkin(me.w), ml = WEAPONS[me.w].melee, own = sid && sfxSkin(sid, ml ? 'cut' : m.head ? 'head' : 'hit', ml ? 0.9 : 0.6); sfxUI(m.head ? 'head' : 'hit', own ? 0.6 : 1); } // 세트마다 다른 명중음 (맞았다는 신호음은 작게 함께)
+        if (myOp) sfxSample('hit', m.head ? 0.55 : 0.4, 0, m.head ? 1.12 : 1);
         const ho = others.get(m.to); if (ho) { hitBurst(ho.x, ho.y + (m.head ? 1.6 : 1.15), ho.z); rigFlinch(ho, Math.atan2(-(m.ax - ho.x), -(m.az - ho.z)) - ho.yaw, !!m.head, !!m.lg); }
         const sp = document.createElement('span'); // 준 피해 숫자
         sp.textContent = m.dmg; sp.className = m.head ? 'h' : m.wb ? 'w' : m.lg ? 'l' : ''; // 머리 · 벽 너머 · 다리
@@ -795,7 +802,7 @@ function onMsg(m) {
         const vo = m.to === myId ? me : others.get(m.to), ko = others.get(m.by), ksk = WEAPONS[m.w] ? (m.by === myId ? mySk[m.w] : ko && ko.sk ? ko.sk[m.w] : 0) : 0;
         const kfx = ksk ? fxOf(ksk, m.by === myId ? myLv(ksk) : ko && ko.sl ? ko.sl[ksk] : 1) : FX0;
         if (vo && kfx.kill && m.by !== m.to) {
-          if (kfx.kind) { bundleKill(kfx.kind, vo.x, vo.y + 1.1, vo.z, kfx.kill); const [kv, kp] = heard(vo.x, vo.z, 60); sfxSkin(kfx.kind, 'kill', m.by === myId ? 0.8 : kv * 0.6, m.by === myId ? 0 : kp); if (m.by === myId) skinEmblem(ksk); }
+          if (kfx.kind) { bundleKill(kfx.kind, vo.x, vo.y + 1.1, vo.z, kfx.kill); const [kv, kp] = heard(vo.x, vo.z, 60); if (m.by === myId || kv > 0.3) sfxSkin(sndSkin(m.w, ksk), 'kill', m.by === myId ? 0.85 : kv * 0.5, { pan: m.by === myId ? 0 : kp }); if (m.by === myId) skinEmblem(ksk); }
           else killFx(vo.x, vo.y + 1.1, vo.z, kfx.kill);
         }
       }
@@ -807,7 +814,7 @@ function onMsg(m) {
         const streak = ['', '', '더블 킬! ', '트리플 킬! ', '쿼드라 킬! '][multiKill] ?? '대활약! ';
         const vo = others.get(m.to), kd = vo ? Math.round(Math.hypot(vo.x - me.x, vo.z - me.z)) : 0;
         banner(`${streak}${b.name} 처치${m.head ? ' · 헤드샷!' : ''}${mode === 'bomb' ? ` · +${ECON.kill}` : ''}${mode === 'br' && kd > 3 ? ` · ${kd}m` : ''}`, multiKill > 1 ? 0xff8a3d : 0xffd23f);
-        sfxUI(multiKill > 1 ? 'multi' : 'kill');
+        sfxUI(multiKill > 1 ? 'multi' : 'kill', sndSkin(m.w) ? 0.45 : 1); // 세트 처치음이 있으면 신호음은 작게
         if (myOp) sfxSample('kill', 0.7);
         if (multiKill >= 3) sfxSample('ultimate', 0.85, 0, 1, 0.15); // 트리플 킬부터 궁극기 소리
       }
@@ -1228,11 +1235,12 @@ function setWeapon(wi, force) {
   if (changed) me.lastW = me.w;
   me.w = wi; me.reloadEnd = 0; me.shotN = 0; me.sprayI = 0; me.burstLeft = 0; me.spin = 0; me.inspAt = -1e9; me.snipeQ = 0; me.snipeHold = false; setScope(false);
   if (changed) hand.equip(WEAPONS[wi].vm2);
+  { const sid = sndSkin(wi); if (sid) skinSound(sid, WEAPONS[wi].vm2); } me.drawSnd = changed; me.drawSkin = false; // 꺼내는 소리는 동작이 시작될 때 (위 fpv 소리 받는 곳)
   fpv.setWeapon(wi, mySk[wi], true, myParts[wi], myLv(mySk[wi]), changed ? WEAPONS[wi].eq : 0); // 파츠·파츠 스킨까지 1인칭 모델에 (꺼내는 동작은 꺼내는 시간에 맞춤)
-  if (changed) { me.draw = 1; me.readyAt = performance.now() + (WEAPONS[wi].eq || 0.75) * 1000; sfxUI('equip'); const ef = fxOf(mySk[wi], myLv(mySk[wi])); me.drawFx = ef.kind ? performance.now() : -1e9; if (ef.kind) { sfxSkin(ef.kind, 'equip', 0.8); setTimeout(() => pulseSkin(), 520); } } // 얼티밋: 꺼내는 소리, 한 바퀴 돌며 올라오고 번쩍임
+  if (changed) { me.draw = 1; me.readyAt = performance.now() + (WEAPONS[wi].eq || 0.75) * 1000; const ef = fxOf(mySk[wi], myLv(mySk[wi])); me.drawFx = ef.kind ? performance.now() : -1e9; if (ef.kind) setTimeout(() => pulseSkin(), 520); } // 얼티밋: 꺼내는 소리, 한 바퀴 돌며 올라오고 번쩍임
   refreshInv();
 }
-function inspect() { if (me.alive && !me.reloadEnd && !me.scoped && !car.id && performance.now() - me.inspAt > 3300) { me.inspAt = performance.now(); fpv.inspect(); const f = fxOf(mySk[me.w], myLv(mySk[me.w])); if (f.kind) setTimeout(() => { if (performance.now() - me.inspAt < 2600) { sfxSkin(f.kind, 'equip', 0.55); pulseSkin(0.8); } }, 1650); } }
+function inspect() { if (me.alive && !me.reloadEnd && !me.scoped && !car.id && performance.now() - me.inspAt > 3300) { me.inspAt = performance.now(); fpv.inspect(); const f = fxOf(mySk[me.w], myLv(mySk[me.w])); if (f.kind) { sfxSkin(sndSkin(me.w), 'insp', 0.9, { delay: 0.2 }); setTimeout(() => { if (performance.now() - me.inspAt < 2600) pulseSkin(0.8); }, 1650); } } }
 function swapWeapon() { setWeapon(owned(me.lastW) && me.lastW !== me.w ? me.lastW : me.w === inv.side ? (inv.prim || W_KNIFE) : inv.side); }
 function setScope(on) {
   on = on && me.alive && !me.reloadEnd && !matchEnded && !WEAPONS[me.w].melee; // 칼 빼고 모든 무기 정조준
@@ -1819,12 +1827,16 @@ function lkRefresh() {
   $('lkFx').textContent = k.bundle ? '효과 미리보기' : '동작 보기';
   if (lkTab === 'part') lkPartsRefresh();
 }
-$('lkFx').onclick = () => { // 얼티밋 번들: 꺼내기 → 사격 세 발 → 처치 소리·엠블럼을 들어 보기
+$('lkFx').onclick = () => { // 얼티밋 번들: 꺼내기 → 사격 세 발 → 장전 → 처치 소리·엠블럼을 들어 보기
   initAudio(); const f = skinFx(lkSkin);
   if (!f || !f.bundle) { pulseSkin(0.6); lkSpin = true; lkAnimAt = performance.now(); sfxUI('equip'); return; } // 무료 스킨: 손기술 동작만
-  pulseSkin(); lkSpin = true; lkAnimAt = performance.now(); sfxSkin(f.sfx, 'equip', 0.8);
-  for (let i = 0; i < 3; i++) setTimeout(() => { sfxShot(lkW, 0.5, 0); if (!WEAPONS[lkW].melee) sfxSkin(f.sfx, 'shot', 0.55); }, 750 + i * (WEAPONS[lkW].melee ? 380 : Math.max(130, WEAPONS[lkW].interval)));
-  setTimeout(() => { sfxSkin(f.sfx, 'kill', 0.8); skinEmblem(lkSkin); pulseSkin(); lkAnimAt = performance.now(); }, 1700);
+const w = lkW, sk = lkSkin, sid = SKINS[sk].id, ml = WEAPONS[w].melee, gap = ml ? 420 : Math.max(130, WEAPONS[w].interval), here = () => lockerOpen && lkW === w && lkSkin === sk;
+  skinSound(sid, WEAPONS[w].vm2).then(() => { if (!here()) return;
+    pulseSkin(); lkSpin = true; lkAnimAt = performance.now(); sfxSkin(sid, 'draw', 0.9);
+    for (let i = 0; i < 3; i++) setTimeout(() => { if (here()) { sfxShot(w, 0.5, 0, 0, 0, !!WEAPONS[w].quiet, sid); if (ml) sfxSkin(sid, 'cut', 0.7, { delay: 0.09 }); } }, 1150 + i * gap);
+    const t1 = 1150 + gap * 2 + 700; if (!ml) ['out', 'in', 'rack'].forEach((q, i) => setTimeout(() => { if (here()) sfxSkin(sid, q, 1); }, t1 + [0, 620, 1000][i]));
+    setTimeout(() => { if (here()) { sfxSkin(sid, 'kill', 0.85); skinEmblem(sk); pulseSkin(); lkAnimAt = performance.now(); } }, t1 + (ml ? 200 : 1650));
+  });
 };
 // 파츠 칸: 자리별로 고르는 단추와 성능 막대
 // 피해 거리: 0~60m 를 따라가며 몸 피해가 처음보다 얼마나 남는지 (발로란트 거리 구간 + 장총열 같은 파츠)
@@ -1897,7 +1909,7 @@ function openLocker() {
       b.onclick = () => {
         lkSkin = i;
         sfxSample('ui', 0.5);
-        if (unlocked.has(i)) { mySk[lkW] = i; saveSkins(); $('lkMsg').textContent = ''; if (k.bundle) sfxSample('equip', 0.55); }
+        if (unlocked.has(i)) { mySk[lkW] = i; saveSkins(); $('lkMsg').textContent = ''; if (k.bundle) { const sid = k.id; skinSound(sid, WEAPONS[lkW].vm2).then(() => { if (lockerOpen && lkSkin === i) sfxSkin(sid, 'draw', 0.7); }); } }
         else $('lkMsg').textContent = '잠긴 스킨이에요. 코드를 등록하면 쓸 수 있어요.';
         lkRefresh();
       };
@@ -2154,8 +2166,7 @@ function tryFire(now) {
   if (W.melee) { // 칼: 바로 앞을 찌름
     me.lastShot = now; me.kickAnim = 1; fpv.fire(false); hand.shot(0.5, 0.4);
     send({ t: 'shoot', w: me.w, d: [dirFrom(me.yaw, me.pitch).map((v) => Math.round(v * 1e4) / 1e4)], rt: Math.round(performance.now() + (timeOff || 0) - 100) });
-    sfxShot(me.w, 0.5, 0);
-    { const kf = fxOf(mySk[me.w], myLv(mySk[me.w])); if (kf.kind) sfxSkin(kf.kind, 'shot', 0.4); }
+    sfxShot(me.w, 0.5, 0, 0, 0, false, sndSkin(me.w));
     return true;
   }
   if (me.ammo[me.w] <= 0) { me.burstLeft = 0; startReload(now); return false; }
@@ -2201,10 +2212,10 @@ function tryFire(now) {
     if (!c && casings.length < 10) { c = { m: new THREE.Group(), v: [0, 0, 0], life: 0 }; c.kinds = ['casR', 'casS'].map((n) => { const q = gear(n); q.rotation.x = -Math.PI / 2; c.m.add(q); return q; }); vmScene.add(c.m); casings.push(c); }
     if (c) { const sg = W.pellets > 1, k = 0.1 * (W.slot === 'side' ? 0.8 : W.scope || W.cat === 'mg' ? 1.2 : 1); c.kinds.forEach((q, i) => { q.visible = (i === 1) === sg; q.scale.set(k, W.slot === 'side' ? k * 0.7 : k, k); }); c.m.position.copy(fpv.eject); c.m.rotation.set(0, 0, 0); c.v = [0.9 + Math.random() * 0.6, 1.1 + Math.random() * 0.6, 0.2 + Math.random() * 0.3]; c.life = 0.55; c.m.visible = true; }
   }
-  sfxShot(me.w, 0.55, 0, 0, 0, !!W.quiet);
+  sfxShot(me.w, 0.55, 0, 0, 0, !!W.quiet, sndSkin(me.w));
   if (myOp && !W.melee && performance.now() - opShotAt > 110) { opShotAt = performance.now(); sfxSample('shot', W.quiet ? 0.1 : 0.2, 0, 0.94 + Math.random() * 0.12); } // 요원 스킨: 총소리에 겹치는 소리
   skinFire(myFx.kind ? 0.4 : 0.2);
-  if (myFx.kind) { sfxSkin(myFx.kind, 'shot', W.quiet ? 0.25 : 0.55); muzzleFx(myFx.kind, muzzle, [_f.x, _f.y, _f.z], myFx.flash); }
+  if (myFx.kind) muzzleFx(myFx.kind, muzzle, [_f.x, _f.y, _f.z], myFx.flash);
   if (W.scope) { me.snipeQ = 0; setTimeout(() => setScope(false), 60); }
   if (me.ammo[me.w] <= 0) { me.burstLeft = 0; setTimeout(() => startReload(performance.now()), 250); }
   return true;

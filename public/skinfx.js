@@ -115,7 +115,6 @@ skinMain(diffuseColor.rgb, skM, skR, skE, skO); diffuseColor.rgb = gC;`)
 }
 
 // 조각해서 구운 스킨을 차분하게: 잔무늬는 흐린 그림과 섞어 큰 색면만 남기고, 표면의 잔 굴곡은 줄임
-const CALM = (sh, k) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP\n{ vec4 q0 = texture2D(map, vMapUv, 2.3), q1 = texture2D(map, vMapUv); diffuseColor *= mix(q0, q1, ${k}); }\n#endif`); };
 const soft = (m, k) => { if (m.normalMap) m.normalScale.multiplyScalar(k); };
 
 // 조각한 깃털 스킨(불사조): 구운 색은 그대로, 비스듬히 보면 금빛 → 분홍빛으로 어른거리는 깃 윤기

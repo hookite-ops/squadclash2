@@ -18,6 +18,16 @@ const ADSZ = { trit: -0.42, pistol: -0.34, dot_lens: -0.2, lens_f: -0.28, none: 
 // 왼손 손가락이 가늠쇠보다 높이 올라오는 무기는 조준점을 손 위로 살짝 올림 (가늠쇠가 조준점 바로 아래에 보임)
 const SIGHT_FIX = { titan: [0, 0.4242, 0.1265], hammer: [0, 0.5742, 0.1205] };
 // 동작 박자에 붙는 기계음 (무기고 19 와 같은 표) — click·clunk·slide·shell
+// 스킨 세트 소리는 더 잘게 나눔: 딸깍 tick · 탄창 빠짐 out · 끼움 in · 당겼다 놓기 rack · 당김 pull · 닫힘 shut · 낱발 shell
+function roles(ev, reload, knife) {
+  const near = (i, k, d, s) => ev.some((e, j) => (s > 0 ? j > i : j < i) && e[1] === k && Math.abs(e[0] - ev[i][0]) < d); // 바로 앞(s -1)·뒤(s 1)에 k 가 있는지
+  return ev.map(([, k], i) => {
+    if (k === 'click') return 'tick'; if (k === 'shell') return 'shell';
+    if (knife) return k === 'slide' ? 'sw' : 'tick'; // 칼: 던지는 바람 · 받는 소리
+    if (k === 'slide') return near(i, 'clunk', reload ? 0.16 : 0.34, 1) ? 'pull' : reload && near(i, 'click', 0.16, -1) ? 'out' : i ? 'rack' : 'pull';
+    return near(i, 'slide', reload ? 0.16 : 0.34, -1) || !near(i, 'click', 0.25, -1) ? 'shut' : 'in';
+  });
+}
 const SND = {
   pistol: { Draw: [[0.27, 'slide']], Reload: [[0.14, 'click'], [0.18, 'clunk'], [1.0, 'click'], [1.06, 'clunk']], ReloadEmpty: [[0.14, 'click'], [0.18, 'clunk'], [1.0, 'click'], [1.06, 'clunk'], [1.31, 'slide'], [1.38, 'clunk']] },
   rifle: { Draw: [[0.57, 'clunk'], [0.62, 'click']], Reload: [[0.22, 'click'], [0.26, 'clunk'], [1.30, 'clunk'], [1.36, 'click']], ReloadEmpty: [[0.22, 'click'], [0.26, 'clunk'], [1.30, 'clunk'], [1.36, 'click'], [1.62, 'slide']] },
@@ -68,7 +78,6 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
   }
   function setAmmo(n, mag) { if (S.scr) drawAmmo(S.scr, n, mag); }
   const _gq = new THREE.Quaternion();
-  const oldT = (t, M) => { if (!M) return t; let i = 0; while (i < M.length - 2 && M[i + 1][0] <= t) i++; const a = M[i], b = M[i + 1]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1))); }; // 장전: 살아 있는 스킨의 몸짓 시간표를 총의 새 박자에 맞춤
   function tickGimmicks(dt, ads) {
     const G = S.gk; if (!G) return;
     G.fire *= Math.exp(-dt * 13); G.heat = Math.max(0, G.heat - dt * 0.32);
@@ -88,7 +97,8 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     else { if (S.action && S.action !== a) S.action.stop(); a.reset(); a.play(); }
     S.action = a; S.actName = name; S.clipT = 0;
     const t = clip.userData.ev || (SND[SNDOF[S.id] ?? 'rifle'] || {})[name] || [];
-    S.evQ = t.map((e) => [e[0] / ts, e[1]]).sort((x, y) => x[0] - y[0]);
+    const q = [...t].sort((x, y) => x[0] - y[0]), ro = roles(q, /^Reload/.test(name), S.knife);
+    S.evQ = q.map((e, i) => [e[0] / ts, e[1], ro[i]]);
     return a;
   }
   // 무기 들기 (꺼내기 동작). si = 스킨 번호
@@ -130,9 +140,10 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     // 가늠자 선이 있는 총: 정조준하면 눈앞의 뒤 가늠자가 흐려져 가늠쇠가 또렷이 보임 (눈의 초점)
     S.rear = [];
     S.rearK = 0.78;
-    if (M && M.sight && !(fi && fi.ret) && !M.ret) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
+    if (M && M.sight && !(fi && fi.ret)) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
     const wp = warm && warm(m.scene); if (wp) { m.scene.visible = false; await Promise.race([wp, new Promise((r) => setTimeout(r, 1500))]); m.scene.visible = true; if (req !== S.req) return; } // 처음 드는 총: 셰이더·그림이 준비되면 보임 (멈추지 않게)
     const dc = S.clips.Draw; play('Draw', { fade: 0, ts: eq && dc ? THREE.MathUtils.clamp((dc.userData.ready || dc.duration * 0.92) / eq, 0.8, 2.4) : fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
+    onSound('draw', 0, S.evQ.length ? S.evQ[0][0] : 0.3); // 꺼내기 시작: 쇠가 닿는 때(초)를 알려 줌
     S.ready = true;
   }
   // 사격: 볼트·펌프는 연사 간격에 맞춰 동작 속도를 맞춘다
@@ -182,7 +193,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     if (S.state === 'inspect' && (m.fire || m.ads > 0.1 || m.spr > 0.5)) stopInspect();
     // 기계음
     S.clipT += dt;
-    while (S.evQ.length && S.evQ[0][0] <= S.clipT) onSound(S.evQ.shift()[1]);
+    while (S.evQ.length && S.evQ[0][0] <= S.clipT) { const e = S.evQ.shift(); onSound(e[1], 1, S.state === 'draw' ? 'draw' : e[2]); }
     if (S.lOff) { S.lArm.position.copy(S.lBase); S.lOff = false; } // 지난 장면에서 낮춘 만큼 되돌림
     S.mixer.update(dt);
     tickGimmicks(dt, m.ads || 0);

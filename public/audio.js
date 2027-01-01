@@ -1,4 +1,4 @@
-// SQUAD CLASH — 소리. 녹음 파일 없이 전부 만든다.
+// SQUAD CLASH — 소리. 녹음 없이 전부 계산으로 만든다 (스킨 세트 소리는 tools/sfx 로 미리 구워 둔 파일).
 // 총소리·발소리·탄착·장전·폭발은 처음 소리를 켤 때 sfxbank.js 로 표본 하나하나를 계산해 미리 구워 두고(몇 가지씩 다르게), 틀 때마다 높이를 조금씩 바꿔 튼다.
 // 다 굽기 전에는 예전처럼 거르개를 겹쳐 그 자리에서 만든 소리를 낸다. 멀수록 먹먹하고 늦게 들린다.
 import { WEAPONS } from './shared.js';
@@ -34,10 +34,11 @@ export function initAudio() {
     if (AC.state === 'suspended') AC.resume();
     loadSamples();
     startBake();
+    for (const f of skWant.splice(0)) skinFile(f);
   } catch { AC = null; }
 }
-// 녹음된 효과음 (public/sounds/skin_*.wav — 요원 스킨·스킨 팩 효과음). 처음 소리를 켤 때 한 번 불러 둠
-const SAMPLES = {}, SAMPLE_NAMES = ['equip', 'shot', 'kill', 'ultimate', 'hit', 'ui', 'dragon_roar', 'dragon_growl', 'dragon_snort', 'dragon_chomp', 'phoenix_cry', 'phoenix_trill', 'phoenix_flap', 'phoenix_peck', 'aqua_rumble', 'aqua_clamp', 'aqua_sonar', 'aqua_servo', 'aqua_splash', 'tiger_maul', 'tiger_snarl', 'tiger_chuff', 'tiger_purr', 'tiger_swat']; // dragon_*: 흑룡 구조 스킨의 포효·으르렁·콧김·물기 · phoenix_*: 불사조의 외침·지저귐·날갯짓·부리 (tools/sfx/phoenix.py) · aqua_*: 기계 상어의 으르렁·강철 턱·음파·등지느러미 모터·물보라 (tools/sfx/shark.py) · tiger_*: 맹호의 포효·이 드러내기·콧김·그르렁·앞발 (tools/sfx/tiger.py)
+// 파일로 둔 효과음 (public/sounds/skin_*.wav — 요원 스킨·알림). 처음 소리를 켤 때 한 번 불러 둠
+const SAMPLES = {}, SAMPLE_NAMES = ['equip', 'shot', 'kill', 'ultimate', 'hit', 'ui'];
 let samplesAsked = false;
 function loadSamples() {
   if (samplesAsked || !AC) return;
@@ -114,6 +115,50 @@ function tone(t, dur, type, f0, f1, peak, dst, attack = 0.003) {
   o.connect(g).connect(dst); o.start(t); o.stop(t + attack + dur + 0.03);
 }
 
+// ───────────── 스킨 세트 소리 (public/sounds/skins) ─────────────
+// <세트>.mp3: 장전·꺼내기·살펴보기·명중·처치·칼 / <세트>_<총>.mp3: 발사 세 가지. 그 스킨을 들 때 받아서 풀고, 오래 안 쓴 것부터 버린다 (휴대폰 메모리)
+// index.json: 이름 → [시작, 길이, 크기, (꺼내기만) 쇠가 닿는 순간]. 파일 맨 앞 0.05초의 '딱' 으로 기기마다 다른 mp3 앞 공백을 맞춤
+const SKB = new Map(), SKMAX = (matchMedia('(pointer: coarse)').matches ? 32 : 80) * 1e6, skWant = [];
+let SKI = null, skiP = null;
+const skinIndex = () => (skiP || (skiP = fetch('./sounds/skins/index.json').then((r) => r.json()).then((j) => (SKI = j)).catch(() => { skiP = null; })));
+function skinFile(f) { // 받아 둔 파일(없으면 받기 시작하고 null)
+  let e = SKB.get(f);
+  if (e) { SKB.delete(f); SKB.set(f, e); return e.buf ? e : null; } // 방금 쓴 것을 맨 뒤로
+  if (!AC) { if (!skWant.includes(f)) skWant.push(f); return null; }
+  SKB.set(f, (e = { buf: null, t0: 0, size: 0 }));
+  e.p = Promise.all([skinIndex(), fetch(`./sounds/skins/${f}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => AC.decodeAudioData(b))]).then(([, buf]) => {
+    const d = buf.getChannelData(0), n = Math.floor(buf.sampleRate * 0.12); let k = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > Math.abs(d[k])) k = i;
+    e.t0 = k / buf.sampleRate - 0.05; e.size = buf.length * buf.numberOfChannels * 4; e.buf = buf;
+    let sum = 0; for (const q of SKB.values()) sum += q.size;
+    for (const [name, q] of SKB) { if (sum <= SKMAX) break; if (q !== e && q.buf) { sum -= q.size; SKB.delete(name); } }
+  }).catch(() => { SKB.delete(f); });
+  return null;
+}
+// 이 스킨의 소리를 미리 받아 둠. 다 되면 끝나는 약속을 돌려줌 (gun 이 없거나 칼이면 세트 소리만)
+export function skinSound(id, gun) { return Promise.all([id, gun && gun !== 'razor' ? `${id}_${gun}` : 0].filter(Boolean).map((f) => { skinFile(f); return (SKB.get(f) || {}).p; })); }
+function skinClip(file, what) { // 소리 한 토막
+  const e = skinFile(file), [id, gun] = file.split('_'), c = e && SKI && SKI[id] && (SKI[id][gun || '*'] || 0)[what];
+  return c ? { buf: e.buf, at: e.t0 + c[0], len: c[1], gain: c[2], hit: c[3] || 0 } : null;
+}
+function playClip(c, vol, { pan = 0, delay = 0, rate = 1, lp = 0, send = 0, skip = 0 } = {}) {
+  const s = AC.createBufferSource(), g = out(pan, send), t = AC.currentTime + delay;
+  s.buffer = c.buf; s.playbackRate.value = rate; vol *= c.gain; if (pan) vol /= Math.sqrt(1 + Math.sin(Math.min(1, Math.abs(pan)) * Math.PI / 2));
+  if (skip > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); } else g.gain.value = vol;
+  if (lp > 0 && lp < 16000) { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; s.connect(f).connect(g); } else s.connect(g);
+  s.start(t, c.at + skip, Math.max(0.02, c.len - skip)); return g;
+}
+// 세트 소리 틀기. what: tick out in rack pull shut shell · hit head · draw insp kill · sw cut. 아직 못 받았으면 false (부르는 쪽이 원래 소리를 냄)
+// land: 꺼내기에서 쇠가 닿아야 하는 때(초) — 동작의 '철컥' 과 맞춤
+const TWO = { tick: 1, out: 1, in: 1, rack: 1, pull: 1, shut: 1, shell: 1, sw: 1 };
+export function sfxSkin(id, what, vol = 1, { pan = 0, land = -1, delay = 0 } = {}) {
+  if (!AC || !id) return false;
+  const c = skinClip(id, TWO[what] ? what + (R() < 0.5 ? 0 : 1) : what); if (!c) return false;
+  if (vol < 0.02) return true;
+  let skip = 0; if (land >= 0) { const d = land - c.hit; if (d >= 0) delay += d; else skip = -d; }
+  playClip(c, vol, { pan, delay, skip, rate: TWO[what] ? 0.97 + R() * 0.06 : 1 });
+  return true;
+}
+
 // ───────────── 총소리 ─────────────
 // crack 머리의 세기 · body [시작, 끝 주파수, 길이] · thump [시작, 끝, 길이] · tail 잔향
 const SHOT = {
@@ -131,24 +176,26 @@ const SHOTK = { side: 1.54, mag: 1.89, smg: 1.56, ar: 1.42, dmr: 1.39, mg: 1.47,
 const wRate = (wi) => 1 + (((wi * 37) % 9) - 4) * 0.012; // 총마다 높이가 조금씩 달라 같은 종류라도 구별됨
 const lastVoice = {};
 // far 0~1: 멀수록 먹먹함. delay: 소리가 늦게 닿는 시간(초). quiet: 소음기
-export function sfxShot(wi, vol, pan = 0, far = 0, delay = 0, quiet = false) {
+export function sfxShot(wi, vol, pan = 0, far = 0, delay = 0, quiet = false, skin = '') { // skin: 스킨 세트 이름 (세트마다 다른 총소리)
   const W = WEAPONS[wi];
   if (!AC || !W) return;
-  if (W.melee) { const b = BANK && pick(BANK.swish); if (b) play(b, vol * SWISHK, pan, 0, 0, 0, 0.9 + R() * 0.25); else noise(AC.currentTime, 0.09, 'bandpass', 2600, 900, 0.8, vol * 0.5, out(pan), 0.012); return; } // 칼 휘두르는 소리
+  if (W.melee) { if (skin && sfxSkin(skin, 'sw', vol, { pan })) return; const b = BANK && pick(BANK.swish); if (b) play(b, vol * SWISHK, pan, 0, 0, 0, 0.9 + R() * 0.25); else noise(AC.currentTime, 0.09, 'bandpass', 2600, 900, 0.8, vol * 0.5, out(pan), 0.012); return; } // 칼 휘두르는 소리
   quiet = quiet || !!W.quiet;
   if (quiet) vol *= 0.42;
   if (vol < 0.02) return;
   const now = AC.currentTime;
   if (now - lastShotAt < 0.03) { if (++shotBurst > 3 && far > 0.2) return; } else shotBurst = 0; // 한꺼번에 너무 많이 겹치면 먼 소리는 건너뜀
   lastShotAt = now;
-  const c = shotCat(W), useFar = !quiet && far > 0.5, buf = BANK && pick(quiet ? BANK.sup[SUPG[c] || 'ar'] : useFar ? BANK.far[c] : BANK.shot[c]);
+  const c = shotCat(W), useFar = !quiet && far > 0.5, sc = skin && !useFar ? skinClip(`${skin}_${W.vm2}`, 's' + ((R() * 3) | 0)) : null, muf = quiet && !W.quiet; // muf: 소음기 파츠를 단 총
+  const buf = BANK && pick(quiet ? BANK.sup[SUPG[c] || 'ar'] : useFar ? BANK.far[c] : BANK.shot[c]);
   if (buf) {
     const k = quiet ? SUPK : (SHOTK[c] || 1.5) * (useFar ? FARK : 1), lp = far > 0.03 ? 700 + 17000 * Math.pow(1 - far, 2.4) : 0;
-    const g = play(buf, vol * k, pan, delay, lp, quiet ? 0.03 : 0.03 + far * 0.1, wRate(wi) * (0.97 + R() * 0.06));
+    const send = quiet ? 0.03 : 0.03 + far * 0.1, g = sc && !muf ? playClip(sc, vol * k, { pan, delay, lp, send, rate: 0.98 + R() * 0.04 }) : play(buf, vol * k, pan, delay, lp, send, wRate(wi) * (0.97 + R() * 0.06));
+    if (sc && muf) playClip(sc, vol * 0.6, { pan, delay, lp: lp ? Math.min(lp, 2400) : 2400, rate: 0.98 + R() * 0.04 }); // 소음기: 세트 소리가 먹먹하게 밑에 깔림
     // 연사: 같은 총의 앞 발 잔향은 줄여서 뭉개지지 않게 (마지막 발의 잔향만 길게 남음)
     const who = wi + (far === 0 && pan === 0 ? 'me' : 'o'), lv = lastVoice[who]; // 내 총과 남의 총은 따로
     if (lv && now - lv.t < 0.6) { lv.g.gain.cancelScheduledValues(now); lv.g.gain.setTargetAtTime(lv.v * 0.3, now + delay + 0.012, 0.03); }
-    lastVoice[who] = { g, v: vol * k, t: now };
+    lastVoice[who] = { g, v: vol * k * (sc && !muf ? sc.gain : 1), t: now };
     return;
   }
   vol *= 2.3;
@@ -163,84 +210,6 @@ export function sfxShot(wi, vol, pan = 0, far = 0, delay = 0, quiet = false) {
   noise(t, S.body[2] * len, 'lowpass', S.body[0] * 3.2 * p * lpK + 300, S.body[1] * lpK + 120, 0.8, vol * 0.75, dst, 0.001); // 몸통
   if (far < 0.7) noise(t, S.body[2] * 0.6, 'bandpass', S.body[0] * p, S.body[1], 1.1, vol * 0.4 * near, dst, 0.001);
   tone(t, S.thump[2] * len, 'triangle', S.thump[0] * p, S.thump[1], vol * 0.62, dst, 0.001);                    // 낮게 치는 울림
-}
-// ───────────── 얼티밋 스킨 소리: 총소리에 겹치는 전용 소리 · 꺼낼 때 · 처치할 때 ─────────────
-// kind: prime 플래티넘 · blade 다마스커스 · shard 흑요석 · crystal 다이아몬드 · reactor 아토믹 · star 오리온 · void 다크 매터
-export function sfxSkin(kind, what, vol = 1, pan = 0, far = 0, delay = 0) {
-  if (!AC || !kind || vol < 0.02) return;
-  const t = AC.currentTime + delay, near = 1 - far, d = out(pan, what === 'shot' ? 0.12 + far * 0.4 : 0.18), p = 0.96 + R() * 0.08;
-  const T = (dt, len, type, f0, f1, v, at = 0.002) => tone(t + dt, len, type, f0 * p, f1 * p, v * vol, d, at), N = (dt, len, type, f0, f1, q, v, at = 0.001) => noise(t + dt, len, type, f0, f1, q, v * vol, d, at);
-  if (what === 'shot') {
-    vol *= near * 0.9 + 0.1;
-    if (kind === 'prime') { T(0, 0.09, 'sine', 2600, 1300, 0.16); T(0.004, 0.06, 'square', 5200, 3100, 0.025); N(0, 0.07, 'bandpass', 6000, 3500, 3, 0.08); }
-    else if (kind === 'blade') { T(0, 0.22, 'triangle', 3150, 3000, 0.07); T(0, 0.18, 'sine', 4420, 4300, 0.05); N(0, 0.05, 'highpass', 7000, 4000, 1, 0.1); }
-    else if (kind === 'shard') { N(0, 0.06, 'highpass', 6500, 3000, 0.8, 0.16); T(0, 0.07, 'triangle', 2700, 1900, 0.06); T(0.01, 0.12, 'sine', 3900, 3500, 0.03); }
-    else if (kind === 'crystal') { T(0, 0.28, 'sine', 1760, 1760, 0.07); T(0, 0.22, 'sine', 2637, 2637, 0.05); T(0, 0.16, 'sine', 3520, 3520, 0.03); N(0, 0.03, 'highpass', 8000, 8000, 1, 0.07); }
-    else if (kind === 'reactor') { T(0, 0.12, 'sawtooth', 920, 110, 0.11); T(0, 0.16, 'sine', 90, 42, 0.2); N(0, 0.09, 'bandpass', 3000, 600, 2, 0.08); }
-    else if (kind === 'star') { T(0, 0.12, 'sine', 1400, 2800, 0.08); T(0.03, 0.2, 'sine', 2100, 2100, 0.05); N(0, 0.05, 'bandpass', 5000, 9000, 4, 0.05); }
-    else if (kind === 'void') { T(0, 0.22, 'sine', 120, 38, 0.26); N(0, 0.12, 'bandpass', 300, 2400, 3, 0.1, 0.06); T(0.02, 0.1, 'sawtooth', 220, 70, 0.05); }
-    else if (kind === 'race') { T(0, 0.08, 'sawtooth', 340, 180, 0.08); N(0, 0.05, 'bandpass', 1800, 900, 2, 0.08); }
-    else if (kind === 'beast') { T(0, 0.14, 'sawtooth', 110, 60, 0.12); N(0, 0.12, 'lowpass', 900, 200, 1, 0.12); }
-    else if (kind === 'petal') { T(0, 0.2, 'sine', 1568, 1568, 0.06); T(0.02, 0.18, 'sine', 2349, 2349, 0.04); N(0, 0.06, 'bandpass', 4000, 6000, 3, 0.04, 0.02); }
-    else if (kind === 'frost') { N(0, 0.07, 'highpass', 5000, 2500, 1, 0.14); T(0, 0.12, 'triangle', 3600, 2400, 0.05); }
-    else if (kind === 'cyber') { T(0, 0.07, 'square', 1800, 600, 0.05); T(0, 0.1, 'sawtooth', 880, 220, 0.06); }
-    else if (kind === 'magma') { N(0, 0.2, 'lowpass', 1400, 150, 0.8, 0.18); T(0, 0.18, 'sine', 70, 35, 0.2); }
-    else if (kind === 'royal') { T(0, 0.3, 'triangle', 1318, 1318, 0.06); T(0, 0.26, 'sine', 1975, 1975, 0.04); }
-    else if (kind === 'cosmic') { T(0, 0.16, 'sine', 600, 2400, 0.07); T(0, 0.2, 'sine', 300, 120, 0.12); }
-    else if (kind === 'prism') { T(0, 0.18, 'sine', 2093, 2637, 0.05); T(0.02, 0.18, 'sine', 3136, 3520, 0.04); }
-    else if (kind === 'spooky') { T(0, 0.22, 'sine', 520, 380, 0.06); T(0, 0.18, 'triangle', 260, 180, 0.08); N(0, 0.1, 'bandpass', 700, 300, 4, 0.06, 0.03); }
-    else if (kind === 'mecha') { T(0, 0.1, 'square', 1200, 300, 0.05); T(0, 0.14, 'sine', 140, 55, 0.18); N(0, 0.06, 'bandpass', 3500, 1500, 2, 0.08); }
-    else if (kind === 'dragon') { T(0, 0.18, 'sawtooth', 160, 70, 0.1); N(0, 0.16, 'lowpass', 2200, 300, 0.8, 0.16); T(0, 0.12, 'sine', 80, 40, 0.18); }
-    else if (kind === 'phoenix') { N(0, 0.14, 'bandpass', 3000, 900, 1.5, 0.12); T(0, 0.2, 'triangle', 1568, 1318, 0.05); T(0, 0.16, 'sine', 110, 60, 0.12); }
-    else if (kind === 'aqua') { T(0, 0.12, 'sine', 2200, 800, 0.08); T(0.01, 0.1, 'square', 3300, 1600, 0.025); N(0, 0.08, 'bandpass', 5000, 2500, 3, 0.06); }
-    return;
-  }
-  if (what === 'equip') {
-    if (kind === 'prime') { [880, 1320, 1760].forEach((f, i) => T(i * 0.06, 0.18, 'sine', f, f, 0.07)); N(0, 0.25, 'bandpass', 2000, 7000, 2, 0.05, 0.08); }
-    else if (kind === 'blade') { N(0, 0.32, 'bandpass', 2500, 7000, 4, 0.12, 0.2); T(0.3, 0.6, 'triangle', 3150, 3100, 0.07); T(0.3, 0.5, 'sine', 4420, 4400, 0.05); }
-    else if (kind === 'shard') { N(0, 0.2, 'highpass', 3000, 8000, 1, 0.08, 0.1); [2700, 2000, 3400].forEach((f, i) => T(0.05 + i * 0.05, 0.12, 'triangle', f, f * 0.9, 0.05)); }
-    else if (kind === 'crystal') { [1760, 2217, 2637, 3520].forEach((f, i) => T(i * 0.07, 0.5, 'sine', f, f, 0.06)); }
-    else if (kind === 'reactor') { T(0, 0.6, 'sawtooth', 60, 240, 0.08, 0.05); T(0, 0.6, 'sine', 120, 480, 0.08, 0.05); N(0.5, 0.1, 'bandpass', 2000, 900, 2, 0.08); }
-    else if (kind === 'star') { [1047, 1319, 1568, 2093].forEach((f, i) => T(i * 0.08, 0.45, 'sine', f, f, 0.06)); N(0, 0.4, 'bandpass', 6000, 10000, 5, 0.04, 0.1); }
-    else if (kind === 'void') { N(0, 0.5, 'bandpass', 200, 3000, 2, 0.12, 0.45); T(0.45, 0.4, 'sine', 70, 35, 0.3); }
-    else if (kind === 'race') { T(0, 0.55, 'sawtooth', 90, 420, 0.07, 0.05); T(0.5, 0.2, 'sawtooth', 420, 300, 0.05); N(0.5, 0.15, 'bandpass', 1200, 600, 2, 0.06); }
-    else if (kind === 'beast') { T(0, 0.6, 'sawtooth', 80, 120, 0.12, 0.1); N(0, 0.6, 'lowpass', 600, 300, 1, 0.12, 0.15); }
-    else if (kind === 'petal') { [1047, 1319, 1568, 2093].forEach((f, i) => T(i * 0.09, 0.5, 'sine', f, f, 0.05)); N(0, 0.5, 'bandpass', 5000, 3000, 3, 0.03, 0.2); }
-    else if (kind === 'frost') { N(0, 0.4, 'highpass', 2000, 7000, 1, 0.07, 0.2); [3136, 2637, 3520].forEach((f, i) => T(0.1 + i * 0.07, 0.3, 'triangle', f, f, 0.04)); }
-    else if (kind === 'cyber') { [440, 660, 880, 1320].forEach((f, i) => T(i * 0.05, 0.08, 'square', f, f, 0.04)); T(0.22, 0.3, 'sawtooth', 220, 880, 0.04); }
-    else if (kind === 'magma') { N(0, 0.7, 'lowpass', 300, 1400, 0.8, 0.14, 0.4); T(0.4, 0.4, 'sine', 60, 40, 0.25); }
-    else if (kind === 'royal') { [784, 988, 1175, 1568].forEach((f, i) => T(i * 0.1, 0.5, 'triangle', f, f, 0.06)); }
-    else if (kind === 'cosmic') { T(0, 0.6, 'sine', 200, 1600, 0.07, 0.1); T(0.3, 0.5, 'sine', 2400, 2400, 0.04); N(0, 0.6, 'bandpass', 800, 6000, 4, 0.04, 0.3); }
-    else if (kind === 'prism') { [1568, 1976, 2349, 2794, 3136].forEach((f, i) => T(i * 0.05, 0.4, 'sine', f, f, 0.045)); }
-    else if (kind === 'spooky') { T(0, 0.8, 'sine', 400, 260, 0.07, 0.2); T(0.05, 0.8, 'sine', 410, 250, 0.05, 0.2); N(0.3, 0.3, 'bandpass', 900, 400, 6, 0.05, 0.05); }
-    else if (kind === 'mecha') { T(0, 0.5, 'sawtooth', 80, 320, 0.07, 0.05); [0.15, 0.3, 0.45].forEach((d) => N(d, 0.03, 'bandpass', 2400, 1800, 3, 0.1)); T(0.5, 0.3, 'sine', 880, 1320, 0.06); }
-    else if (kind === 'dragon') { T(0, 0.9, 'sawtooth', 90, 160, 0.14, 0.15); N(0, 0.9, 'lowpass', 500, 1500, 0.8, 0.14, 0.3); T(0.4, 0.5, 'sawtooth', 200, 90, 0.08); }
-    else if (kind === 'phoenix') { N(0, 0.7, 'bandpass', 600, 4000, 1.5, 0.1, 0.3); [1319, 1760, 2349].forEach((f, i) => T(0.3 + i * 0.08, 0.5, 'triangle', f, f, 0.05)); }
-    else if (kind === 'aqua') { T(0, 0.5, 'sine', 300, 1800, 0.07, 0.05); N(0.1, 0.4, 'bandpass', 1500, 6000, 3, 0.06, 0.1); T(0.45, 0.25, 'sine', 2400, 2400, 0.05); }
-    return;
-  }
-  // 처치
-  if (kind === 'prime') { [1320, 1760, 2640].forEach((f, i) => T(i * 0.05, 0.3, 'sine', f, f, 0.08)); T(0, 0.2, 'square', 220, 110, 0.03); }
-  else if (kind === 'blade') { N(0, 0.14, 'bandpass', 3000, 9000, 3, 0.14, 0.1); T(0.14, 0.9, 'triangle', 3150, 3100, 0.08); T(0.14, 0.7, 'sine', 4420, 4400, 0.06); T(0.14, 0.4, 'sine', 196, 180, 0.12); }
-  else if (kind === 'shard') { N(0, 0.4, 'highpass', 4000, 2000, 0.8, 0.2); for (let i = 0; i < 6; i++) T(i * 0.03, 0.1, 'triangle', 2000 + R() * 3000, 1500, 0.05); }
-  else if (kind === 'crystal') { [2637, 3136, 3951, 5274].forEach((f, i) => T(i * 0.05, 0.6, 'sine', f, f, 0.06)); N(0, 0.3, 'highpass', 7000, 7000, 1, 0.08); }
-  else if (kind === 'reactor') { T(0, 0.5, 'sine', 160, 30, 0.35); N(0, 0.6, 'lowpass', 2400, 120, 0.7, 0.3, 0.003); T(0, 0.25, 'sawtooth', 1200, 80, 0.07); }
-  else if (kind === 'star') { [1568, 2093, 2637, 3136, 4186].forEach((f, i) => T(i * 0.06, 0.5, 'sine', f, f, 0.05)); }
-  else if (kind === 'void') { N(0, 0.35, 'bandpass', 3000, 150, 2, 0.16, 0.3); T(0.32, 0.7, 'sine', 55, 28, 0.42); T(0.32, 0.3, 'sawtooth', 110, 40, 0.06); }
-  else if (kind === 'race') { T(0, 0.7, 'sawtooth', 600, 200, 0.07); T(0, 0.7, 'sawtooth', 640, 210, 0.05); N(0, 0.3, 'bandpass', 2000, 800, 2, 0.08); }
-  else if (kind === 'beast') { T(0, 0.9, 'sawtooth', 140, 70, 0.16, 0.08); N(0, 0.9, 'lowpass', 1200, 200, 1, 0.16, 0.08); }
-  else if (kind === 'petal') { [2093, 2637, 3136, 4186].forEach((f, i) => T(i * 0.06, 0.7, 'sine', f, f, 0.05)); N(0, 0.6, 'bandpass', 3000, 6000, 2, 0.05, 0.1); }
-  else if (kind === 'frost') { N(0, 0.5, 'highpass', 6000, 2000, 0.8, 0.18); for (let i = 0; i < 5; i++) T(i * 0.04, 0.2, 'triangle', 2500 + R() * 2500, 2000, 0.04); }
-  else if (kind === 'cyber') { [880, 1320, 1760, 2640].forEach((f, i) => T(i * 0.06, 0.12, 'square', f, f, 0.04)); N(0.25, 0.3, 'bandpass', 4000, 1000, 3, 0.06); }
-  else if (kind === 'magma') { N(0, 0.9, 'lowpass', 2000, 100, 0.8, 0.3, 0.003); T(0, 0.6, 'sine', 90, 25, 0.35); }
-  else if (kind === 'royal') { [1047, 1319, 1568, 2093].forEach((f, i) => T(i * 0.08, 0.8, 'triangle', f, f, 0.06)); for (let i = 0; i < 6; i++) T(0.3 + i * 0.05, 0.08, 'sine', 3000 + R() * 2000, 2800, 0.03); }
-  else if (kind === 'cosmic') { T(0, 0.8, 'sine', 2400, 120, 0.1); T(0.1, 0.9, 'sine', 600, 600, 0.04); N(0, 0.8, 'bandpass', 6000, 400, 3, 0.06); }
-  else if (kind === 'prism') { [2093, 2637, 3136, 3951, 4699, 5274].forEach((f, i) => T(i * 0.05, 0.6, 'sine', f, f, 0.04)); }
-  else if (kind === 'spooky') { T(0, 1.0, 'sine', 600, 300, 0.08, 0.1); T(0, 1.0, 'sine', 612, 290, 0.06, 0.1); for (let i = 0; i < 4; i++) N(0.1 + i * 0.08, 0.06, 'bandpass', 3000, 2000, 6, 0.05); }
-  else if (kind === 'mecha') { T(0, 0.6, 'sine', 140, 40, 0.3); N(0, 0.5, 'lowpass', 3000, 200, 0.8, 0.22, 0.003); [1320, 1760, 2640].forEach((f, i) => T(0.15 + i * 0.06, 0.25, 'square', f, f, 0.03)); }
-  else if (kind === 'dragon') { T(0, 1.2, 'sawtooth', 180, 60, 0.18, 0.06); N(0, 1.2, 'lowpass', 2500, 200, 0.8, 0.2, 0.06); N(0.1, 0.7, 'bandpass', 800, 300, 1, 0.12, 0.1); }
-  else if (kind === 'phoenix') { N(0, 1.0, 'bandpass', 300, 5000, 1, 0.16, 0.2); [1568, 2093, 2637, 3136].forEach((f, i) => T(0.25 + i * 0.07, 0.7, 'triangle', f, f, 0.05)); }
-  else if (kind === 'aqua') { T(0, 0.7, 'sine', 1800, 200, 0.1); N(0, 0.8, 'bandpass', 6000, 500, 3, 0.1); [2093, 2637].forEach((f, i) => T(0.2 + i * 0.1, 0.4, 'sine', f, f, 0.05)); }
 }
 export function sfxBoom(vol = 0.9, dur = 1.8, pan = 0) {
   if (!AC || vol < 0.02) return;
