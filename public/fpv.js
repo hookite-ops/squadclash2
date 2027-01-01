@@ -159,7 +159,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
       K[4] += Math.min(0.75, 0.24 * kn); K[5] += Math.min(1.1, 0.34 * kn * (E.kv || 1)); K[6] += (Math.random() - 0.5) * 0.22 * kn * (E.kh || 1); K[7] += (Math.random() - 0.5) * 0.3 * kn;
     }
     if (W.melee) { // 칼: 베기 둘(오른 위→왼 아래 / 왼 아래→오른 위)을 번갈아. 휘두르는 간격에 동작 속도를 맞춤
-      S.swingDir = -S.swingDir; const nm = S.swingDir > 0 || !S.clips.Shot ? 'Fire' : 'Shot', cl = S.clips[nm];
+      const now = performance.now(); S.swingDir = now - (S.swingAt || 0) > 900 ? 1 : -S.swingDir; S.swingAt = now; const nm = S.swingDir > 0 || !S.clips.Shot ? 'Fire' : 'Shot', cl = S.clips[nm]; // 쉬었다 휘두르면 늘 첫 베기부터
       if (!cl) { S.swingT = 0; return; }
       play(nm, { fade: 0.03, ts: Math.max(1, (cl.duration * 0.9) / Math.max(0.2, (W.interval || 450) / 1000)) }); S.state = 'fire'; return;
     }

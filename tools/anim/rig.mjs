@@ -29,7 +29,7 @@ export function track(keys, dim) {
   };
 }
 // 용수철로 뒤따르기 (무게감) + 사건의 충격
-function follow(fn, dur, fps, hz, z, kicks = [], sub = 8) { // hz 는 채널마다
+export function follow(fn, dur, fps, hz, z, kicks = [], sub = 8) { // hz 는 채널마다
   const n = Math.round(dur * fps), x = fn(0), v = x.map(() => 0), out = [], h = 1 / fps / sub, K = kicks.slice().sort((a, b) => a.t - b.t); let k = 0;
   for (let f = 0; f <= n; f++) {
     out.push(x.slice());
@@ -99,10 +99,12 @@ export class Clip {
   elbow(s, t, d) { this.pole[s].push({ t, v: d }); return this; } // 팔꿈치 방향에 더할 값 (제작 축)
   bake(fps = 60) {
     const R = this.R, N = R.N, n = Math.round(this.dur * fps), T = {}, rec = [], warn = new Set(), out = { t: [], tr: {} }; const q0 = R.q0;
-    const gT = track(this.G, 6), gun = follow(gT, this.dur, fps, this.o.hz || [6.5, 6.5, 6.5, 5.5, 5.5, 5], this.o.z || 0.62, this.kicks), cam = this.C.length ? follow(track(this.C, 3), this.dur, fps, [6], 0.6, this.ck) : null;
+    const drive = this.o.drive, gun = drive ? null : follow(track(this.G, 6), this.dur, fps, this.o.hz || [6.5, 6.5, 6.5, 5.5, 5.5, 5], this.o.z || 0.62, this.kicks), cam = this.C.length ? follow(track(this.C, 3), this.dur, fps, [6], 0.6, this.ck) : null;
     const pre = R.pre || (R.pre = {}), sc = V();
     // 총
     const gunAt = (g, br) => { const r = rot(g.slice(3)), q = q0.clone().multiply(r).multiply(R.d0), pv = this.piv.clone(), ip = R.idle.p.clone().add(pv.clone().applyQuaternion(R.idle.q)), off = V(g[0], g[1], g[2]).applyQuaternion(q0), p = ip.add(off).sub(pv.applyQuaternion(q)); return { p: p.add(br.p), q: br.q.clone().multiply(q) }; };
+    // drive(t) → { g, h: { r }, arm: { r: { S, E } } } : 팔이 이끄는 동작(칼). 총·손·팔꿈치의 세계 자리를 그대로 받음
+    const sway = (x, br) => ({ p: x.p.clone().sub(R.idle.p).applyQuaternion(br.q).add(R.idle.p).add(br.p), q: br.q.clone().multiply(x.q) }), still = { p: V(), q: Q() }, gunF = (f, br) => (drive ? sway(drive(f / fps).g, br) : gunAt(gun[f], br));
     const toW = (G, L) => ({ p: L.p.clone().applyQuaternion(G.q).add(G.p), q: G.q.clone().multiply(L.q) }), toL = (G, W) => ({ p: W.p.clone().sub(G.p).applyQuaternion(G.q.clone().invert()), q: G.q.clone().invert().multiply(W.q) });
     const A2W = (p) => V(...p).applyQuaternion(q0), hold = this.o.hold;
     // 손 한 열쇠의 세계 자리
@@ -123,17 +125,17 @@ export class Clip {
     const armAt = (s, W, t, sw) => { const A = R.arm[s], S = A.sh.clone(); let d = W.p.clone().sub(S), L = d.length(), far = 0; const mx = (A.l1 + A.l2) * 0.985; if (L > mx) { far = L - mx; S.addScaledVector(d.clone().normalize(), far); d = W.p.clone().sub(S); L = d.length(); }
       const dn = d.clone().normalize(), el = A.el.clone(); if (poleT[s]) el.add(A2W(poleT[s](t))); el.addScaledVector(dn, -el.dot(dn)).normalize(); if (sw) el.applyAxisAngle(dn, sw * D); const c = Math.min(1, Math.max(-1, (A.l1 * A.l1 + L * L - A.l2 * A.l2) / (2 * A.l1 * L))); return { S, far, E: S.clone().addScaledVector(dn, A.l1 * c).addScaledVector(el, A.l1 * Math.sqrt(1 - c * c)) }; };
     if (comfy) for (const s of ['l', 'r']) { const K = this.H[s]; if (!K.length) continue; const W0 = toW({ p: R.idle.p, q: R.idle.q }, R.hand[s]), a0 = armAt(s, W0, 0, 0), lim = Math.max(52, wrist(s, W0, a0.S, a0.E) + 2), raw = []; let was = 0;
-      for (let f = 0; f <= n; f++) { const t = f / fps, G = gunAt(gun[f], { p: V(), q: Q() }), W = handAt(s, t, G), up = armAt(s, W, t, 0).E.y; let b = 0, bc = 1e9; const lt = Math.min(lim, 78) + Math.max(0, lim - 78) * (1 - mj(Math.min(t, this.dur - t) / 0.28)); for (let w = -70; w <= 70; w += 5) { const A = armAt(s, W, t, w), ex = Math.max(0, wrist(s, W, A.S, A.E) - lt), c = ex * ex + (w / 5) ** 2 * 0.6 + (Math.max(0, A.E.y - up - 0.02) * 400) ** 2 + ((w - was) / 5) ** 2 * 0.5; if (c < bc) { bc = c; b = w; } } raw.push((was = b));
+      for (let f = 0; f <= n; f++) { const t = f / fps, G = gunF(f, still), W = handAt(s, t, G), up = armAt(s, W, t, 0).E.y; let b = 0, bc = 1e9; const lt = Math.min(lim, 78) + Math.max(0, lim - 78) * (1 - mj(Math.min(t, this.dur - t) / 0.28)); for (let w = -70; w <= 70; w += 5) { const A = armAt(s, W, t, w), ex = Math.max(0, wrist(s, W, A.S, A.E) - lt), c = ex * ex + (w / 5) ** 2 * 0.6 + (Math.max(0, A.E.y - up - 0.02) * 400) ** 2 + ((w - was) / 5) ** 2 * 0.5; if (c < bc) { bc = c; b = w; } } raw.push((was = b));
         const fr = (k) => (k.fn || k.mag || k.at && k.sp !== 'air' || k.stop ? 0 : 1); let i = 0; while (i < K.length - 1 && K[i + 1].t < t) i++; const k0 = K[i], k1 = K[Math.min(K.length - 1, i + 1)], u = k1.t > k0.t ? Math.min(1, Math.max(0, (t - k0.t) / (k1.t - k0.t))) : 0; FR[s].push(fr(k0) + (fr(k1) - fr(k0)) * mj(u)); }
       for (let f = 0; f <= n; f++) { let a = 0, w = 0; for (let j = -12; j <= 12; j++) { const g = Math.exp(-((j / 6) ** 2)), i = f + j; a += g * (i < 0 || i > n ? 0 : raw[i]); w += g; } const e = Math.min(1, f / 8, (n - f) / 8); SW[s][f] = (a / w) * (this.o.loop ? 1 : e); } }
     const push = (o, prop, arr) => { const k = o.name + '|' + prop; (out.tr[k] || (out.tr[k] = [])).push(...arr); }; let last = null; const peak = { l: 0, r: 0 }, reach = { l: 0, r: 0 };
     for (let f = 0; f <= n; f++) {
       const t = f / fps; R.set('Idle', t % 4); out.t.push(t);
       const iw = { p: N.root.getWorldPosition(V()), q: N.root.getWorldQuaternion(Q()) }, br = { p: iw.p.clone().sub(R.idle.p), q: iw.q.clone().multiply(R.idle.q.clone().invert()) }; if (this.o.still) { br.p.set(0, 0, 0); br.q.identity(); }
-      const G = gunAt(gun[f], br); N.root.position.copy(G.p); N.root.quaternion.copy(G.q); N.root.updateMatrixWorld(true);
-      const HW = { l: handAt('l', t, G), r: handAt('r', t, G) };
+      const G = gunF(f, br), DV = drive && drive(t); N.root.position.copy(G.p); N.root.quaternion.copy(G.q); N.root.updateMatrixWorld(true);
+      const HW = { l: handAt('l', t, G), r: handAt('r', t, G) }; if (DV) for (const s in DV.h) HW[s] = sway(DV.h[s], br);
       for (const s of ['l', 'r']) {
-        const A = R.arm[s], W = HW[s], U = N[s + '_upper'], Fo = N[s + '_fore'], H = N[s + '_hand'], { S, E, far } = armAt(s, W, t, SW[s][f] || 0); if (far > 0.12) warn.add(`${s}팔 ${(far * 100).toFixed(0)}cm 모자람 @${t.toFixed(2)}`); reach[s] = Math.max(reach[s], far); if (FR[s][f] > 0.01) { const y = Y.clone().applyQuaternion(W.q), fd = W.p.clone().sub(E).normalize(), an = Math.acos(Math.min(1, Math.max(-1, y.dot(fd)))) / D; if (an > 42) W.q.premultiply(Q().setFromAxisAngle(y.clone().cross(fd).normalize(), (an - 42) * D * FR[s][f])); }
+        const A = R.arm[s], W = HW[s], U = N[s + '_upper'], Fo = N[s + '_fore'], H = N[s + '_hand'], { S, E, far } = DV && DV.arm[s] ? { S: sway({ p: DV.arm[s].S, q: Q() }, br).p, E: sway({ p: DV.arm[s].E, q: Q() }, br).p, far: 0 } : armAt(s, W, t, SW[s][f] || 0); if (far > 0.12) warn.add(`${s}팔 ${(far * 100).toFixed(0)}cm 모자람 @${t.toFixed(2)}`); reach[s] = Math.max(reach[s], far); if (FR[s][f] > 0.01) { const y = Y.clone().applyQuaternion(W.q), fd = W.p.clone().sub(E).normalize(), an = Math.acos(Math.min(1, Math.max(-1, y.dot(fd)))) / D; if (an > 42) W.q.premultiply(Q().setFromAxisAngle(y.clone().cross(fd).normalize(), (an - 42) * D * FR[s][f])); }
         const a = E.clone().sub(S), b = W.p.clone().sub(E), nn = a.clone().cross(b).normalize(), fr = (v) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(nn, v.clone().normalize(), nn.clone().cross(v).normalize()));
         const uq = fr(a).multiply(A.ou), fq = fr(b).multiply(A.of); // 손목 비틀림의 6할은 아래팔이 나눠 가짐
         const hl = fq.clone().invert().multiply(W.q), dl = hl.clone().multiply(A.hf.clone().invert()); let tw = 2 * Math.atan2(dl.y, dl.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI; if (last && last[s] !== undefined) { while (tw - last[s] > Math.PI) tw -= 2 * Math.PI; while (tw - last[s] < -Math.PI) tw += 2 * Math.PI; } (last || (last = {}))[s] = tw; fq.multiply(Q().setFromAxisAngle(Y, tw * 0.6));
