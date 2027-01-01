@@ -82,6 +82,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
   }
   function setAmmo(n, mag) { if (S.scr) drawAmmo(S.scr, n, mag); }
   const _gq = new THREE.Quaternion();
+  const oldT = (t, M) => { if (!M) return t; let i = 0; while (i < M.length - 2 && M[i + 1][0] <= t) i++; const a = M[i], b = M[i + 1]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1))); }; // 장전: 살아 있는 스킨의 몸짓 시간표를 총의 새 박자에 맞춤
   function tickGimmicks(dt, ads) {
     const G = S.gk; if (!G) return;
     G.fire *= Math.exp(-dt * 13); G.heat = Math.max(0, G.heat - dt * 0.32);
@@ -91,7 +92,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     for (const v of G.vents) v.o.quaternion.copy(v.q0).multiply(_gq.setFromAxisAngle(_X, -(0.08 + 0.95 * Math.min(1, h * 1.15 + v.i * 0.02))));
     for (const g of G.glows) g.m.emissiveIntensity = g.k * (0.35 + 1.5 * h);
     for (const e of G.eyes) e.m.emissiveIntensity = e.k * ((1 - 0.65 * ads) + 0.08 * Math.sin(S.clipT * 7.3)); // 정조준하면 외눈 고리를 낮춰 빛 번짐이 가늠구멍을 가리지 않게
-    if (G.dragon) G.dragon.tick(dt, { act: S.actName, ct: S.action ? S.action.time : 0, fire: G.fire, heat: G.heat, ads, shot: G.shots || 0, vis: wg.visible });
+    if (G.dragon) G.dragon.tick(dt, { act: S.actName, ct: S.action ? oldT(S.action.time, S.action.getClip().userData.old) : 0, fire: G.fire, heat: G.heat, ads, shot: G.shots || 0, vis: wg.visible });
   }
   function play(name, { fade = 0.12, loop = false, ts = 1 } = {}) {
     const clip = S.clips[name]; if (!clip || !S.mixer) return null;
