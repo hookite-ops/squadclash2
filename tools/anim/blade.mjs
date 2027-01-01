@@ -7,7 +7,7 @@ const HQ = Q().setFromEuler(new THREE.Euler(...HIP.rot.map((x) => x * D), 'YXZ')
 // 쥔 손 (손바닥에 손잡이를 얹고 네 손가락을 감은 뒤 엄지로 덮음). 손잡이 표면에 손가락 면이 닿도록 계산으로 찾은 값: p·q 는 칼 기준 손목 자리
 export const GRIP = { p: [0.029, -0.05065, -0.04289], q: [0.104528, 0, 0, 0.994522], g: { thumb: [73, 29.6, 41.5, 8.6, -1.3], index: [54.9, 84.2, 44.3, -0.9, 0], middle: [76.2, 80.4, 41.7, -0.1, 0], ring: [77.7, 76.1, 40.1, 0.1, 0], pinky: [67.8, 66, 34.4, 0.1, 0] } };
 // 대기 자세: w 손목 · pr 엄지가 안쪽으로 눕는 각(내회전) · dv 새끼 쪽으로 꺾은 각(날이 앞으로 눕음) · fx 손바닥 쪽으로 꺾은 각 · sw 팔꿈치 돌림(+ 바깥·위) · sh 어깨 옮김
-export const REST = { w: [0.235, -0.205, -0.42], pr: -48, dv: 28, fx: 28, sw: -30, sh: [0, 0, 0] };
+export const REST = { w: [0.225, -0.178, -0.42], pr: -48, dv: 28, fx: 28, sw: -30, sh: [0, 0, 0] };
 const SHO = V(0.44, -0.215, 0.08), POLE = V(0.55, -0.8, 0.1).normalize(), L1 = 0.3, L2 = 0.289, KEYS = ['w', 'pr', 'dv', 'fx', 'sw', 'sh'], flat = (k) => [...k.w, k.pr, k.dv, k.fx, k.sw, ...k.sh];
 // 관절값 → 어깨 S · 팔꿈치 E · 손 h (화면 기준)
 export function solve(R, v) { const W = V(v[0], v[1], v[2]), S = SHO.clone().add(V(v[7], v[8], v[9])); let d = W.clone().sub(S), L = d.length(); const mx = (L1 + L2) * 0.975; if (L > mx) { S.addScaledVector(d.clone().normalize(), L - mx); d = W.clone().sub(S); L = mx; } const n = d.normalize(), el = POLE.clone(); el.addScaledVector(n, -el.dot(n)).normalize().applyAxisAngle(n, v[6] * D);
