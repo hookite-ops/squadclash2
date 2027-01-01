@@ -232,7 +232,12 @@ def shade_ao(P, N, bvh, dist=42):
             h = rc(o, d, dist)[3]
             if h is not None: s += 1 - h / dist * .8
         out[k] = 1 - s / len(H)
-    return out[inv].reshape(-1, 3)
+    return calm_ao(out, inv.reshape(-1, 3), Pf[first])[inv].reshape(-1, 3)
+def calm_ao(a, T, V): # 그늘 얼룩 지우기: 면이 큰 자리에서 이웃은 밝은데 홀로 어두운 점은 이웃에 맞춤 (길게 이어진 홈의 그늘은 이웃도 어두우니 그대로)
+    i = T[:, [0, 1, 1, 2, 2, 0]].ravel(); j = T[:, [1, 0, 2, 1, 0, 2]].ravel(); n = len(a); cnt = np.bincount(i, minlength=n); ln = np.bincount(i, np.linalg.norm(V[i] - V[j], axis=1), n) / np.maximum(cnt, 1); st = np.concatenate([[0], np.cumsum(cnt)[:-1]]); w = np.clip((ln - 2) / 4, 0, 1); ok = cnt > 0
+    a = np.maximum(a, .76 * w)   # 큰 면에 걸친 짙은 점은 번져 보이므로 옅게
+    for _ in range(3): o = np.lexsort((a[j], i)); q = a[j][o][np.minimum(st + (cnt - 1) * 2 // 5, len(o) - 1)]; a = np.where(ok, a + w * np.maximum(0, q - a), a).astype(np.float32)
+    return a
 ANIM = {}
 def export(key, path, info):
     """GROUPS → GLB (압축 전)"""

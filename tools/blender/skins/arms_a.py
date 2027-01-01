@@ -61,10 +61,9 @@ class sakura(Arm):
         if part in ('fg', 'sh'): zt = min(zt, 84) if g.cover else zt; Zc = g.Z; return [s.fl([(y0 - 8, zb + 4, zt - 3, w * .90), (Y(.5), zb + 5, zt - 5, w * .86), (Y(.97), max(Zc - 12, zb + 2), min(Zc + 12, zt - 1), min(11, w * .8))], 'f'), petals(y0 - (20 if part == 'fg' and g.kind == 'long' and g.fg else -1), Y(.38), (zb + 2, zt - 1, w * .96), (zb + 2.6, zt - 1.6, w * .95), tip=32), petals(Y(.24), Y(.84), (zb + 4, zt - 3, w * .90), (zb + B.H * .18, zt - B.H * .16, w * .78), tip=36, mat='b', a0=-88, a1=268)]
         if part == 'cn': z, r = (zb + zt) / 2 + .4, B.hw; c = lambda k: (z - r * k, z + r * k, r * k); return [petals(y0 - 2, Y(.52), c(1), c(.95), 4, -90, 270, 22, e=2, t=1.6), petals(Y(.38), Y(.93), c(.88), c(.80), 4, -90, 270, 20, mat='b', e=2, t=1.6, rot=.5)]
         if part == 'sl': return [s.H(R, part, 'f', 1.4), petals(Y(.01), Y(.50), (zb - 20, zt, w), None, 3, -8, 188, 24, e=2.9, t=1.5), petals(Y(.40), Y(.95), (zb - 20, zt - .9, w * .95), None, 3, -8, 188, 22, e=2.9, t=1.5, mat='b')]
-        if part == 'bx': # 겹친 꽃잎 석 장처럼 아래가 둥근 단
-            o = [s.H(R, part, 'b', .2)]
-            for i, v in enumerate((.34, .66)): o.append(s.pan(s.H(R, part, 'a', -.8 - .9 * i), [(y0 - 9, zt + 9), (y0 - 9, zb + (zt - zb) * v), *[(y0 + L * u, zb + (zt - zb) * v - 15 * abs(math.sin(math.pi * (1.5 * u + (.5 if i else 0)))) ** .6) for u in np.linspace(0, 1, 31)], (y1 + 9, zb + (zt - zb) * v), (y1 + 9, zt + 9)], 'a', .9, r=0, keep=False))
-            return o
+        if part == 'bx': # 흰 몸을 꽃잎 두 장이 위에서 덮음 (앞뒤로 조금 길게 해서 면이 겹치지 않음)
+            E = lambda k: [(R[0][0] - k, *R[0][1:]), *R[1:-1], (R[-1][0] + k, *R[-1][1:])]; h = zt - zb
+            return [s.fl(E(-1.2), 'b', 1.0, [(.74, 0), *[(1, v) for v in np.linspace(.12, .86, 15)], (.78, 1)], 4), s.pan(s.H(E(0), part, 'a', -1.0), [(y0 - 9, zt + 9), (y0 - 9, zb + h * .60), *[(y0 + L * u, zb + h * .60 - h * .34 * abs(math.sin(math.pi * 2 * u)) ** .55) for u in np.linspace(0, 1, 41)], (y1 + 9, zb + h * .60), (y1 + 9, zt + 9)], 'a', 0, r=0, keep=False)]
         return [s.core(R, part, 2), bevel(s.H(R, part), s.bv, 1, 26)]
     def tip(s, g, y0, y1, z, b, x=0): return [cyl(y0 - 2, y1 - 1, z, 9 * b, 'f', 32, x), lathe([(y0 - 8, 8), (y0 - 4, 12.6 * b), (y0 + 2, 12.6 * b), (y0 + 5, 9 * b)], 't', (x, z), 'y', 36)] + bloom(y0 + 4, z, 10.6 * b, min(y1 - y0 - 4, 38 * b), x=x)
     def stock(s, g): # 한 줄기로 감아 도는 고리

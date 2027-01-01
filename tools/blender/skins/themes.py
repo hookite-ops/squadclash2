@@ -132,7 +132,7 @@ class Theme:
     def well(s, g, m): y0, y1, zb = g.well; return s.body(g, 'well', y0, y1, zb, 42, 16.4)
     def b_pistol(s, g, out):
         putmovers(g.id, out, ('cyl',)); m = s.magof(g); y0, y1, zb, zt, hw = g.sl; z = g.Z
-        with Part('slide', 'body'): add(s.slide(g)); add(box(-8.6, 8.6, 32, 92, 52, zt - 2, 's', ch=1.6)); g.id == 'whisper' or add(s.bore(y1 + 1.8, z, 5))
+        with Part('slide', 'body'): add(s.slide(g)); add(box(-6.6, 6.6, 32, 92, 52, zt - 5, 's', ch=2.6)); g.id == 'whisper' or add(s.bore(y1 + 1.8, z, 5))
         with Part('root', 'body'): add(s.frame(g)); add(s.guard(g)); s.putgrip(g, 1, 32, False); add(box(-9, 9, -30, y1 - 6, 45, 48.4, 'f'))
         a, b, c = g.sights
         with Part('slide', 'ironr'): add(s.psight_r(a, zt, c))
