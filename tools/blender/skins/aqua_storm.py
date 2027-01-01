@@ -75,10 +75,11 @@ def finplate(st, M_, cat, top='A', bot='W', bone='root', lines=(.36, .68), le=5.
     put(foil(Q, 'S', d - 1.0, grow=-1.6)); L1 = lambda a, b: a - le * max(.35, (a - b) / (st[0][1] - st[0][2])); T1 = lambda a, b: b + (a - b) * te
     o = isect(dup(full), prism(band(lambda a, b: a + 6, lambda a, b: L1(a, b)), -40, 40, edge, 'x')); put(bevel(setmat(o, edge), .3, 1, 30))
     cs = [s0 - 1] + [s0 + (s1 - s0) * q for q in lines] + [s1 + 2]
+    hm = lambda a, b: .5 * (L1(a, b) - 1.3 + T1(a, b) + 1.5)  # 끝이 얇아져도 앞뒤 경계가 엇갈리지 않게
     for i in range(len(cs) - 1):
         zs = prism([(-400, cs[i] + .7), (600, cs[i] + .7), (600, cs[i + 1] - .7), (-400, cs[i + 1] - .7)], -40, 40, 'A', 'x')
         for (lo, hi, m) in (((-40, 0, top), (0, 40, bot)) if top != bot else ((-40, 40, top),)):
-            mm = tip if (tip and i == len(cs) - 2) else m; o = isect(dup(full), prism(band(lambda a, b: L1(a, b) - 1.3, lambda a, b: T1(a, b) + 1.5), lo, hi, mm, 'x')); isect(o, dup(zs)); put(bevel(setmat(o, mm), .35, 1, 30))
+            mm = tip if (tip and i == len(cs) - 2) else m; o = isect(dup(full), prism(band(lambda a, b: max(L1(a, b) - 1.3, hm(a, b) + .15), lambda a, b: min(T1(a, b) + 1.5, hm(a, b) - .15)), lo, hi, mm, 'x')); isect(o, dup(zs)); put(bevel(setmat(o, mm), .35, 1, 30))
     o = isect(dup(full), prism(band(T1, lambda a, b: b - 8), -40, 40, tm, 'x')); put(bevel(setmat(o, tm), .3, 1, 30))
     g = isect(foil(Q, 'x', d - .35), prism(band(lambda a, b: T1(a, b) + 1.2, lambda a, b: T1(a, b) + .3), -40, 40, 'x', 'x')); glow(xf(g, M_), glowk, 'glow_acc', bone, cat); rm(full)
 def spt(S, y, ang, h=0):

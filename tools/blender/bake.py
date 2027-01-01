@@ -328,7 +328,9 @@ def srgb(x): x = np.clip(x, 0, 1); return np.where(x <= .0031308, x * 12.92, 1.0
 
 def solid(o):
     if o.get('solo'): return False  # 깃털처럼 얇게 겹친 낱장: 서로 잘라 내지 않고 그대로 겹침 (조각이 잘게 부서지지 않음)
-    b = bmesh.new(); b.from_mesh(o.data); r = len(b.faces) > 3 and all(len(e.link_faces) == 2 for e in b.edges); b.free(); return r
+    b = bmesh.new(); b.from_mesh(o.data); r = len(b.faces) > 3 and all(len(e.link_faces) == 2 for e in b.edges)
+    if r and b.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(b, faces=b.faces[:]); b.to_mesh(o.data)  # 뒤집힌 조각은 바로 세움 (안 그러면 숨은 면으로 지워짐)
+    b.free(); return r
 def unite(objs, name):
     """겹친 조각들을 겉껍질 하나로 (안에 묻힌 면이 없어져 텍스처와 삼각형을 아낌)"""
     S = [o for o in objs if solid(o)]; R = [o for o in objs if o not in S]
