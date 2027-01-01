@@ -8,7 +8,7 @@ import { makeDragon, makeDragonFx, isDragonSkin } from './dragon.js';
 import { tickParts } from './attach.js';
 import { paintTex, isPaint, initPaintEditor, paintUI } from './paint.js';
 import { createHandling } from './handling.js';
-import { makeRig, rigHold, rigShot, rigFlinch, rigReload, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
+import { makeRig, rigHold, rigShot, rigSwing, rigFlinch, rigReload, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
 import { loadRobot } from './robot.js';
 import { gear, dropGear, setGearQuality } from './gear.js';
 import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sfxTone, sfxImpact as playImpact, sfxWhiz, sfxReload, sfxUI, setAmbient, engineSound, sfxSkin, sfxSample } from './audio.js';
@@ -745,6 +745,7 @@ function onMsg(m) {
       if (!quiet) o.shotAt = performance.now(); // 소음 무기는 미니맵에 안 뜸
       const d = dirFrom(o.yaw, o.pitch);
       const a = [o.x + d[0] * 0.9, o.y + (o.c ? 0.9 : 1.3), o.z + d[2] * 0.9];
+      if (o.alive && WEAPONS[m.w].melee) rigSwing(o);
       if (o.alive && !WEAPONS[m.w].melee) { rigShot(o, quiet); if (rigMuzzle(o, _mz)) { a[0] = _mz.x; a[1] = _mz.y; a[2] = _mz.z; } if (!quiet && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 70) lightFlash(a[0], a[1], a[2], 0xffc27a, 20, 12, 0.07); }
       const osk = o.sk ? o.sk[m.w] : 0, ofx = fxOf(osk, o.sl ? o.sl[osk] : 1);
       if (ofx.kind && o.alive && !WEAPONS[m.w].melee && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 60) muzzleFx(ofx.kind, a, d, ofx.flash);
