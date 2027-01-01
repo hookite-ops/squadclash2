@@ -158,7 +158,7 @@ export function makePost(renderer, opt = {}) {
   const type = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const mesh = new THREE.Mesh(tri, null); mesh.frustumCulled = false;
   let samples = Math.min(opt.samples || 0, caps.maxSamples || 0), levels = opt.levels === undefined ? 5 : opt.levels;
-  let main = null, chain = [], w = 0, h = 0, ok = true, aoOn = !!opt.ao && caps.isWebGL2 !== false, aoA = null, aoB = null;
+  let main = null, stale = false, chain = [], w = 0, h = 0, ok = true, aoOn = !!opt.ao && caps.isWebGL2 !== false, aoA = null, aoB = null;
   const mAo = mat({ fragmentShader: AO_FS, uniforms: { tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uRadius: { value: 0.95 } } });
   const mAoBlur = mat({ fragmentShader: AOBLUR_FS, uniforms: { tAO: { value: null }, tDepth: { value: null }, uProjInv: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } } });
   const mAoMix = mat({ fragmentShader: AOMIX_FS, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, uniforms: { tAO: { value: null }, uStrength: { value: 0.9 } } });
@@ -172,7 +172,7 @@ export function makePost(renderer, opt = {}) {
 
   function free() { if (main) { if (main.depthTexture) main.depthTexture.dispose(); main.dispose(); } for (const t of chain) t.dispose(); if (aoA) { aoA.dispose(); aoB.dispose(); } main = null; chain = []; aoA = aoB = null; }
   function alloc() {
-    free();
+    free(); stale = false; // 예전 버퍼는 꼭 돌려주고 새로 만듦
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     w = Math.max(2, size.x); h = Math.max(2, size.y);
     main = new THREE.WebGLRenderTarget(w, h, { type, samples, depthBuffer: true, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: aoOn ? new THREE.DepthTexture(w, h) : null });
@@ -200,14 +200,14 @@ export function makePost(renderer, opt = {}) {
     active: true, hdr,
     get samples() { return samples; }, get levels() { return levels; },
     // 화질 단계 바꾸기 (계단 현상 줄이기 표본 수, 빛 번짐 단계 수)
-    config(o) { if (o.samples !== undefined) { samples = Math.min(o.samples, caps.maxSamples || 0); fxaa(); } if (o.levels !== undefined) levels = o.levels; if (o.sharp !== undefined) { if (o.sharp) mFinal.defines.SHARPEN = 1; else delete mFinal.defines.SHARPEN; mFinal.needsUpdate = true; } main = null; },
+    config(o) { if (o.samples !== undefined) { samples = Math.min(o.samples, caps.maxSamples || 0); fxaa(); } if (o.levels !== undefined) levels = o.levels; if (o.sharp !== undefined) { if (o.sharp) mFinal.defines.SHARPEN = 1; else delete mFinal.defines.SHARPEN; mFinal.needsUpdate = true; } stale = true; },
     setGrade(g) { Object.assign(grade, GRADE0, g || {}); },
     // 해 쪽 빛 번짐: 시점 기준 해 방향, 빛 색(세기 포함), 시야각. 색이 0 이면 꺼짐
     setGlare(dir, r, g, b, tanX, tanY) { const u = mFinal.uniforms; if (dir) u.uSunView.value.copy(dir); u.uGlare.value.set(r, g, b); u.uProj.value.set(tanX || 1, tanY || 1); },
     grade,
-    resize() { main = null; },
+    resize() { stale = true; },
     get ao() { return aoOn; },
-    setAo(on) { on = !!on && caps.isWebGL2 !== false; if (on !== aoOn) { aoOn = on; main = null; } },
+    setAo(on) { on = !!on && caps.isWebGL2 !== false; if (on !== aoOn) { aoOn = on; stale = true; } },
     // 세상을 다 그린 직후(1인칭 무기를 그리기 전)에 불러 구석 그늘을 화면에 곱함
     occlude(camera) {
       if (!aoOn || !main || !main.depthTexture || !aoA) return;
@@ -223,8 +223,16 @@ export function makePost(renderer, opt = {}) {
     // 장면을 그릴 버퍼로 바꿈. 이 뒤에 평소처럼 renderer.render(...) 를 부르면 된다
     begin() {
       const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-      if (!main || size.x !== w || size.y !== h) alloc();
+      if (!main || stale || size.x !== w || size.y !== h) alloc();
       renderer.setRenderTarget(main);
+    },
+    target() { if (!main || stale) alloc(); return main; }, // 장면을 그리는 버퍼 (셰이더를 미리 만들 때)
+    // 화질 단계가 바뀔 때·경기에 들어갈 때 쓸 셰이더를 미리 만들어 둠
+    warm() {
+      const fu = mFinal.uniforms, tm = fu.tMain.value, tb = fu.tBloom.value; fu.tMain.value = fu.tBloom.value = null; // 버퍼 그림은 복사할 수 없으므로 잠깐 뺌
+      const a = mFinal.clone(), rt = renderer.getRenderTarget(), one = (m, t) => { mesh.material = m; renderer.setRenderTarget(t); renderer.compile(mesh, cam); };
+      fu.tMain.value = tm; fu.tBloom.value = tb; if (a.defines.FXAA) delete a.defines.FXAA; else a.defines.FXAA = 1;
+      one(a, null); if (!main || stale) alloc(); if (aoOn && aoA) { one(mAo, aoA); one(mAoBlur, aoB); one(mAoMix, main); } renderer.setRenderTarget(rt); // 구석 그늘은 경기에서만 쓰므로 미리
     },
     // 빛 번짐을 만들고 화면에 내보냄. flash = 화면 전체를 하얗게 덮는 정도 (섬광탄 같은 효과는 화면 요소로 따로 함)
     end(time = 0, flash = 0) {

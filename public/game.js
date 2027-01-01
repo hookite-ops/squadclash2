@@ -14,6 +14,7 @@ import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sf
 import { initFx, flashTex, addTracer, hole, clearHoles, spark, emitSpark, emitChip, puff, lightFlash, explode, addSmoke, clearSmokes, smokes, glow, shock, updateFx as tickFx } from './fx.js';
 import { buildWorld, blobShadow, MOODS, setWorldQuality } from './world.js';
 import { makePost, TONE } from './post.js';
+import { createWarm } from './warm.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -36,6 +37,7 @@ const QLOCK = /[?&]qlock/.test(location.search); // 테스트용: 느려도 화�
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, gfx === 'low' ? 1 : gfx === 'mid' ? 1.5 : 2));
 renderer.autoClear = false;
+renderer.debug.checkShaderErrors = location.hostname === 'localhost' && !/[?&]nochk/.test(location.search); // 셰이더 오류 검사는 만들 때만 (검사하면 그래픽 카드가 일을 끝낼 때까지 화면이 멈춤)
 renderer.info.autoReset = false; // 한 프레임에 그린 양을 모두 더해서 셈 (frame 에서 직접 초기화)
 renderer.toneMapping = TONE; // 밝은 곳이 하얗게 날아가지 않고 부드럽게 눌림
 const phoneSet = isTouch && gfx !== 'high'; // 휴대폰: 그림만 절반 크기인 가벼운 모델 묶음(assets/m)을 받음 → 데이터·메모리 절약
@@ -48,6 +50,7 @@ setWorldQuality(gfx, renderer);
 // 후처리(빛 번짐·선명도·색 보정). 화질 '낮음'은 쓰지 않고 바로 화면에 그림
 const post = gfx === 'low' ? null : makePost(renderer, { samples: gfx === 'high' ? 4 : 2, levels: gfx === 'high' ? 5 : 3, ao: gfx === 'high' }); // '높음'은 화면 공간 그늘(SSAO)까지
 let postOn = !!post && post.active;
+const warm = createWarm(renderer, () => (postOn ? post.target() : null)); // 처음 그릴 때 멈추지 않게 셰이더·그림을 미리 준비 (warm.js)
 const GRADE_UI = { bloom: 0.26, thresh: 1.05, sat: 1.04, con: 1.03, vig: 0.34, grain: 0.008 }; // 무기고·캐릭터 그리기 화면
 function present(draw, now, grade) { // 그리기 함수를 후처리를 거쳐(또는 바로) 화면에 내보냄
   if (postOn) { post.setGrade(grade); post.begin(); draw(); post.end(now / 1000); }
@@ -122,7 +125,8 @@ function resize() {
   document.body.classList.toggle('half', half);
   document.documentElement.style.setProperty('--vh', VH / 100 + 'px');
   const w = VW, h = VH;
-  renderer.setSize(w, h, false);
+  const dw = Math.floor(w * renderer.getPixelRatio()), dh = Math.floor(h * renderer.getPixelRatio());
+  if (renderer.domElement.width !== dw || renderer.domElement.height !== dh) renderer.setSize(w, h, false); // 크기가 그대로면 화면 버퍼를 다시 만들지 않음 (휴대폰 주소창이 들락거릴 때)
   camera.aspect = vmCam.aspect = w / h;
   camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
 }
@@ -196,7 +200,11 @@ function makeAvatar(info) {
   holdGun(av, W_PISTOL);
   return av;
 }
-function holdGun(o, wi) { const sk = o.sk ? o.sk[wi] : 0; rigHold(o, wi, sk, o.att ? o.att[wi] : null, o.sl ? o.sl[sk] : 1); } // 다른 사람이 든 무기 바꾸기
+function holdGun(o, wi) { const sk = o.sk ? o.sk[wi] : 0; rigHold(o, wi, sk, o.att ? o.att[wi] : null, o.sl ? o.sl[sk] : 1); warmGun(o.guns[wi]); } // 다른 사람이 든 무기 바꾸기
+function warmGun(g) { // 처음 보는 총은 준비가 끝난 뒤에 보임 (그 자리에서 셰이더를 만드느라 멈추지 않게)
+  if (!g || g.userData.wm || !g.userData.ready) return; g.userData.wm = 1; const c = g.children[0]; c.visible = false;
+  g.userData.ready.then(() => warm.add(g, scene, camera, joined ? 4 : 6, joined)).then(() => { c.visible = true; });
+}
 
 // ───────────── 폭탄전: 설치 지점 · 폭탄 ─────────────
 const siteMarks = new THREE.Group();
@@ -252,11 +260,12 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
 // 1인칭 손·무기: 무기고 19 로봇 팔 모델과 동작 (fpv.js). 동작 박자의 기계음은 장전 소리로
 const DRAGON_SND = { roar: 0.62, growl: 0.5, snort: 0.42, chomp: 0.5 };
 const dragonSound = (k, v = 1, r = 1) => sfxSample('dragon_' + k, DRAGON_SND[k] * v, 0, r * (0.96 + Math.random() * 0.08)); // r: 새끼 용(스웜)은 높고 가늘게
-const fpv = createFpv(vmScene, (k, v, r) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (DRAGON_SND[k]) dragonSound(k, v, r); });
+const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45); else if (DRAGON_SND[k]) dragonSound(k, v, r); });
 const isDragonGun = (wi, si) => isDragonSkin(skinModelId(si, WEAPONS[wi] && WEAPONS[wi].vm2)); // 흑룡 구조 스킨: 꺼낼 때·살펴볼 때 용이 직접 포효하므로 합성 장착음은 뺌
 // 처음 쓸 무기부터 차례로 받아 둠 (칼·권총·기본 소총 → 나머지)
 window.__fpvState = () => fpv.state() + ':' + fpv.wi + ':' + fpv.ready;
-preloadGuns(['hx9', 'razor', 'titan', ...WEAPONS.filter((w) => !w.off).map((w) => w.vm2)]).then(() => preloadSkinModels(mySk.map((si, wi) => [si, WEAPONS[wi].vm2]))); // 내가 고른 구조 스킨 모델도 미리
+let gunsNearOk; const gunsNear = new Promise((r) => (gunsNearOk = r));
+preloadGuns(['hx9', 'razor', 'titan', ...WEAPONS.filter((w) => !w.off).map((w) => w.vm2)], 3, gunsNearOk).then(() => preloadSkinModels(mySk.map((si, wi) => [si, WEAPONS[wi].vm2]))); // 내가 고른 구조 스킨 모델도 미리
 setAvatarFlash(flashTex);
 const FX0 = { tracer: 0xffffff, flash: 0xffd27a }, _fxc = new THREE.Color();
 function fxOf(skin, lv = 1) { // 스킨의 궤적·불꽃 색. 스킨 레벨 2부터 궤적, 3부터 불꽃·탄착 색 (오로라는 무지갯빛으로 계속 바뀜). 얼티밋 번들은 처음부터 전부 + 전용 효과(kind)
@@ -432,7 +441,7 @@ function lootMesh(it) {
   const g = new THREE.Group();
   let ringCol = 0xffffff;
   if (it.k === 0) {
-    const gun = makeGun(it.v).group; gun.rotation.z = Math.PI / 2; gun.position.y = 0.07; gun.scale.setScalar(1.3); g.add(gun);
+    const gun = makeGun(it.v).group; warmGun(gun); gun.rotation.z = Math.PI / 2; gun.position.y = 0.07; gun.scale.setScalar(1.3); g.add(gun);
     const pr = WEAPONS[it.v].price; ringCol = pr >= 2900 ? 0xffb02e : pr >= 1600 ? 0xb07cff : pr >= 900 ? 0x5ab8ff : 0xe8edf3;
   } else if (it.k === 1) { const v = gear(it.v >= 50 ? 'vestB' : 'vestA'); v.rotation.y = Math.PI; g.add(v); ringCol = 0x7fc0ff; }
   else if (it.k === 2) { const m = gear(NADE_GEAR[it.v]); m.scale.setScalar(1.6); m.position.y = 0.17; m.rotation.y = Math.PI; g.add(m); ringCol = 0xd0d6dd; }
@@ -703,7 +712,7 @@ function onMsg(m) {
       if (m.d) for (const d of m.d) {
         seen.add(d[0]);
         if (dropMeshes.has(d[0])) continue;
-        const g = new THREE.Group(), gun = makeGun(d[1]).group;
+        const g = new THREE.Group(), gun = makeGun(d[1]).group; warmGun(gun);
         gun.rotation.z = Math.PI / 2; gun.position.y = 0.06; gun.scale.setScalar(1.3);
         const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 24), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
         ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04;
@@ -1053,6 +1062,7 @@ function loadMap(i) { // 다른 맵으로 바꾸기
   camera.far = world.far; camera.updateProjectionMatrix();
   buildSites(); buildMiniBase(); applySides(); applyTheme();
   clearHoles(); clearSmokes();
+  setTimeout(() => warm.add(scene, scene, camera, 3, true), 50); // 새 맵에서 아직 안 보이는 것들도 미리
 }
 function zoneArc(g, X, Z, k) { // 안전 구역: 지금(흰 선)과 다음(점선)
   if (!zone.on) return;
@@ -1667,7 +1677,7 @@ function setMode(m) {
   $('mapSel').disabled = m === 'br';
   if (!joined) loadMap(m === 'br' ? MAPS.findIndex((x) => x.br) : MAPS.findIndex((x) => x.key === $('mapSel').value) >= 0 ? MAPS.findIndex((x) => x.key === $('mapSel').value) : 0); // 메뉴 배경도 그 모드의 맵으로
 }
-$('modeBomb').onclick = () => setMode('bomb'); $('modeTdm').onclick = () => setMode('tdm'); $('modeBr').onclick = () => setMode('br');
+for (const [b, m] of [['modeBomb', 'bomb'], ['modeTdm', 'tdm'], ['modeBr', 'br']]) $(b).onclick = () => { setMode(m); prewarm(); };
 $('mapSel').value = store.get('map', '');
 setMode(selMode);
 $('quick').onclick = () => join('');
@@ -1920,7 +1930,7 @@ function openLocker() {
 }
 function closeLocker() {
   if (!lockerOpen) return;
-  lockerOpen = false; lkGroup.visible = false; lkBack.visible = false;
+  lockerOpen = false; lkGroup.visible = false; lkBack.visible = false; prewarm(); // 고른 스킨을 미리 준비
   $('locker').classList.add('hide'); if (!joined) $('menu').classList.remove('hide');
 }
 $('openLocker').onclick = openLocker; $('lkClose').onclick = closeLocker; $('lkClose2').onclick = closeLocker; $('lkClose3').onclick = closeLocker;
@@ -2278,34 +2288,79 @@ function updateFx(dt) {
   for (const ms of nadeMeshes.values()) { const t = ms.userData.to, k = Math.min(1, dt * 18), dx = (t[0] - ms.position.x) * k, dy = (t[1] - ms.position.y) * k, dz = (t[2] - ms.position.z) * k; ms.position.x += dx; ms.position.y += dy; ms.position.z += dz; spinNade(ms, Math.min(12, Math.hypot(dx, dy, dz) / (dt || 0.016)), dt); }
 }
 
-let lastT = performance.now(), lastSend = 0, menuAng = 0, perfT = 0, perfN = 0, perfFrom = 0, perfFast = 0;
+let lastT = performance.now(), lastSend = 0, menuAng = 0, perfT = 0, perfN = 0, perfFrom = 0;
 const drawVm = () => { renderer.setClearColor(0x161a21, 1); renderer.clear(); renderer.render(vmScene, vmCam); };
 const occ = () => { if (postOn) post.occlude(camera); }; // 구석 그늘 (세상만 그린 깊이로)
 const drawWorld = () => { renderer.clear(); renderer.render(scene, camera); occ(); };
 const drawGame = () => { renderer.clear(); renderer.render(scene, camera); occ(); renderer.clearDepth(); renderer.render(vmScene, vmCam); };
-// 화질 자동 조절. 느리면 한 단계씩 낮춤: 계단 현상 줄이기(다중 표본 → 가벼운 FXAA) → 해상도 → 빛 번짐 줄임 → 해상도(조금씩) → 후처리 끔
-// 오래 넉넉하면 해상도를 다시 올림 (고해상도 휴대폰 화면이 한 번 느려졌다고 끝까지 흐릿하지 않게)
-const DPR = window.devicePixelRatio || 1, PR_MAX = Math.min(DPR, gfx === 'low' ? 1 : gfx === 'mid' ? (isTouch ? 2 : 1.5) : 2), PR_MIN = Math.min(DPR, isTouch && gfx !== 'low' ? 1.25 : 1);
-const setPR = (v) => { renderer.setPixelRatio(v); resize(); };
-let lastUp = -1e9, noUp = false;
-function qualityDown(now) {
-  if (now - lastUp < 8000) noUp = true; // 올렸더니 바로 느려짐 → 더는 올리지 않음
-  const pr = renderer.getPixelRatio();
-  if (postOn && post.samples > 0) post.config({ samples: 0 });
-  else if (pr > 1.5) setPR(1.5);
-  else if (postOn && post.levels > 3) post.config({ levels: 3 });
-  else if (pr > PR_MIN + 0.01) setPR(Math.max(PR_MIN, pr - 0.25));
-  else if (pr > 1) setPR(1);
-  else if (postOn) { postOn = false; post.dispose(); }
+// 화질 자동 조절: 단계를 바꾸면 화면 버퍼를 새로 만드느라 순간 멈칫하므로, 경기 중에는 되도록 바꾸지 않는다.
+// 이 기기에 맞는 단계를 기억해 다음부터는 처음부터 그 단계로 시작 · 올리는 것은 죽었을 때·라운드 사이·메뉴에서만 · 올렸다가 느려진 단계는 다시 올리지 않음
+const DPR = window.devicePixelRatio || 1, PR0 = renderer.getPixelRatio(), PR_MAX = Math.min(DPR, gfx === 'low' ? 1 : gfx === 'mid' ? (isTouch ? 2 : 1.5) : 2), PR_MIN = Math.min(DPR, isTouch && gfx !== 'low' ? 1.25 : 1);
+const QL = (() => { // [해상도 배율, 계단 현상 줄이기 표본, 빛 번짐 단계, 후처리] — 좋은 것부터
+  const L = [], S = postOn ? post.samples : 0, V = postOn ? post.levels : 0, add = (pr, s, l, on = postOn) => { const q = [Math.round(Math.min(pr, PR_MAX) * 100) / 100, s, l, on]; if (!L.length || String(L[L.length - 1]) !== String(q)) L.push(q); };
+  for (let pr = PR_MAX; pr > PR0 + 0.01; pr -= 0.25) add(pr, S, V);
+  add(PR0, S, V); add(PR0, 0, V); add(Math.min(1.5, PR0), 0, V); add(Math.min(1.5, PR0), 0, Math.min(3, V));
+  for (let pr = Math.min(1.5, PR0) - 0.25; pr > PR_MIN + 0.01; pr -= 0.25) add(pr, 0, Math.min(3, V));
+  add(Math.min(PR_MIN, PR0), 0, Math.min(3, V)); add(Math.min(1, PR0), 0, Math.min(3, V)); add(Math.min(1, PR0), 0, 0, false);
+  return L;
+})();
+const qKey = [gfx, DPR, isTouch ? 1 : 0, QL.length].join('|'), qSave = jget('ql', null), QS = { i: Math.max(0, QL.findIndex((q) => q[0] <= PR0 + 0.01)), cap: 0, slow: 0, fast: 0, up: -1e9, from: 0, flat: 0, lock: false };
+if (qSave && qSave.k === qKey && qSave.i >= 0 && qSave.i < QL.length && !QLOCK) { QS.cap = Date.now() - qSave.t < 7 * 864e5 ? Math.min(qSave.c | 0, qSave.i) : 0; QS.i = qSave.i; QS.lock = !!qSave.f && Date.now() - qSave.t < 432e5; } // 30장으로 묶인 기기는 반나절 동안 다시 재지 않음
+function setQ(i) {
+  const [pr, sm, lv, on] = QL[QS.i = i];
+  if (postOn && !on) { postOn = false; post.dispose(); }
+  if (postOn && (post.samples !== sm || post.levels !== lv)) post.config({ samples: sm, levels: lv });
+  if (Math.abs(renderer.getPixelRatio() - pr) > 0.001) { renderer.setPixelRatio(pr); resize(); }
 }
-function qualityUp(now) { const pr = renderer.getPixelRatio(); if (noUp || pr >= PR_MAX - 0.01) return; setPR(Math.min(PR_MAX, pr + 0.25)); lastUp = now; }
+const saveQ = () => store.set('ql', JSON.stringify({ k: qKey, i: QS.i, c: QS.cap, t: Date.now(), f: QS.lock ? 1 : 0 }));
+if (!QLOCK && (QL[QS.i][0] !== PR0 || QS.i)) setQ(QS.i);
+const calm = () => !joined || matchEnded || !me.alive || (mode === 'bomb' && (phase === 'freeze' || phase === 'over')); // 바꿔도 눈에 띄지 않는 때
+function tuneQ(a, now) { // a: 최근 3초의 한 프레임 평균 시간(초)
+  if (QLOCK || QS.lock) return;
+  if (a > 0.03) { QS.slow++; QS.fast = 0; } else { QS.slow = 0; QS.fast = a < 0.018 ? QS.fast + 1 : 0; }
+  if (QS.slow && QS.i < QL.length - 1 && (QS.slow > 1 || a > 0.045 || calm())) { // 느림: 초당 33장 미만
+    if (Math.abs(a - 1 / 30) < 0.0014 && Math.abs(a - QS.from) < 0.0014 && ++QS.flat > 1) { setQ(Math.max(QS.cap, QS.i - QS.flat)); QS.lock = true; saveQ(); return; } // 낮춰도 딱 30장 그대로 = 절전 모드처럼 기기가 30장으로 묶어 둔 것 → 화질을 되돌리고 그만둠
+    if (!QL[QS.i + 1][3] && QL[QS.i][3] && !calm()) return; // 후처리를 끄는 마지막 단계는 셰이더를 모두 바꿔야 하므로 쉴 때만
+    if (now - QS.up < 45000) QS.cap = QS.i + 1; // 올렸더니 느려짐 → 이 기기의 한계
+    QS.from = a; QS.slow = 0; setQ(QS.i + 1); saveQ();
+  } else if (QS.fast >= 5 && QS.i > QS.cap && calm()) { QS.fast = 0; QS.up = now; setQ(QS.i - 1); saveQ(); } // 15초 넘게 넉넉함
+}
+// 메뉴에 있는 동안 경기에서 처음 보게 될 것들을 미리 준비: 효과 · 상대 몸과 총 · 내가 들 총과 스킨 · 탄피 · 수류탄
+let warming = false, warmKey = '';
+async function prewarm() {
+  const key = mySk.join() + selMode + myOp; if (warming || key === warmKey) return; warming = true; warmKey = key;
+  try {
+    await Promise.race([Promise.all([loadRobot(), gunsNear]), new Promise((r) => setTimeout(r, 15000))]);
+    if (postOn) post.warm();
+    const tmp = new THREE.Group(); tmp.visible = false; scene.add(tmp);
+    if (!prewarm.did) {
+      prewarm.did = true;
+      const av = [0, 1].map((team) => makeAvatar({ id: -1 - team, team, name: ' ', op: team ? 1 : 0, bot: true })); holdGun(av[0], 13); // 몸 두 벌(팀 색·요원 옷)
+      for (const k of [0, 1, 2]) tmp.add(makeNade(k)); for (const n of ['casR', 'casS']) tmp.add(gear(n));
+      tmp.add(new THREE.Mesh(new THREE.RingGeometry(0.5, 0.58, 24), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }))); // 떨어진 총 둘레의 고리
+      if (!casings.length) { const c = { m: new THREE.Group(), v: [0, 0, 0], life: 0 }; c.kinds = ['casR', 'casS'].map((n) => { const q = gear(n); q.rotation.x = -Math.PI / 2; c.m.add(q); return q; }); c.m.visible = false; vmScene.add(c.m); casings.push(c); }
+      await warm.add(scene, scene, camera); await new Promise((r) => setTimeout(r, 400)); await warm.add(scene, scene, camera);
+      for (const a of av) scene.remove(a.g);
+    }
+    if (selMode === 'br' && !prewarm.br) { // 배틀로얄: 전리품 · 차 · 낙하산 · 보급 상자
+      prewarm.br = true; for (const [k, v] of [[1, 25], [1, 50], [2, 0], [3, 0]]) tmp.add(lootMesh({ k, v, x: 0, y: -50, z: 0 })); for (const n of ['buggy', 'bwh', 'chute', 'supc']) tmp.add(gear(n, n === 'buggy' ? 0xffffff : null));
+      await new Promise((r) => setTimeout(r, 900)); await warm.add(tmp, scene, camera);
+    }
+    await warm.add(scene, scene, camera); // 고른 모드의 맵
+    const picks = [13, W_PISTOL, W_KNIFE], got = new Set(picks.map((w) => mySk[w])); mySk.forEach((sk, w) => { if (sk && !got.has(sk) && !WEAPONS[w].off) { got.add(sk); picks.push(w); } });
+    for (const w of picks.reverse()) { if (joined) break; await fpv.setWeapon(w, mySk[w], true, myParts[w], myLv(mySk[w]), 0); } // 1인칭 총 (준비는 fpv 가 warm 으로)
+    await warm.add(vmScene, vmScene, vmCam); // 탄피 · 총구 불꽃
+    scene.remove(tmp); tmp.traverse((o) => { if (o !== tmp && o.parent === tmp) dropGear(o); });
+  } catch (e) { console.warn('미리 준비', e); }
+  warming = false;
+}
 let booted = false;
 let dbgStep = null; // 테스트·촬영용 한 칸씩 돌리기: { dt 고정 시간(초), n 남은 프레임 } — n 이 0 이면 멈춘 채 마지막 그림을 둠
 function frame(now) {
   requestAnimationFrame(frame);
   if (dbgStep && dbgStep.n <= 0) return;
-  renderer.info.reset();
-  if (!booted) { booted = true; requestAnimationFrame(() => { const b = $('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 600); } }); } // 첫 화면이 그려지면 시작 화면을 걷음
+  renderer.info.reset(); warm.tick();
+  if (!booted) { booted = true; requestAnimationFrame(() => { const b = $('boot'); if (b) { b.classList.add('done'); setTimeout(() => b.remove(), 600); } setTimeout(prewarm, 300); }); } // 첫 화면이 그려지면 시작 화면을 걷음
   if (dbgStep) now = dbgStep.t = (dbgStep.t || now) + dbgStep.dt * 1000; // 촬영: 화면 시계도 한 칸씩 (무기고 회전 등)
   const dt = dbgStep ? (dbgStep.n--, dbgStep.dt) : Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
@@ -2441,10 +2496,10 @@ function frame(now) {
       sfxTone(1250, 0.05, Math.max(0.05, v) * 0.16, 'square');
     }
   } else bombMesh.visible = false;
-  // 화질 자동 조절 (게임 시작 5초 뒤부터 잼): 3초 평균이 초당 33장에 못 미치면 한 단계 낮추고, 초당 55장 넘게 9초 이어지면 해상도를 올림
+  // 화질 자동 조절 (게임 시작 5초 뒤부터 3초마다 잼)
   if (!perfFrom) perfFrom = now;
   if (now - perfFrom > 5000) { perfT += dt; perfN++; }
-  if (perfT > 3) { const a = perfT / perfN; if (!QLOCK) { if (a > 0.03) { qualityDown(now); perfFast = 0; } else if (a < 0.018) { if (++perfFast >= 3) { qualityUp(now); perfFast = 0; } } else perfFast = 0; } perfT = 0; perfN = 0; }
+  if (perfT > 3) { tuneQ(perfT / perfN, now); perfT = 0; perfN = 0; }
   updateOthers(dt, now);
   updateFx(dt);
   applyDbgCam();
@@ -2510,4 +2565,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // 테스트·디버그용
-window.__sc = { fpv, set cam(v) { dbgCam = v; }, get cam() { return dbgCam; }, set step(v) { dbgStep = v; }, get step() { return dbgStep; }, gun: { spread: () => curSpread(ew(me.w)), moveErr: () => moveErr(ew(me.w)), interval: () => fireInterval(ew(me.w)), rayWorld, setScope, cycleScope, tryFire }, keys, loadMap, setMood, post, get postOn() { return postOn; }, fx: { explode, addSmoke, addTracer, puff, spark, emitSpark, emitChip, lightFlash, step: tickFx, set hold(v) { fxHold = v; } }, groundAt, renderer, scene, vmScene, send, setWeapon, setParts, ew, gainSkinXp, impact, killFx, skXp, get parts() { return myParts; }, get mySk() { return mySk; }, unlocked, me, inv, others, dropMeshes, loot, zone, camera, car, vehs, get air() { return airdrop; }, get near() { return nearLoot; }, get world() { return world; }, get map() { return curMap; }, input, bomb, smokes, nadeMeshes, get myId() { return myId; }, get phase() { return phase; }, get attack() { return attack; }, get myTeam() { return myTeam; }, get mode() { return mode; }, get joined() { return joined; }, get roster() { return roster; }, get score() { return score; }, get shop() { return shopOpen; } };
+window.__sc = { hold: holdGun, canHold: (w) => !!WEAPONS[w] && !WEAPONS[w].off, fpv, set cam(v) { dbgCam = v; }, get cam() { return dbgCam; }, set step(v) { dbgStep = v; }, get step() { return dbgStep; }, gun: { spread: () => curSpread(ew(me.w)), moveErr: () => moveErr(ew(me.w)), interval: () => fireInterval(ew(me.w)), rayWorld, setScope, cycleScope, tryFire }, keys, loadMap, setMood, post, get postOn() { return postOn; }, fx: { explode, addSmoke, addTracer, puff, spark, emitSpark, emitChip, lightFlash, step: tickFx, set hold(v) { fxHold = v; } }, groundAt, renderer, scene, vmScene, send, setWeapon, setParts, ew, gainSkinXp, impact, killFx, skXp, get parts() { return myParts; }, get mySk() { return mySk; }, unlocked, me, inv, others, dropMeshes, loot, zone, camera, car, vehs, get air() { return airdrop; }, get near() { return nearLoot; }, get world() { return world; }, get map() { return curMap; }, input, bomb, smokes, nadeMeshes, get myId() { return myId; }, get phase() { return phase; }, get attack() { return attack; }, get myTeam() { return myTeam; }, get mode() { return mode; }, get joined() { return joined; }, get roster() { return roster; }, get score() { return score; }, get shop() { return shopOpen; } };

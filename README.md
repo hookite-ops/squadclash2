@@ -53,7 +53,7 @@ https://squadclash2-394173969859.asia-northeast3.run.app
 ## 구성
 - `server.js` — 게임 서버 (방, 라운드, 돈, 생존전, 봇, 피격 판정) · Node.js + ws
 - `public/` — 화면 (Three.js r186)
-  - `fpv.js` 1인칭 손·무기·정조준 · `guns.js` 무기 모델·스킨 · `attach.js` 파츠 붙이기 · `shared.js` 무기 성능(서버와 같이 씀) · `maps.js`/`world.js` 맵 · `post.js` 화면 효과(그늘·빛 번짐·색)
+  - `fpv.js` 1인칭 손·무기·정조준 · `guns.js` 무기 모델·스킨 · `warm.js` 경기 중 멈춤 없게 셰이더·그림 미리 준비 · `attach.js` 파츠 붙이기 · `shared.js` 무기 성능(서버와 같이 씀) · `maps.js`/`world.js` 맵 · `post.js` 화면 효과(그늘·빛 번짐·색)
   - `robot.js` 로봇 몸(뼈 12개) · `avatar.js` 동작 · `paint.js` 그림 · `operators.js` 요원 스킨
   - `assets/vm/*.glb` 무기 모델(내장 부품은 역할별로 나뉨, `lo/` 는 가벼운 3인칭용), `assets/vm/arms.glb` 로봇 팔, `assets/parts.glb` 파츠, `assets/skins/<스킨>_<무기>.glb` 구조 스킨, `assets/kits.glb` 스킨 장식, `assets/props/*.glb` 맵 소품, `assets/robot*.glb` 로봇 몸 (meshopt 압축)
 - `tools/anim/` — 스킨 전용 1인칭 동작. `rig.mjs` 손·손가락·총·부품을 시간표로 짜는 도구, `dragon_titan.mjs` 흑룡 타이탄(꺼내기·장전·빈 장전·살펴보기) → `public/assets/anim/<스킨 모델>.glb`. `sets.mjs` 세트 20종의 꺼내기·살펴보기(세트마다 다른 몸짓). 쓰는 스킨은 `guns.js` 의 `hasSkinAnim` (없는 동작은 총의 원래 동작). 실행: `GT=<gltf-transform 폴더> node tools/anim/dragon_titan.mjs`

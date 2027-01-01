@@ -34,7 +34,7 @@ const ease = (v) => v * v * (3 - 2 * v);
 const _X = new THREE.Vector3(1, 0, 0);
 
 const LOW = { titan: 0.022, nightfall: 0.016, sentinel: 0.016, hail: 0.012, hammer: 0.012 }; // 정조준 때 왼손을 낮추는 거리 (m)
-export function createFpv(vmScene, onSound = () => {}) {
+export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): 처음 그리는 것이면 준비가 끝나는 약속을, 아니면 null 을 줌
   const wg = new THREE.Group(); vmScene.add(wg);
   const mixers = new Map();
   const S = { lArm: null, lBase: new THREE.Vector3(), lOff: false, low: 0, wi: -1, id: null, model: null, mixer: null, clips: {}, action: null, actName: '', evQ: [], clipT: 0, root: null, flash: null, cam: null, camRest: new THREE.Quaternion(),
@@ -145,6 +145,7 @@ export function createFpv(vmScene, onSound = () => {}) {
     S.rear = [];
     S.rearK = 0.78;
     if (M && M.sight && !(fi && fi.ret) && !M.ret) S.root.traverse((n) => { if (n.isMesh && n.userData.cat === 'ironr' && n.visible && n.userData.node !== 'eye') { if (n.userData.skin) S.rearK = 0.62; S.rear.push(fadeMat(n, si)); } }); // 구조 스킨의 머리 가늠자는 반쯤만 흐려짐 (외눈은 그대로)
+    const wp = warm && warm(m.scene); if (wp) { m.scene.visible = false; await Promise.race([wp, new Promise((r) => setTimeout(r, 1500))]); m.scene.visible = true; if (req !== S.req) return; } // 처음 드는 총: 셰이더·그림이 준비되면 보임 (멈추지 않게)
     const dc = S.clips.Draw; play('Draw', { fade: 0, ts: eq && dc ? THREE.MathUtils.clamp((dc.userData.ready || dc.duration * 0.92) / eq, 0.8, 2.4) : fast ? 1.55 : 1.25 }); S.state = 'draw'; S.swingT = -1;
     S.ready = true;
   }

@@ -45,6 +45,7 @@ function wearArms(scene, id) {
     g.add(c); bone.add(g);
   }
 }
+const upload = async (root) => { for (const t of texOf(root)) { RD.initTexture(t); await new Promise((r) => setTimeout(r, t.image && t.image.width >= 1024 ? 50 : 16)); } }; // 큰 그림을 한 장씩 사이를 두고 미리 올려 둠 (총을 꺼낼 때 끊기지 않게)
 const TEX = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'], LRU = [], PIN = {};
 function smaller(root, k) { if (k < 1) root.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.sm) { o.material.userData.sm = 1; for (const t of TEX) if (o.material[t]) o.material[t] = shrink(o.material[t], k); } }); }
 const texK = () => (GQ === 'high' ? 1 : GQ === 'mid' ? 0.5 : 0.25) * (HALF ? 2 : 1);
@@ -60,8 +61,8 @@ function drop(id) {
 }
 function loadLite(id) { // 가벼운 모델. 없으면 원래 모델로
   if (lite[id]) return Promise.resolve(lite[id]);
-  return liteP[id] || (liteP[id] = loader.loadAsync(`assets/vm/lo/${id}.glb`).then((g) => {
-    const root = g.scene.getObjectByName('root'); root.traverse((o) => { if (o.isMesh) { flat(o); o.frustumCulled = o.castShadow = o.receiveShadow = false; } }); envOf(root); smaller(root, GQ === 'low' ? 0.5 : 1); noteRest(root);
+  return liteP[id] || (liteP[id] = loader.loadAsync(`assets/vm/lo/${id}.glb`).then(async (g) => {
+    const root = g.scene.getObjectByName('root'); root.traverse((o) => { if (o.isMesh) { flat(o); o.frustumCulled = o.castShadow = o.receiveShadow = false; } }); envOf(root); smaller(root, GQ === 'low' ? 0.5 : 1); noteRest(root); if (RD) await upload(root);
     return (lite[id] = { pristine: root });
   }).catch((e) => { console.warn('가벼운 무기 모델을 못 불러옴', id, e); delete liteP[id]; return loadModel(id); }));
 }
@@ -73,7 +74,7 @@ export function loadModel(id) {
     const scene = g.scene; wearArms(scene, id);
     scene.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (/_mat$/.test(o.material.name || '')) flat(o); } });
     envOf(scene); smaller(scene, texK());
-    for (const o of texOf(scene)) { RD.initTexture(o); await new Promise((r) => setTimeout(r, 16)); } // 큰 텍스처를 한 장씩 미리 올려 둠 (총을 꺼낼 때 끊기지 않게)
+    if (RD) await upload(scene);
     const clips = {}; for (const c of g.animations) clips[c.name] = c;
     // 3인칭·무기고용 총은 동작이 묻기 전의 원본(root 아래 부품만)에서 복제
     const src = FIT[id] && FIT[id].knife ? scene : scene.getObjectByName('root');
@@ -86,9 +87,10 @@ export function loadModel(id) {
 }
 function texOf(root) { const S = new Set(); root.traverse((o) => { if (o.isMesh && /_mat$|^skin_/.test(o.material.name || '')) for (const t of TEX) if (o.material[t]) S.add(o.material[t]); }); return S; }
 export const modelReady = (id) => !!cache[id];
-export async function preloadGuns(ids, near = 3) { // 차례로 받아 둠 (한꺼번에 받으면 첫 화면이 늦어짐): 처음 쓸 near 개는 바로 쓰게, 나머지는 파일만 받아 두고 들 때 풂
+export async function preloadGuns(ids, near = 3, onNear = null) { // 차례로 받아 둠 (한꺼번에 받으면 첫 화면이 늦어짐): 처음 쓸 near 개는 바로 쓰게, 나머지는 파일만 받아 두고 들 때 풂
   const L = [...new Set(ids)];
   for (const id of L.slice(0, near)) await loadModel(id).catch(() => {});
+  if (onNear) onNear();
   for (const id of L) { await loadLite(id).catch(() => {}); if (!cache[id]) await fetch(`assets/vm/${id}.glb`).then((r) => r.arrayBuffer()).catch(() => {}); }
 }
 
@@ -152,7 +154,7 @@ export function loadSkinModel(key) {
     { let calm = null, base = null; // 머리·날개는 매끈한 옻칠 그대로, 몸통에만 살아 있는 비늘
       for (const n of nodes) n.obj.traverse((o) => { if (!o.isMesh || !/^skin_(dragon|crimson)/.test(o.material.name || '')) return; const m = o.material; if (fam !== 'dragon') { if (!base) base = patchSkin(m, fam, 2); return; } if (!base) { base = m; calm = patchSkin(m.clone(), fam, 3); } if (SCULPT.has(key) || /^(head|jaw|wing|ear|neck)/.test(n.node)) o.material = calm; });
       if (fam === 'dragon' && base) patchSkin(base, fam, 1); }
-    if (RD) for (const t of texOf(g.scene)) { RD.initTexture(t); await new Promise((r) => setTimeout(r, 16)); }
+    if (RD) await upload(g.scene);
     return (SKM[key] = { key, nodes });
   }).catch((e) => { console.warn('스킨 모델을 못 불러옴', key, e); delete SKM_P[key]; throw e; });
   return SKM_P[key];
@@ -246,7 +248,7 @@ export function makeGun(wi, skin = 0, parts = null, lv = 1, hi = false) { // hi:
   group.userData.box = box;
   const muz = plan.muzY != null ? [0, plan.muzY, f.muzzle[2]] : f.muzzle;
   const info = { group, grip: conv(f.grip), fore: conv(f.fore), muzzle: conv(muz), sight: conv(f.sight) || [0, (box.max.y + conv(f.muzzle)[1]) * 0.5, 0], adsZ: 0, aura: null, wi, skin, emitter: null };
-  let resolve; info.ready = new Promise((r) => (resolve = r));
+  let resolve; info.ready = group.userData.ready = new Promise((r) => (resolve = r));
   const fit = (cl) => { // 파츠 붙이고 스킨 (파츠 스킨 Lv.3 은 파츠 재질에도 무늬)
     const fi = fitParts(cl, id, wi, parts, { skin, lv, bundle, beam: true, acc: skinGlow(skin) }); info.emitter = fi.emitter;
     applySkin(cl, skin);
