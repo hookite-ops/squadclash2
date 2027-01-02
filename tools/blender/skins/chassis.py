@@ -87,6 +87,11 @@ def segtail(P, R, n, mat='A', lift=.16, gap='K', e=2.6, sq=(1, 1), mats=None, ov
 def spines(P, mat='I', w=2.4, lean=8):
     """등줄기 가시: (y, 밑 z, 높이, 밑 길이)"""
     for y, z, h, L in P: add(prism(rp([(y, z), (y + L, z), (y + L * .5 - lean * .3, z + h * .6, L * .5), (y - lean, z + h), (y + L * .02, z + h * .42, L * .3)], .3, 3), -w, w, mat, 'x', ch=min(1.1, w * .45)))
+def plate(Z, ang, prof, mat, t=1.6, n=9, x=0, tip=0, bow=0):
+    """총열 둘레를 따라 휜 판. prof = [(y, 반지름, 반각°) …], tip 끝을 가운데로 뾰족하게, bow 가장자리를 뒤로"""
+    R = []
+    for i, (y, r, w) in enumerate(prof): T = np.linspace(-1, 1, n); u = i / (len(prof) - 1); A = [(ang + w * v) * D2R for v in T]; dy = [(tip * (1 - abs(v)) if i == len(prof) - 1 else 0) - bow * v * v * u for v in T]; R.append([(x + r * math.cos(a), y + d, Z + r * math.sin(a)) for a, d in zip(A, dy)] + [(x + (r + t) * math.cos(a), y + d, Z + (r + t) * math.sin(a)) for a, d in zip(A[::-1], dy[::-1])])
+    return loft(R, mat, 'plate')
 class Theme:
     """소재 하나 = 세트 하나. 총마다 메서드를 바꿔 새 총을 설계"""
     id = 'x'; acc = '#38bdf8'; A, W, K, M1, M2, LO = 'A', 'W', 'K', 'gm', 'gm2', 'gm'; GR, GP, PAD, TRIG, ST = 'poly', 'grip', 'rub', 'acc', 'steel'; low = 'W'; d = 4.2; sights = 'K'; glowline = True; cheekm = None
