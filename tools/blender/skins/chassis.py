@@ -200,8 +200,9 @@ class Theme:
     def barrel(s, g):
         k = g.key
         if k == 'hammer':
-            Z = g.Z; add(lathe([(143, 10.4), (560, 10.4), (561, 11.6), (573.4, 11.6), (574.2, 10.8), (574.2, 8.4), (556, 7.6)], s.ST, (0, Z), seg=40, caps=False)); glow(lathe([(557, 7.65), (557.1, .02)], 'x', (0, Z), 'y', 28, caps=False), 'core', 'glow_acc'); add(accel(150, 330, Z, 10.8, 7, 5, mat=s.M2, flange=False)); s.shroud(g); return
+            Z = g.Z; add(lathe([(143, 10.4), (560, 10.4), (561, 11.6), (573.4, 11.6), (574.2, 10.8), (574.2, 8.4), (556, 7.6)], s.ST, (0, Z), seg=40, caps=False)); glow(lathe([(557, 7.65), (557.1, .02)], 'x', (0, Z), 'y', 28, caps=False), 'core', 'glow_acc'); add(accel(150, 330, Z, 10.8, 7, 5, mat=s.M2, flange=False)); s.shroud(g); s.hamuz(g); return
         if g.bar: y0, y1, r = g.bar; add(gbarrel(y0, y1, g.Z, r, mat=s.ST)); s.band(g)
+    def hamuz(s, g): pass                   # 산탄총 총구 장식
     def band(s, g): # 총열 가운데 띠
         y0, y1, r = g.bar; L = y1 - y0
         if L < 60: return

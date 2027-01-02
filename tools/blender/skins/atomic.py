@@ -27,9 +27,11 @@ class Atomic(Theme):
             else: add(lathe([(y0 + 1, r), (y1 - 2, r)], 'W' if i % 3 == 0 else 'K2', (x, z), 'y', 16))
         for i, y in enumerate(plates): w = 7 if i in (0, n) else 4.4; b = s.hull([(y - w / 2, (hw + .2, zb - .4, zt - .2, .62, 13, .62, 13)), (y + w / 2, (hw + .2, zb - .4, zt - .2, .62, 13, .62, 13))], 'Y' if i in (0, n) else 'A', 0); cut(b, s.hull([(y - 9, (hw * .68, zb + 6, zt - 6, .6, 10, .6, 10)), (y + 9, (hw * .68, zb + 6, zt - 6, .6, 10, .6, 10))], 'dark', 0)); add(bevel(b, .9, 2, 30))
         add(lathe([(y0, 9.4), (y1 - 2, 9.4), (y1, 13), (y1 + 4, 13), (y1 + 5, 11)], 'K2', (0, Z), 'y', 40))
+    def hamuz(s, g): s.tower(g.Z, g.bar[1] - 24, g.bar[1] + 12, 12.9, 18.0, 10.5)
     def band(s, g): # 냉각관
         y0, y1, r = g.bar; L = y1 - y0
-        if L < 50 or g.key == 'hammer': return
+        if g.key == 'hammer': return
+        if L < 50: return
         for m in ((y0 + L * .5,) if L < 150 else (y0 + L * .3, y0 + L * .66)): [add(lathe([(m + 5.6 * i - 1.4, r + .2), (m + 5.6 * i - 1, r + 3.2), (m + 5.6 * i + 1, r + 3.2), (m + 5.6 * i + 1.4, r + .2)], 'K2', (0, g.Z), seg=40)) for i in (-2, -1, 0, 1, 2)]
     def tower(s, Z, y0, y1, r, R, rb=6.2, mat='W'):
         """냉각탑: 허리가 잘록한 쌍곡면, 안쪽에서 빛"""
