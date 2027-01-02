@@ -1,10 +1,10 @@
 // SQUAD CLASH 2 — 무기 모델: 무기고 19 의 GLB(로봇 팔 + 총, 손·동작 포함)를 불러와 1인칭(fpv.js)·3인칭·무기고에 쓴다.
 // 스킨은 총 재질(이름이 _mat 으로 끝남) 위에 셰이더로 무늬·빛을 입힌다. 스킨마다 재질을 따로 만들어 사람마다 다른 스킨이 보인다.
-import * as THREE from './vendor/three.module.js';
-import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import * as THREE from './engine/three.module.js';
+import { GLTFLoader } from './engine/addons/loaders/GLTFLoader.js';
 import { sturdy } from './retry.js';
-import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
-import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from './engine/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from './engine/addons/environments/RoomEnvironment.js';
 import { WEAPONS, SKINS } from './shared.js';
 import { loadParts, fitParts, planOf, noteRest, partsReady, restRel, unfit, flat, MOUNT, SKIN_MOUNT, mountOf } from './attach.js';
 import { shrink } from './props.js';
@@ -50,9 +50,9 @@ const TEX = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'], LRU =
 function smaller(root, k) { if (k < 1) root.traverse((o) => { if (o.isMesh && o.material && !o.material.userData.sm) { o.material.userData.sm = 1; for (const t of TEX) if (o.material[t]) o.material[t] = shrink(o.material[t], k); } }); }
 const texK = () => (GQ === 'high' ? 1 : GQ === 'mid' ? 0.5 : 0.25) * (HALF ? 2 : 1);
 export const pinGun = (k, id) => { PIN[k] = id; }; // 지금 화면에 있는 총 (fp 1인칭 · lk 무기고): 메모리에서 내리지 않음
-function touch(id) { // 자세한 모델은 최근에 든 6개만 메모리에 둠. 내린 것은 다시 들 때 브라우저가 받아 둔 파일에서 읽음
+function touch(id) { // 자세한 모델은 최근에 든 몇 개만(휴대폰은 그림이 작아 6개, 그 밖은 4개) 메모리에 둠. 내린 것은 다시 들 때 브라우저가 받아 둔 파일에서 읽음
   let i = LRU.indexOf(id); if (i >= 0) LRU.splice(i, 1); LRU.push(id);
-  for (i = 0; LRU.length > 6 && i < LRU.length;) { const q = LRU[i]; if (!cache[q] || Object.values(PIN).includes(q)) i++; else { LRU.splice(i, 1); drop(q); } }
+  for (i = 0; LRU.length > (HALF ? 6 : 4) && i < LRU.length;) { const q = LRU[i]; if (!cache[q] || Object.values(PIN).includes(q)) i++; else { LRU.splice(i, 1); drop(q); } }
 }
 function drop(id) {
   const m = cache[id], seen = new Set(); delete cache[id]; delete loading[id];
@@ -87,11 +87,12 @@ export function loadModel(id) {
 }
 function texOf(root) { const S = new Set(); root.traverse((o) => { if (o.isMesh && /_mat$|^skin_/.test(o.material.name || '')) for (const t of TEX) if (o.material[t]) S.add(o.material[t]); }); return S; }
 export const modelReady = (id) => !!cache[id];
+const keep = (url) => fetch(THREE.DefaultLoadingManager.resolveURL(url)).then((r) => r.arrayBuffer()).catch(() => {}); // 파일만 받아 브라우저에 담아 둠 (그래픽 메모리는 쓰지 않음)
 export async function preloadGuns(ids, near = 3, onNear = null) { // 차례로 받아 둠 (한꺼번에 받으면 첫 화면이 늦어짐): 처음 쓸 near 개는 바로 쓰게, 나머지는 파일만 받아 두고 들 때 풂
   const L = [...new Set(ids)];
   for (const id of L.slice(0, near)) await loadModel(id).catch(() => {});
   if (onNear) onNear();
-  for (const id of L) { await loadLite(id).catch(() => {}); if (!cache[id]) await fetch(`assets/vm/${id}.glb`).then((r) => r.arrayBuffer()).catch(() => {}); }
+  for (const id of L) { await loadLite(id).catch(() => {}); if (!cache[id]) await keep(`assets/vm/${id}.glb`); }
 }
 
 // ── 스킨 ─────────────────────────────────────────────────
@@ -137,12 +138,26 @@ function settle(scene, form, knife) { // 압축이 부품마다 옮겨 둔 자�
   for (const t of tops) if (!form.includes(t)) { for (const c of t.children) if (!form.includes(c)) c.position.add(t.position); t.position.set(0, 0, 0); }
   markForm(L, knife);
 }
+// 구운 스킨 총은 그림이 커서 둘로 나눔: 내 손·무기고의 자세한 것은 최근에 쓴 몇 개만 메모리에 두고, 남의 손·바닥의 총은 그림이 작은 것(이름 뒤에 ~)을 씀
+const LRU_S = [], WEAR = new Map(); // WEAR: 스킨 모델 → 입고 있는 1인칭 모델들
+function touchSkin(key) {
+  if (!BAKED.includes(key)) return; let i = LRU_S.indexOf(key); if (i >= 0) LRU_S.splice(i, 1); LRU_S.push(key);
+  for (i = 0; LRU_S.length > (HALF ? 5 : 4) && i < LRU_S.length;) { const q = LRU_S[i]; if (!SKM[q] || Object.values(PIN).includes(q)) i++; else { LRU_S.splice(i, 1); dropSkin(q); } }
+}
+function dropSkin(key) {
+  const M = SKM[key], mats = new Set(); for (const r of [...(WEAR.get(key) || [])]) wearSkin(r, null); WEAR.delete(key); delete SKM[key]; delete SKM_P[key];
+  for (const n of M.nodes) n.obj.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) mats.add(m); } });
+  for (const m of mats) { let own = false; for (const t of TEX) if (m[t]) { own = true; m[t].dispose(); const im = m[t].image; if (im && im.close) im.close(); } if (own) m.dispose(); }
+}
+const loKey = (key) => (BAKED.includes(key) ? key + '~' : key);
 export function loadSkinModel(key) {
+  if (!key.endsWith('~')) touchSkin(key);
   if (SKM[key]) return Promise.resolve(SKM[key]);
   if (SKM_P[key]) return SKM_P[key];
-  SKM_P[key] = loader.loadAsync(`assets/skins/${skinFile(key)}.glb`).then(async (g) => {
+  const lo = key.endsWith('~'), base = lo ? key.slice(0, -1) : key;
+  SKM_P[key] = loader.loadAsync(`assets/${lo ? 'm/' : ''}skins/${skinFile(base)}.glb`).then(async (g) => {
     const nodes = [], form = [], fam = key.split('_')[0]; for (const q of g.scene.children) if (!q.isMesh && q.scale.x !== 1 && q.children.length && q.children.every((c) => c.isMesh)) { for (const c of q.children) { c.position.multiply(q.scale); c.scale.multiply(q.scale); } q.scale.set(1, 1, 1); } /* 조각이 여럿인 부품은 묶음이 가진 크기를 조각으로 내려서 풂 */
-    g.scene.traverse((o) => { if (!o.isMesh) return; flat(o); if (o.material.name === 'form') { const q = o.geometry; q.setAttribute('fdat', q.attributes.color); q.deleteAttribute('color'); o.material = formMat(fam); form.push(o); } }); if (form.length) settle(g.scene, form, key.endsWith('_razor'));
+    g.scene.traverse((o) => { if (!o.isMesh) return; flat(o); if (o.material.name === 'form') { const q = o.geometry; q.setAttribute('fdat', q.attributes.color); q.deleteAttribute('color'); o.material = formMat(fam); form.push(o); } }); if (form.length) settle(g.scene, form, base.endsWith('_razor'));
     if (g.scene.userData.mount && !SKIN_MOUNT[key]) SKIN_MOUNT[key] = { whole: fam !== 'camo', ...g.scene.userData.mount }; // 위장 스킨 말고는 모두 통짜 모양이라 총구·개머리판 부착물을 달아도 모습을 지킴
     g.scene.updateMatrixWorld(true);
     for (const o0 of [...g.scene.children]) {
@@ -156,14 +171,14 @@ export function loadSkinModel(key) {
       o.updateMatrix();
       nodes.push({ obj: o, bone: u.bone || 'root', cat: u.cat || 'body', node: u.node || '', w: u.w, h: u.h });
     }
-    envOf(g.scene); smaller(g.scene, texK());
+    envOf(g.scene); smaller(g.scene, lo ? (GQ === 'high' ? 1 : 0.5) : texK());
     if (RD) await upload(g.scene);
     return (SKM[key] = { key, nodes });
   }).catch((e) => { console.warn('스킨 모델을 못 불러옴', key, e); delete SKM_P[key]; throw e; });
   return SKM_P[key];
 }
 // 기본 총처럼 텍스처까지 구운 스킨 총 (tools/blender/skins/<이름>.py). 휴대폰은 그림이 절반인 assets/m/skins 를 받음
-export const BAKED = ['tiger_titan', 'aqua_storm'];
+export const BAKED = ['tiger_titan', 'aqua_storm', 'tiger_blitz', 'tiger_hammer', 'tiger_razor', 'tiger_punk', 'aqua_hx9'];
 // 스킨 전용 동작 (assets/anim/<스킨 모델>.glb: 뼈 이름표 + 동작, tools/anim 에서 구움). 없는 동작은 총의 원래 동작을 씀
 const ANIM_SETS = new Set('carbon tiger sakura ice neon lava gold galaxy aurora halloween platinum damascus obsidian diamond atomic orion darkmatter crimson dragon phoenix aqua'.split(' ')); // 세트마다 다른 꺼내기·살펴보기 (tools/anim/sets.mjs)
 export const hasSkinAnim = (key) => ANIM_SETS.has(String(key).split('_')[0]); const SKA = {}, SKA_P = {};
@@ -171,7 +186,8 @@ export function loadSkinAnim(key) {
   if (!hasSkinAnim(key)) return Promise.resolve(null); if (SKA[key]) return Promise.resolve(SKA[key]);
   return SKA_P[key] || (SKA_P[key] = loader.loadAsync(`assets/anim/${key}.glb`).then((g) => { const o = {}; for (const c of g.animations) o[c.name] = c; return (SKA[key] = o); }).catch((e) => { console.warn('스킨 동작을 못 불러옴', key, e); delete SKA_P[key]; return null; }));
 }
-export function preloadSkinModels(pairs) { let p = Promise.resolve(); for (const [si, vm] of pairs) { const k = skinModelId(si, vm); if (k) p = p.then(() => Promise.all([loadSkinModel(k).catch(() => {}), loadSkinAnim(k)])); } return p; }
+export function preloadSkinModels(pairs, near = []) { let p = Promise.resolve(); for (const [si, vm] of pairs) { const k = skinModelId(si, vm); if (k) p = p.then(() => Promise.all([BAKED.includes(k) && !near.includes(vm) ? keep(`assets/skins/${k}.glb`) : loadSkinModel(k).catch(() => {}), loadSkinAnim(k)])); } return p; } // near: 곧 들 총만 풀어 두고 나머지는 파일만
+export function readyGun(vm, si) { const k = skinModelId(si, vm); loadModel(vm).catch(() => {}); if (k) { loadSkinModel(k).catch(() => {}); loadSkinAnim(k); } } // 지금 가진 다른 무기: 바꿔 들 때 기다리지 않게 미리
 const isFit = (o) => { for (let p = o; p; p = p.parent) if (/^(fit_|part_)/.test(p.name || '')) return true; return false; };
 const WORN = new WeakMap(); // root → { hidden, added, nodes, gk } (userData 에는 열쇠 문자열만: 복제해도 안전)
 export const skinNodesOf = (root) => (root && WORN.get(root)) || null;
@@ -181,7 +197,7 @@ export function ammoScreen(root, id) {
   const W = skinNodesOf(root), o = root && (W ? (W.nodes.ammo || [])[0] : root.getObjectByName('ammo_screen')); if (!o) return null; if (SCR.has(o)) return SCR.get(o);
   const c = document.createElement('canvas'); c.height = 96; c.width = Math.round(96 * (o.userData.w || 26) / (o.userData.h || 10)); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4;
   o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); o.material.name = 'ammo_live';
-  const k = { c, g: c.getContext('2d'), tex, acc: (mountOf(root, id) || {}).acc || '#38bdf8', n: -1, mag: -1 }; SCR.set(o, k); return k;
+  const k = { c, g: c.getContext('2d', { willReadFrequently: true }), tex, acc: (mountOf(root, id) || {}).acc || '#38bdf8', n: -1, mag: -1 }; SCR.set(o, k); return k;
 }
 export function drawAmmo(k, n, mag) {
   if (k.n === n && k.mag === mag) return; k.n = n; k.mag = mag;
@@ -201,6 +217,7 @@ export function wearSkin(root, key) {
   if ((root.userData.skinModel || null) === k) return false;
   const st = WORN.get(root);
   if (st) { for (const n of st.added) if (n.parent) n.parent.remove(n); for (const [n, vis, cat] of st.hidden) { n.visible = vis; if (cat !== undefined) n.userData.cat = cat; } }
+  const was = root.userData.skinModel; if (was && WEAR.has(was)) WEAR.get(was).delete(root);
   WORN.delete(root); root.userData.skinModel = null;
   if (!k) return true;
   const hidden = [], added = [], byNode = {};
@@ -214,7 +231,7 @@ export function wearSkin(root, key) {
     bone.add(c); added.push(c);
     if (t.node) (byNode[t.node] || (byNode[t.node] = [])).push(c);
   }
-  WORN.set(root, { hidden, added, nodes: byNode, gk: null }); root.userData.skinModel = k;
+  WORN.set(root, { hidden, added, nodes: byNode, gk: null }); root.userData.skinModel = k; if (!k.endsWith('~')) { if (!WEAR.has(k)) WEAR.set(k, new Set()); WEAR.get(k).add(root); }
   return true;
 }
 export function tickSkins(t) { T.value = t; PULSE.value *= 0.92; }
@@ -264,7 +281,7 @@ export function makeGun(wi, skin = 0, parts = null, lv = 1, hi = false) { // hi:
     inner.traverse((o) => { if (!o.isMesh || o.name === 'laser_beam' || !vis(o)) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); g.union(t.copy(o.geometry.boundingBox).applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld))); });
     if (!g.isEmpty()) group.userData.box = g; // 실제 크기 (파츠 포함, 레이저 빛줄기는 뺌)
   };
-  const key = skinModelId(skin, id);
+  const key0 = skinModelId(skin, id), key = key0 && !hi ? loKey(key0) : key0;
   const fill = (m) => {
     const cl = m.pristine.clone(true); cl.position.set(0, 0, 0); cl.quaternion.identity(); cl.scale.set(1, 1, 1); cl.traverse((o) => { if (/^flash/i.test(o.name)) o.visible = false; });
     inner.add(cl);

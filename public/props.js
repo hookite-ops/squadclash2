@@ -1,9 +1,9 @@
 // SQUAD CLASH 2 — 맵 소품: Blender 로 만든 모델(assets/props/<묶음>.glb)을 불러와 같은 것끼리 한 번에 그린다 (인스턴스)
 // 묶음 하나 = 텍스처 한 벌. 노드 이름 = 소품 이름, 이름 끝에 @lo 가 붙은 것은 멀리·낮은 화질용. 꼭짓점 색: rgb = 스스로 빛나는 색, a = 인스턴스 색을 입힐 곳 (불빛에도 입힘: 창문·간판)
-import * as THREE from './vendor/three.module.js';
-import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import * as THREE from './engine/three.module.js';
+import { GLTFLoader } from './engine/addons/loaders/GLTFLoader.js';
 import { sturdy } from './retry.js';
-import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from './engine/addons/libs/meshopt_decoder.module.js';
 
 const SETS = new Map(), P = new THREE.Vector3();
 function unpack(src, M) { // 압축(정수) 자리값을 실수로 풂
@@ -106,8 +106,8 @@ export class PropLayer {
   build(S) {
     const { quality: q, env, shadows, group, farK = 1 } = this.o, low = q === 'low', leaf = S.id === 'nature', k = q === 'high' || leaf ? 1 : 0.5, T = S.tex, U = { glow: { value: this.o.glow || 1 }, wind: this.o.wind || { value: 0 } }, X = leaf ? { side: THREE.DoubleSide, alphaTest: 0.5, alphaToCoverage: !low } : {};
     const map = shrink(T.map, k), orm = shrink(T.orm, k);
-    const m = (leaf ? patchLeaf : patch)(low ? new THREE.MeshLambertMaterial({ map, aoMap: orm, ...X }) : new THREE.MeshStandardMaterial({ map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, normalMap: shrink(T.nrm, k), envMap: env || null, envMapIntensity: leaf ? 0.55 : this.o.envK || 0.9, ...X }), U);
-    this.mats.push(m);
+    // 재질은 그리는 방식(색칠한 묶음·안 한 묶음·낱개)마다 하나씩: 하나를 같이 쓰면 엔진이 매 화면 재질을 다시 준비하느라 쓰레기가 쌓임
+    const mk = () => { const q = (leaf ? patchLeaf : patch)(low ? new THREE.MeshLambertMaterial({ map, aoMap: orm, ...X }) : new THREE.MeshStandardMaterial({ map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, normalMap: shrink(T.nrm, k), envMap: env || null, envMapIntensity: leaf ? 0.55 : this.o.envK || 0.9, ...X }), U); this.mats.push(q); return q; }, KM = {}, matOf = (k) => KM[k] || (KM[k] = mk());
     for (const e of this.list.values()) {
       if (e.set !== S.id) continue;
       const g0 = S.geo[e.name]; if (!g0) { console.warn('없는 소품', S.id, e.name); continue; }
@@ -120,13 +120,13 @@ export class PropLayer {
       const lv = [], L = { n, mtx, col, xyz, lv, at: new Int8Array(n).fill(-2) };
       for (const g of [low ? null : g0, g1, g2]) {
         if (!g || (lv.length && lv[lv.length - 1] && lv[lv.length - 1].geometry === g)) { lv.push(g ? lv[lv.length - 1] : null); continue; }
-        const im = new THREE.InstancedMesh(g, m, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (tinted) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+        const im = new THREE.InstancedMesh(g, matOf(tinted ? 'c' : 'i'), n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (tinted) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
         im.count = 0; im.boundingSphere = sph; im.castShadow = im.receiveShadow = !!shadows && !AWAY.has(S.id); group.add(im); this.meshes.push(im); lv.push(im);
       }
       this.lods.push(L); this.sort(L);
     }
     for (const d of this.dyns) {
-      if (d.set !== S.id || !S.geo[d.name]) continue; const im = d.n ? new THREE.InstancedMesh(S.geo[d.name], m, d.n) : new THREE.Mesh(S.geo[d.name], m);
+      if (d.set !== S.id || !S.geo[d.name]) continue; const im = d.n ? new THREE.InstancedMesh(S.geo[d.name], matOf('c'), d.n) : new THREE.Mesh(S.geo[d.name], matOf('m'));
       if (d.n) { im.setColorAt(0, C.setHex(0xffffff)); im.count = 0; im.frustumCulled = false; group.add(im); } im.castShadow = !d.n && !!shadows; im.receiveShadow = !!shadows; this.meshes.push(im); d.cb(im);
     }
     if (shadows) this.o.renderer.shadowMap.needsUpdate = true;

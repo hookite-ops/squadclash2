@@ -1,7 +1,7 @@
 // SQUAD CLASH 2 — 1인칭 손·무기
 // 무기고 19 로봇 팔 GLB 의 동작(꺼내기·대기·사격·장전·빈 탄창 장전·살펴보기)을 그대로 틀고, 걸음·달리기·관성은 game.js 가 넘겨준 값으로 얹는다.
 // 정조준하면 모델의 실제 조준점(가늠쇠 야광점·도트 렌즈·조준경 렌즈)과 총열 방향을 화면 한가운데에 맞춘다.
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 import { WEAPONS, SKINS } from './shared.js';
 import { loadModel, pinGun, FIT, applySkin, skinFx, fadeMat, skinModelId, loadSkinModel, loadSkinAnim, wearSkin, skinNodesOf, ammoScreen, drawAmmo, tintAmmo, skinGlow } from './guns.js';
 import { fitKit, loadKits, hasKit, FOLD } from './kits.js';
@@ -106,7 +106,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     const W = WEAPONS[wi]; if (!W) return;
     const req = ++S.req; S.wi = wi; S.ready = false;
     const id = W.vm2, knife = !!W.melee; pinGun('fp', id); if (S.id) pinGun('fq', S.id); // 바뀌는 동안은 들고 있던 총도 그대로
-    let m, sa = null; const skey = skinModelId(si, id), sid = SKINS[si] && SKINS[si].id, kit = !knife && hasKit(sid) ? sid : null; // 칼도 구조 스킨 (흑룡 레이저 나이프)
+    let m, sa = null; const skey = skinModelId(si, id); pinGun('sfq', S.skey); pinGun('sfp', skey); const sid = SKINS[si] && SKINS[si].id, kit = !knife && hasKit(sid) ? sid : null; // 칼도 구조 스킨 (흑룡 레이저 나이프)
     try { m = await loadModel(id); if (parts && parts.length) await loadParts().catch(() => {}); if (skey) [, sa] = await Promise.all([loadSkinModel(skey).catch(() => {}), loadSkinAnim(skey)]); if (kit) await loadKits().catch(() => {}); } catch { return; }
     if (req !== S.req) return; // 받는 사이 다른 무기로 바뀜
     if (S.model && S.model !== m.scene) wg.remove(S.model);
@@ -119,7 +119,7 @@ export function createFpv(vmScene, warm, onSound = () => {}) { // warm(root): �
     S.scr = ammoScreen(S.root, id); tintAmmo(S.scr, S.root, id, si); if (S.scr && S.scr.n < 0) drawAmmo(S.scr, WEAPONS[wi].mag || 0, WEAPONS[wi].mag || 0);
     const fx = skinFx(si), fi = !knife && S.root ? fitParts(S.root, id, wi, parts, { skin: si, lv, bundle: !!(fx && fx.bundle), acc: skinGlow(si) }) : null; // 파츠 (내장 부품 숨기기·옮기기 포함)
     applySkin(m.scene, si); fitKit(S.root, id, wi, parts, kit, true, true, !!skey); // 스킨 장식 (날개·고리·결정)
-    S.id = id; S.knife = knife; S.clips = sa ? { ...m.clips, ...sa } : m.clips; pinGun('fq', null);
+    S.id = id; S.knife = knife; S.clips = sa ? { ...m.clips, ...sa } : m.clips; S.skey = skey; pinGun('fq', null); pinGun('sfq', null);
     S.mixer = mixers.get(m.scene) || new THREE.AnimationMixer(m.scene); mixers.set(m.scene, S.mixer);
     S.action = null; S.actName = '';
     S.camRest.copy(S.cam ? S.cam.quaternion : new THREE.Quaternion()).invert();

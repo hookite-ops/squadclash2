@@ -1,9 +1,9 @@
 // SQUAD CLASH 2 — 스킨 장식: 어떤 총에든 붙는 입체 장식 (assets/kits.glb · tools/blender/skins/kits.py 로 만듦)
 // 자리: side 옆면 양쪽(왼쪽은 뒤집음) · muz 총구 고리 · orb 총열 둘레. 움직임(flap 날갯짓 · spin 돌기 · bob 흔들림)은 그리기 직전에 계산해서 따로 등록할 것이 없음
-import * as THREE from './vendor/three.module.js';
-import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import * as THREE from './engine/three.module.js';
+import { GLTFLoader } from './engine/addons/loaders/GLTFLoader.js';
 import { sturdy } from './retry.js';
-import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from './engine/addons/libs/meshopt_decoder.module.js';
 import { WEAPONS } from './shared.js';
 import { SKDEF, T, PULSE, patchSkin } from './skinfx.js';
 import { restRel, flat, mountOf, planOf } from './attach.js';
@@ -88,7 +88,7 @@ function motes(id, y1, z0, fp) {
 #include <colorspace_fragment>
 }` });
   m.uniforms.uL.value.set(y1, z0, size, 0);
-  const o = new THREE.Points(g, m); o.name = 'part_kit_motes'; o.frustumCulled = false; o.renderOrder = 6; o.onBeforeRender = (r) => { PXS.value = r.getRenderTarget() ? r.getRenderTarget().height * 0.5 : r.domElement.height * 0.5; }; return o;
+  const o = new THREE.Points(g, m); o.name = 'part_kit_motes'; o.frustumCulled = false; o.renderOrder = 6; o.onBeforeRender = (r) => { PXS.value = r.getRenderTarget() ? r.getRenderTarget().viewport.w * 0.5 : r.domElement.height * 0.5; }; return o;
 }
 
 // ── 붙이기 ───────────────────────────────────────────────

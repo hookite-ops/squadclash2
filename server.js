@@ -129,9 +129,11 @@ function botName(room) { // 아직 이 방에 없는 이름 하나를 무작위�
 
 // ───────────── 정적 파일 ─────────────
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
-const cache = new Map();
+const PERF = [], short = (v, n) => String(v ?? '').replace(/[^\w가-힣 .,:+~/|-]/g, '').slice(0, n); // 끊김 기록: 메모리에 최근 120건만
+function notePerf(d) { if (!d || typeof d !== 'object' || !Array.isArray(d.h)) return; PERF.push({ at: new Date().toISOString().slice(0, 16), dev: short(d.dev, 60), fps: Math.round(num(d.fps) ? d.fps : 0), h: d.h.slice(0, 12).map((x) => short(x, 120)) }); if (PERF.length > 120) PERF.shift(); }
+const cache = new Map(), CACHE_MAX = 96 << 20; let cacheSize = 0; // 최근에 나간 파일만 메모리에 둠 (모델이 수백 MB 라 다 담으면 서버 메모리가 모자람)
 function loadFile(rel) {
-  if (cache.has(rel)) return cache.get(rel);
+  const hit = cache.get(rel); if (hit) { cache.delete(rel); cache.set(rel, hit); return hit; }
   const full = path.join(PUBLIC, rel);
   if (!full.startsWith(PUBLIC + path.sep)) return null;
   let entry = null;
@@ -139,9 +141,10 @@ function loadFile(rel) {
     const raw = fs.readFileSync(full);
     const ext = path.extname(full);
     const text = ['.html', '.js', '.css', '.json', '.svg', '.bin'].includes(ext); // .bin: 총 모델 (압축이 잘 됨)
-    entry = { raw, gz: text ? zlib.gzipSync(raw) : null, type: MIME[ext] || 'application/octet-stream', vendor: rel.startsWith('vendor/'), tag: crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20) };
-  } catch { entry = null; }
-  cache.set(rel, entry);
+    entry = { raw, gz: text ? zlib.gzipSync(raw) : null, type: MIME[ext] || 'application/octet-stream', tag: crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20) };
+  } catch { return null; }
+  cache.set(rel, entry); cacheSize += entry.raw.length + (entry.gz ? entry.gz.length : 0);
+  for (const [k, e] of cache) { if (cacheSize <= CACHE_MAX) break; if (e.gz || k === rel) continue; cache.delete(k); cacheSize -= e.raw.length; } // 코드는 압축해 둔 채로 남기고 오래된 모델·소리부터 비움
   return entry;
 }
 const server = http.createServer((req, res) => {
@@ -159,6 +162,9 @@ const server = http.createServer((req, res) => {
     const codes = q.split(',').slice(0, 24), good = codes.filter((c) => CODES.has(normCode(c))).map(normCode);
     return res.end(JSON.stringify({ ok: good.length > 0, codes: good, skins: [...skinsFor(good)] }));
   }
+  if (url === '/api/perf') { // 최근에 멈칫한 기록 (누구인지는 담지 않음: 기기 종류·걸린 시간·그때 하던 일만)
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); return res.end(JSON.stringify(PERF));
+  }
   if (url === '/api/rooms') { // 방 목록: 사람이 있는 방만 (많은 순)
     const list = [];
     for (const r of rooms.values()) { const n = r.humans(); if (n > 0) { const max = r.mode === 'br' ? BR.max : TEAM_MAX * 2; list.push({ code: r.code, pub: r.isPublic, mode: r.mode, map: MAPS[r.map] ? MAPS[r.map].name : '', n, max, bot: BOTS_ON ? r.botLv : undefined }); } }
@@ -170,7 +176,7 @@ const server = http.createServer((req, res) => {
   const f = loadFile(path.normalize(url).replace(/^[/\\]+/, ''));
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('없는 페이지'); }
   const gz = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
-  const head = { 'content-type': f.type, 'cache-control': f.vendor ? 'public, max-age=604800' : 'no-cache' };
+  const head = { 'content-type': f.type, 'cache-control': 'no-cache' }; // 늘 바뀌었는지 물어보게 (안 바뀌었으면 304 라 금방)
   head.etag = `W/"${f.tag}"`; // 다시 왔을 때 바뀌지 않은 파일(모델·텍스처)은 받지 않음
   if (String(req.headers['if-none-match'] || '').includes(f.tag)) { res.writeHead(304, head); return res.end(); }
   if (gz) head['content-encoding'] = 'gzip';
@@ -1378,7 +1384,7 @@ function pickRoom(code, mode, want, lv) {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 72000 }); // 참가할 때 캐릭터 그림(최대 60000자)이 함께 옴
 const cleanPaint = (v) => (typeof v === 'string' && v.length > 100 && v.length <= 60000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ''); // 캐릭터 그림 (256 × 256 압축 그림)
 wss.on('connection', (ws) => {
-  let room = null, me = null, msgCount = 0, windowAt = Date.now();
+  let room = null, me = null, msgCount = 0, windowAt = Date.now(), perfAt = 0;
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   const hello = (extra) => room.send(me, { t: 'welcome', id: me.id, key: me.key, team: me.team, code: room.code, pub: room.isPublic, mode: room.mode, map: room.map, botLv: BOTS_ON ? room.botLv : -1, sk: me.sk, attack: room.attack, limit: room.mode === 'bomb' ? ROUNDS_WIN : KILL_LIMIT, ...extra });
@@ -1442,6 +1448,7 @@ wss.on('connection', (ws) => {
       if (room.state === 'end') room.send(me, { t: 'end', winner: -1, score: room.score, next: Math.max(0, room.resetAt - now) });
       return;
     }
+    if (m.t === 'perf') { if (now - perfAt > 15000) { perfAt = now; notePerf(m.d); } return; }
     if (m.t === 'ping') return ws.send(JSON.stringify({ t: 'pong', c: m.c }));
     if (!me || me.ws !== ws) return;
     if (m.t === 'bye') { quit(room, me); room = me = null; return; } // 스스로 나감: 자리를 남기지 않음

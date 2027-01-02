@@ -1,5 +1,5 @@
 // SQUAD CLASH 2 — 경기 중 멈춤 없애기: 처음 그리는 순간 멈추게 하는 일(셰이더 만들기 · 그림 올리기 · 그래픽 카드의 첫 그리기 준비)을 미리, 뒤에서, 조금씩 해 둔다.
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 
 const frame = () => new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
 const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);

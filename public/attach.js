@@ -2,10 +2,10 @@
 // 무기 모델(VM GLB)의 내장 부품은 노드 extras.cat 으로 역할이 적혀 있다 (muz 총구 장치 · sup 내장 소음기 · barrel 총열 · irons 가늠자 · optic 조준경 · stock 개머리판 · fgrip 손잡이 · handle).
 // 파츠를 달면 같은 역할의 내장 부품을 숨기거나 옮기고(장총열이면 총구 장치를 앞으로), 파츠 모델을 장착점에 붙인다.
 // 좌표: root 기준 (x 오른쪽 · y 총구 쪽 · z 위, m). 파츠 모델은 앞이 -Z, 위가 +Y 라서 x 축으로 90° 돌려 붙인다.
-import * as THREE from './vendor/three.module.js';
-import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import * as THREE from './engine/three.module.js';
+import { GLTFLoader } from './engine/addons/loaders/GLTFLoader.js';
 import { sturdy } from './retry.js';
-import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from './engine/addons/libs/meshopt_decoder.module.js';
 import { WEAPONS, PARTS, cleanParts } from './shared.js';
 
 // 무기(vm2)마다 장착점: muz 총구(y0 총구 장치가 붙는 총열 끝 · end 원래 총구 끝 · r 총열 반지름) · bar 총열 구간 · opt 조준경(레일 윗면) · grp 손잡이(레일 아랫면) · las 레이저 · stk 원래 개머리판 상자 · sight 가늠자 선(r 뒤 → f 앞, e 눈 거리) · acc 빛 색

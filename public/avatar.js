@@ -1,7 +1,7 @@
 // SQUAD CLASH 2 — 3인칭 캐릭터(휴머노이드 로봇)의 뼈대와 동작
 // 몸은 robot.js 의 buildRobot 이 만든다 (엉덩이·허리·무릎·팔꿈치 관절이 뼈). 여기서는 총을 쥐여 주고, 매 프레임 자세를 잡는다:
 // 걷기·달리기(무릎이 굽음), 앉기(한쪽 무릎을 꿇음), 점프, 몸 기울임, 사격 반동, 맞았을 때 움찔, 쓰러짐.
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 import { WEAPONS } from './shared.js';
 import { makeGun, gunBox } from './guns.js';
 import { buildRobot, RB, holdOf, gripPose } from './robot.js';

@@ -1,6 +1,6 @@
 // SQUAD CLASH 2 — 요원 스킨: 로봇 몸의 장갑 색(그림) + 뼈대에 붙는 갑옷·투구·등짐·망토 (assets/ops/<요원>.glb, tools/blender/ops.py 로 만듦)
 // 네온 뱅가드 · 크림슨 사무라이 · 인페르노 리액터 · 보이드 리퍼
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 import { SW, SH } from './paint.js';
 import { wearGear } from './robot.js';
 import { OPS } from './shared.js';

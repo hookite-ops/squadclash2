@@ -1,6 +1,6 @@
 // 스킨 표면 셰이더: 총을 장갑판 · 뼈대 · 고무 · 테두리로 나눠 저마다 다른 재질을 입히고, 무늬가 실제로 파이고(높낮이) 움직인다.
 // 좌표 P 는 무기 기준 mm (x 오른쪽 · y 총구 · z 위). 결과: gC 색 · gM 금속 · gR 거칠기 · gE 빛 · gH 높낮이(mm)
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 
 const hx = (s) => { const c = new THREE.Color(s); return [c.r, c.g, c.b]; };
 // mode 무늬 · a b c 장갑판 색 · f 뼈대 색 · t 테두리 색 · tk 테두리 세기 · g h 빛 색 두 가지 · gi 빛 세기 · rim 윤곽 빛

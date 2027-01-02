@@ -1,7 +1,7 @@
 // SQUAD CLASH 2 — 그림을 그릴 수 있는 캐릭터
 // 캐릭터는 휴머노이드 로봇(robot.js)이고, 앞·뒤 두 장에 그린 그림이 흰 장갑에 그대로 입혀진다 (머리·몸통·팔 둘·다리 둘 칸은 전작과 같음).
 // 그림 자료: 256 × 256 그림 한 장 (왼쪽 절반 = 앞, 오른쪽 절반 = 뒤, 위쪽이 머리). 주고받을 때는 압축한 그림(data URL).
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 
 export const SW = 128, SH = 256, AW = SW * 2, PAINT_MAX = 60000;
 const DW = 0.95, DH = 1.9, HW = DW / 2; // 그림 한 장이 덮는 몸 크기 (m)

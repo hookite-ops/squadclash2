@@ -5021,6 +5021,7 @@ const arrayCacheI32 = [];
 // Float32Array caches used for uploading Matrix uniforms
 
 const mat4array = new Float32Array( 16 );
+const vec3array = new Float32Array( 3 );
 const mat3array = new Float32Array( 9 );
 const mat2array = new Float32Array( 4 );
 
@@ -5164,7 +5165,7 @@ function setValueV3f( gl, v ) {
 
 		if ( cache[ 0 ] !== v.x || cache[ 1 ] !== v.y || cache[ 2 ] !== v.z ) {
 
-			gl.uniform3f( this.addr, v.x, v.y, v.z );
+			vec3array[ 0 ] = v.x; vec3array[ 1 ] = v.y; vec3array[ 2 ] = v.z; gl.uniform3fv( this.addr, vec3array ); // SC2: 숫자 셋을 상자에 담아 넘기지 않게
 
 			cache[ 0 ] = v.x;
 			cache[ 1 ] = v.y;
@@ -5269,13 +5270,17 @@ function setValueM3( gl, v ) {
 
 	} else {
 
-		if ( arraysEqual( cache, elements ) ) return;
+		// SC2: 견주기·옮기기를 한 번에 (여러 종류의 배열을 받는 공용 함수를 거치면 칸마다 숫자 상자가 새로 생김)
+		let same = true;
 
-		mat3array.set( elements );
+		for ( let i = 0; i < 9; i ++ ) {
 
-		gl.uniformMatrix3fv( this.addr, false, mat3array );
+			const x = elements[ i ]; mat3array[ i ] = x;
+			if ( cache[ i ] !== x ) { same = false; cache[ i ] = x; }
 
-		copyArray( cache, elements );
+		}
+
+		if ( same === false ) gl.uniformMatrix3fv( this.addr, false, mat3array );
 
 	}
 
@@ -5296,13 +5301,17 @@ function setValueM4( gl, v ) {
 
 	} else {
 
-		if ( arraysEqual( cache, elements ) ) return;
+		// SC2: 견주기·옮기기를 한 번에 (여러 종류의 배열을 받는 공용 함수를 거치면 칸마다 숫자 상자가 새로 생김)
+		let same = true;
 
-		mat4array.set( elements );
+		for ( let i = 0; i < 16; i ++ ) {
 
-		gl.uniformMatrix4fv( this.addr, false, mat4array );
+			const x = elements[ i ]; mat4array[ i ] = x;
+			if ( cache[ i ] !== x ) { same = false; cache[ i ] = x; }
 
-		copyArray( cache, elements );
+		}
+
+		if ( same === false ) gl.uniformMatrix4fv( this.addr, false, mat4array );
 
 	}
 
@@ -5925,13 +5934,16 @@ function getPureArraySetter( type ) {
 
 // --- Uniform Classes ---
 
+const NUM_N = { 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };
+function numCache( type ) { return NUM_N[ type ] ? new Float64Array( NUM_N[ type ] ).fill( NaN ) : []; }
+
 class SingleUniform {
 
 	constructor( id, activeInfo, addr ) {
 
 		this.id = id;
 		this.addr = addr;
-		this.cache = [];
+		this.cache = numCache( activeInfo.type ); // SC2: 소수 칸이 정해진 배열 → 그릴 때마다 숫자 상자가 새로 생기지 않음
 		this.type = activeInfo.type;
 		this.setValue = getSingularSetter( activeInfo.type );
 

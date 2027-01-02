@@ -3,10 +3,10 @@
 // 뼈 이름·자리는 전작 avatar.js 의 뼈대(hips → spine → head·arms → 팔 토막, hips → thigh → knee)와 같고, 손목·손가락 마디 뼈가 더 있어 총마다 다르게 쥔다.
 // 흰 장갑에는 그림(paint.js 의 256×256 앞·뒤 그림)이 입혀지고 그 위에 구운 홈·글자·음영이 곱해진다. 빛나는 줄은 팀 색, 뼈대·관절은 흑연색 금속, 바이저는 검은 유리.
 // 가까이는 4만 삼각형, 17m 넘게 멀어지면 가벼운 모델로 바뀐다 (LOD). 로봇 하나 = 그리기 4번.
-import * as THREE from './vendor/three.module.js';
-import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import * as THREE from './engine/three.module.js';
+import { GLTFLoader } from './engine/addons/loaders/GLTFLoader.js';
 import { sturdy } from './retry.js';
-import { MeshoptDecoder } from './vendor/addons/libs/meshopt_decoder.module.js';
+import { MeshoptDecoder } from './engine/addons/libs/meshopt_decoder.module.js';
 import { dollUV } from './paint.js';
 import { gunEnv } from './guns.js';
 

@@ -1,6 +1,6 @@
 // SQUAD CLASH — 눈에 보이는 효과: 예광탄, 탄흔, 불티·파편, 먼지·연기, 폭발, 연막, 번쩍이는 빛
 // 전부 미리 만들어 둔 묶음(풀)을 돌려 쓴다 → 싸우는 중에 새로 만들거나 버리는 것이 없다.
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 let scene = null, camera = null, K = 1, LOW = false; // K = 빛나는 것의 밝기 배수 (밝기 범위가 넓은 버퍼에 그릴 때 빛이 번지도록 1 을 넘김)

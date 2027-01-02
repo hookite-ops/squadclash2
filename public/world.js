@@ -1,5 +1,5 @@
 // 맵 그리기 — 질감은 전부 코드로 그려서 만들고, 고정된 물체는 재질별로 하나로 합쳐 가볍게 그린다
-import * as THREE from './vendor/three.module.js';
+import * as THREE from './engine/three.module.js';
 import { ARENA, BOXES, SITES, MAPS, MAP, groundAt, waterAt, boxesNear } from './shared.js';
 
 import { PropLayer } from './props.js';
@@ -969,7 +969,7 @@ export function buildWorld(scene, renderer, opt = {}) {
     props.update(cam, zoom);
     wt += dt; for (const m of waters) m.uniforms.uTime.value = wt;
     if (motes) motes.material.uniforms.uTime.value = wt;
-    scaleU.value = renderer.getDrawingBufferSize(V2).y * 0.5;
+    scaleU.value = ((opt.viewH && opt.viewH()) || renderer.getDrawingBufferSize(V2).y) * 0.5;
     if (follow && shadows && (Math.abs(cam.x - shC.x) > 14 || Math.abs(cam.z - shC.z) > 14)) {
       const step = 4; shC.set(Math.round(cam.x / step) * step, 0, Math.round(cam.z / step) * step);
       const gy = groundAt(shC.x, shC.z);

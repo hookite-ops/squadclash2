@@ -21486,7 +21486,7 @@ class Material extends EventDispatcher {
 		 * @type {boolean}
 		 * @default false
 		 */
-		this.forceSinglePass = false;
+		this.forceSinglePass = true; // SC2: 기본값을 바꿈 (양면 반투명 재질을 앞뒤로 두 번 그리면 매 화면 재질 번호가 올라 쓰레기가 쌓임)
 
 		/**
 		 * Whether it's possible to override the material with {@link Scene#overrideMaterial} or not.
@@ -25148,7 +25148,8 @@ class Skeleton {
 			const matrix = bones[ i ] ? bones[ i ].matrixWorld : _identityMatrix;
 
 			_offsetMatrix.multiplyMatrices( matrix, boneInverses[ i ] );
-			_offsetMatrix.toArray( boneMatrices, i * 16 );
+			const te = _offsetMatrix.elements; // SC2: 공용 toArray 를 거치지 않고 바로 옮김 (숫자 상자가 생기지 않게)
+			for ( let j = 0, o = i * 16; j < 16; j ++ ) boneMatrices[ o + j ] = te[ j ];
 
 		}
 
