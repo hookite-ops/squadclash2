@@ -273,7 +273,8 @@ def add(*os, bone=None, cat=None, bv=None, seg=1):
     r = []
     for o in flat(os):
         if bv: bevel(o, bv, seg)
-        L.append(o); r.append(o)
+        r.append(o)
+        if o not in L: L.append(o)  # 같은 조각을 두 번 넣으면 합칠 때 깨짐
     return r[0] if len(r) == 1 else r
 def addf(o, bone=None, cat=None): FLOATS.setdefault((bone or Part.cur[0], cat or Part.cur[1]), []).append(o); return o
 def glow(o, name='glow', mat='glow_acc', bone=None, cat=None): GLOWS.append((bone or Part.cur[0], cat or Part.cur[1], name, o, mat)); return o

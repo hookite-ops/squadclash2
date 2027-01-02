@@ -75,7 +75,7 @@ export function loadModel(id) {
     scene.traverse((o) => { if (o.isMesh) { if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (/_mat$/.test(o.material.name || '')) flat(o); } });
     envOf(scene); smaller(scene, texK());
     if (RD) await upload(scene);
-    const clips = {}; for (const c of g.animations) clips[c.name] = c;
+    const clips = {}; for (const c of g.animations) clips[c.name] = c; if (id === 'hammer') for (const k in clips) if (!/^Reload/.test(k)) for (const q of clips[k].tracks) if (q.name === 'shell.scale') q.values = new Float32Array(q.values.length).fill(0.001); // (값 배열은 다른 뼈와 함께 쓰므로 새로 만듦) // 손에 쥔 산탄은 장전할 때만 보임
     // 3인칭·무기고용 총은 동작이 묻기 전의 원본(root 아래 부품만)에서 복제
     const src = FIT[id] && FIT[id].knife ? scene : scene.getObjectByName('root');
     if (src) noteRest(src); // 쉬는 자세 기록 (파츠를 뼈에 붙일 때 씀)
@@ -178,7 +178,7 @@ export function loadSkinModel(key) {
   return SKM_P[key];
 }
 // 기본 총처럼 텍스처까지 구운 스킨 총 (tools/blender/skins/<이름>.py). 휴대폰은 그림이 절반인 assets/m/skins 를 받음
-export const BAKED = ['tiger_titan', 'aqua_storm', 'tiger_blitz', 'tiger_hammer', 'tiger_razor', 'tiger_punk', 'aqua_hx9', 'aqua_mist', 'aqua_sentinel', 'aqua_razor'];
+export const BAKED = ['tiger_titan', 'aqua_storm', 'tiger_blitz', 'tiger_hammer', 'tiger_razor', 'tiger_punk', 'aqua_hx9', 'aqua_mist', 'aqua_sentinel', 'aqua_razor', 'dragon_titan', 'dragon_rail', 'dragon_tempest', 'dragon_swarm', 'dragon_razor', 'phoenix_sentinel', 'phoenix_falcon', 'phoenix_hammer', 'phoenix_punk', 'phoenix_razor', 'damascus_highnoon', 'damascus_mist', 'damascus_hammer', 'damascus_nightfall', 'damascus_razor'];
 // 스킨 전용 동작 (assets/anim/<스킨 모델>.glb: 뼈 이름표 + 동작, tools/anim 에서 구움). 없는 동작은 총의 원래 동작을 씀
 const ANIM_SETS = new Set('carbon tiger sakura ice neon lava gold galaxy aurora halloween platinum damascus obsidian diamond atomic orion darkmatter crimson dragon phoenix aqua'.split(' ')); // 세트마다 다른 꺼내기·살펴보기 (tools/anim/sets.mjs)
 export const hasSkinAnim = (key) => ANIM_SETS.has(String(key).split('_')[0]); const SKA = {}, SKA_P = {};
