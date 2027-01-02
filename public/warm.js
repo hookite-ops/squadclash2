@@ -4,6 +4,7 @@ import * as THREE from './engine/three.module.js';
 const frame = () => new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
 const limit = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 
+const BALL = new THREE.Sphere(new THREE.Vector3(), 1);
 export function createWarm(renderer, target) { // target(): 장면을 그리는 버퍼 (없으면 화면) — 버퍼에 따라 셰이더가 달라짐
   const done = new WeakMap(), texDone = new WeakSet(), pinned = new WeakSet(), used = new WeakSet(), Q = [], PAR = renderer.extensions.has('KHR_parallel_shader_compile'); let seen = 0, chain = Promise.resolve(); // PAR: 셰이더를 뒤에서 나란히 만들 수 있는 브라우저
   // 한 번 만든 셰이더는 버리지 않음: 그 재질을 쓰던 물건이 사라져도 남겨 두어 다시 만들 일이 없게
@@ -20,7 +21,7 @@ export function createWarm(renderer, target) { // target(): 장면을 그리는 
   function proxy(o, m) { // 점보다 작게 줄여 그리는 대역: 눈에는 안 보이지만 그래픽 카드는 첫 그리기 준비를 끝냄
     let p = null;
     if (o.isInstancedMesh) { p = new THREE.InstancedMesh(o.geometry, m, 1); p.setMatrixAt(0, new THREE.Matrix4()); if (o.instanceColor) p.setColorAt(0, new THREE.Color(1, 1, 1)); }
-    else if (o.isSkinnedMesh) { p = new THREE.SkinnedMesh(o.geometry, m); p.bindMode = 'detached'; p.bind(o.skeleton, o.bindMatrix); }
+    else if (o.isSkinnedMesh) { p = new THREE.SkinnedMesh(o.geometry, m); p.bindMode = 'detached'; p.bind(o.skeleton, o.bindMatrix); p.boundingSphere = o.boundingSphere || BALL; } // 크기를 정해 두지 않으면 three 가 점마다 뼈를 곱해 재느라 멈칫함
     else if (o.isSprite) p = new THREE.Sprite(m); else if (o.isPoints) p = new THREE.Points(o.geometry, m); else if (o.isMesh) p = new THREE.Mesh(o.geometry, m);
     if (p) { p.receiveShadow = o.receiveShadow; p.frustumCulled = false; p.scale.setScalar(1e-6); }
     return p;

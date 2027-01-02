@@ -62,7 +62,7 @@ function drop(id) {
 function loadLite(id) { // 가벼운 모델. 없으면 원래 모델로
   if (lite[id]) return Promise.resolve(lite[id]);
   return liteP[id] || (liteP[id] = loader.loadAsync(`assets/vm/lo/${id}.glb`).then(async (g) => {
-    const root = g.scene.getObjectByName('root'); root.traverse((o) => { if (o.isMesh) { flat(o); o.frustumCulled = o.castShadow = o.receiveShadow = false; } }); envOf(root); smaller(root, GQ === 'low' ? 0.5 : 1); noteRest(root); if (RD) await upload(root);
+    const root = g.scene.getObjectByName('root'); root.traverse((o) => { if (o.isMesh) { flat(o); if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); o.frustumCulled = o.castShadow = o.receiveShadow = false; } }); envOf(root); smaller(root, GQ === 'low' ? 0.5 : 1); noteRest(root); if (RD) await upload(root);
     return (lite[id] = { pristine: root });
   }).catch((e) => { console.warn('가벼운 무기 모델을 못 불러옴', id, e); delete liteP[id]; return loadModel(id); }));
 }
@@ -72,7 +72,7 @@ export function loadModel(id) {
   if (loading[id]) return loading[id];
   loading[id] = Promise.all([loader.loadAsync(`assets/vm/${id}.glb`), loadArms()]).then(async ([g]) => {
     const scene = g.scene; wearArms(scene, id);
-    scene.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (/_mat$/.test(o.material.name || '')) flat(o); } });
+    scene.traverse((o) => { if (o.isMesh) { if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false; if (/_mat$/.test(o.material.name || '')) flat(o); } });
     envOf(scene); smaller(scene, texK());
     if (RD) await upload(scene);
     const clips = {}; for (const c of g.animations) clips[c.name] = c;
@@ -178,7 +178,7 @@ export function loadSkinModel(key) {
   return SKM_P[key];
 }
 // 기본 총처럼 텍스처까지 구운 스킨 총 (tools/blender/skins/<이름>.py). 휴대폰은 그림이 절반인 assets/m/skins 를 받음
-export const BAKED = ['tiger_titan', 'aqua_storm', 'tiger_blitz', 'tiger_hammer', 'tiger_razor', 'tiger_punk', 'aqua_hx9'];
+export const BAKED = ['tiger_titan', 'aqua_storm', 'tiger_blitz', 'tiger_hammer', 'tiger_razor', 'tiger_punk', 'aqua_hx9', 'aqua_mist', 'aqua_sentinel', 'aqua_razor'];
 // 스킨 전용 동작 (assets/anim/<스킨 모델>.glb: 뼈 이름표 + 동작, tools/anim 에서 구움). 없는 동작은 총의 원래 동작을 씀
 const ANIM_SETS = new Set('carbon tiger sakura ice neon lava gold galaxy aurora halloween platinum damascus obsidian diamond atomic orion darkmatter crimson dragon phoenix aqua'.split(' ')); // 세트마다 다른 꺼내기·살펴보기 (tools/anim/sets.mjs)
 export const hasSkinAnim = (key) => ANIM_SETS.has(String(key).split('_')[0]); const SKA = {}, SKA_P = {};
