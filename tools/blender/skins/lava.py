@@ -17,7 +17,7 @@ def hexp(x, z, r, a0=0): return [(x + r * math.cos(a0 + math.pi / 3 * i), z + r 
 class Lava(Theme):
     id = 'lava'; acc = '#ff6a10'; TRIG = 'K2'; LO = 'K'; W = 'K'; low = 'K'; sights = 'K'; cheekm = 'K'; d = 3.4
     def pal(s):
-        paint('A', 'cer', '#3a302d', '#2a2220', r=.62, micro='rock', wear=('#7d6a60', .5, .05, .5), grime=('#120a08', .5), rub=1.25); paint('B', 'cer', '#4a3d38', '#382d2a', r=.6, micro='rock', wear=('#8f7b70', .5, .05, .5), grime=('#170d0a', .5), rub=1.2); paint('K', 'cerk', '#1a1513', '#15100f', r=.4, wear=('#5b4b43', .35, .3, .45), grime=('#080504', .5), rub=1.3); paint('K2', 'burnt', '#6b4a3c', '#54382e', r=.34, m=.9, micro='heat', wear=('#d99a6a', .24, 1, .5), grime=('#1d0d08', .6), rub=1.15); SPEC['ink'].update(col='#ff8a2a', c2='#ff8a2a', under='#2a2220')
+        paint('A', 'cer', '#332f2e', '#232020', r=.62, micro='rock', wear=('#7d6a60', .5, .05, .5), grime=('#120a08', .5), rub=1.25); paint('B', 'cer', '#443d3a', '#312c2a', r=.6, micro='rock', wear=('#8f7b70', .5, .05, .5), grime=('#170d0a', .5), rub=1.2); paint('K', 'cerk', '#1a1513', '#15100f', r=.4, wear=('#5b4b43', .35, .3, .45), grime=('#080504', .5), rub=1.3); paint('K2', 'burnt', '#6b4a3c', '#54382e', r=.34, m=.9, micro='heat', wear=('#d99a6a', .24, 1, .5), grime=('#1d0d08', .6), rub=1.15); SPEC['ink'].update(col='#ff8a2a', c2='#ff8a2a', under='#2a2220')
     def sect(s, p, d=0): return sec(p[0] - d, p[1], p[2] - d * .92, p[3], p[4], *p[5:], r=1.0, n=2)
     def rec_st(s, g): y0, y1, zb, zt, hw = g.rc; z = 40; return [(y0, (hw * .87, z, zt - 3, .50, 15)), (y0 + 26, (hw * 1.02, z, zt, .52, 15)), (y0 + (y1 - y0) * .5, (hw * .99, z, zt - .6, .50, 16)), (y1 - 22, (hw * 1.03, z, zt, .52, 15)), (y1, (hw * .96, z, zt - 2, .50, 14))]
     CR = {'titan': [([(190, 86), (160, 74), (128, 70), (96, 79), (70, 84)], [5, 4.4, 5, 3.4, 0]), ([(128, 70), (118, 61), (100, 56)], [4.4, 3.2, 0]), ([(160, 74), (152, 62), (150, 54)], [3.6, 2.6, 0]), ([(-74, 80), (-46, 72), (-18, 76), (0, 66)], [4.6, 4.2, 3, 0])],
@@ -27,7 +27,7 @@ class Lava(Theme):
     def under(s, st, d=3.2, trimz=None): # 껍질 아래의 마그마 덩어리
         o = s.hull([(y + (2 if i == 0 else -2 if i == len(st) - 1 else 0), p) for i, (y, p) in enumerate(st)], 'x', d=d); return o
     def upper(s, g):
-        st = smooth(s.rec_st(g), 22); y0, y1 = st[0][0], st[-1][0]; U = s.hull(st); sp = s.split(g); P = s.rec_pat(g); m = s.under(st, 3.0); core = dup(m); 
+        st = smooth(s.rec_st(g), 22); y0, y1 = st[0][0], st[-1][0]; U = s.hull(st); sp = s.split(g); P = s.rec_pat(g); m = s.under(st, 1.4); core = dup(m); 
         if P: gouge(U, P, s.under(st, 2.2), 'dark')
         trim(U, sp + [(sp[-1][0], 125), (sp[0][0], 125)], r=0); cut(U, s.cuts(g)); add(bevel(U, .6, 1, 30)); s.magma(P, core); rm(m)
     def magma(s, P, core, sides=(-1, 1), **k): # 틈마다 속살만 남겨 빛나게
@@ -38,9 +38,9 @@ class Lava(Theme):
         rm(core)
     def stormbody(s, g):
         st = smooth(s.storm_st(g), 20); f = lambda: s.hull(st); sp = s.split(g); z = lambda y: float(np.interp(y, [p[0] for p in sp], [p[1] for p in sp])); P = s.rec_pat(g); lid, low = P[:2], P[2:]; inner = lambda d: s.hull(st, 'x', d=d)
-        rear = f(); gouge(rear, low, inner(2.2), 'dark'); mid = dup(rear); trim(rear, [(-89, z(-89)), (-66, z(-66)), (-35, z(-35)), (-35, 125), (-89, 125)], r=0); add(bevel(rear, .6, 1, 30)); trim(mid, [(-34.4, z(-34)), (40, z(40)), (120, z(120)), (199, z(199)), (199, 80), (-34.4, 80)], r=0); cut(mid, port(*g.port), box(-45, -12, 22, 98, 60.4, 66.4, 'dark', r=2.4)); add(bevel(mid, .6, 1, 30)); s.lower(g); s.magma(low, inner(3.0), (-1, 1))
+        rear = f(); gouge(rear, low, inner(2.2), 'dark'); mid = dup(rear); trim(rear, [(-89, z(-89)), (-66, z(-66)), (-35, z(-35)), (-35, 125), (-89, 125)], r=0); add(bevel(rear, .6, 1, 30)); trim(mid, [(-34.4, z(-34)), (40, z(40)), (120, z(120)), (199, z(199)), (199, 80), (-34.4, 80)], r=0); cut(mid, port(*g.port), box(-45, -12, 22, 98, 60.4, 66.4, 'dark', r=2.4)); add(bevel(mid, .6, 1, 30)); s.lower(g); s.magma(low, inner(1.4), (-1, 1))
         with Part('cover'):
-            C = f(); gouge(C, lid, inner(2.2), 'dark'); trim(C, [(-33, 81), (200, 81), (200, 125), (-33, 125)], r=0); add(bevel(C, .6, 1, 30)); add(s.rail(g)); add(prism(rp([(-40, 84), (-33, 84), (-33, 100), (-40, 96)], 1.4, 2), -9, 9, s.M2, 'x', ch=1.6)); s.magma(lid, inner(3.0))
+            C = f(); gouge(C, lid, inner(2.2), 'dark'); trim(C, [(-33, 81), (200, 81), (200, 125), (-33, 125)], r=0); add(bevel(C, .6, 1, 30)); add(s.rail(g)); add(prism(rp([(-40, 84), (-33, 84), (-33, 100), (-40, 96)], 1.4, 2), -9, 9, s.M2, 'x', ch=1.6)); s.magma(lid, inner(1.4))
     def belly(s, g): pass
     def columns(s, Z, y0, y1, hw, h0, h1, r=7.4, skip=None, seed=0, mats=('A', 'B', 'A'), top=None):
         """주상절리: 총열을 둘러싼 육각 기둥, 앞 끝이 계단처럼 들쭉날쭉"""
@@ -70,7 +70,7 @@ class Lava(Theme):
     def band(s, g): y0, y1, r = g.bar; L = y1 - y0; [(add(prism(hexp(0, g.Z, r + 5.4, math.pi / 6), m - 9, m + 9, 'A', 'y', ch=1.8, ch0=1.8)), glow(lathe([(m - 12, r + .3), (m - 11.6, r + 1.5), (m + 11.6, r + 1.5), (m + 12, r + .3)], 'x', (0, g.Z), 'y', 30, caps=False), 'core', 'glow_acc')) for m in ((y0 + L * .45,) if L < 150 else (y0 + L * .26, y0 + L * .68))]
     def stock(s, g):
         yb, yf, toe, zt, hw, neck = g.stk; N = nrm(g); O = [N(0, .58), N(.22, .55), N(.40, .42), N(.60, .17), N(.70, .03), N(.84, -.02), N(.97, .02), N(.99, .5), N(.975, .96), N(.84, 1.02), N(.60, .985), N(.34, 1.0), N(.16, 1.03), N(0, .98)]; P = [crack([N(.10, .80), N(.28, .74), N(.44, .80), N(.66, .66), N(.84, .70), N(.96, .62)], [0, 4.6, 5.0, 6.4, 5, 3.4], 3, 3.2), crack([N(.66, .66), N(.70, .46), N(.64, .30), N(.70, .16)], [6, 5, 4, 0], 5, 2.6), crack([N(.84, .70), N(.88, .48), N(.84, .30)], [5, 3.6, 0], 6, 2.2), crack([N(.44, .80), N(.50, .92)], [4, 0], 8, 1)]
-        st = [(yb - .5, (hw * 1.0, toe - 30, zt - 2, .52, 13)), ((yb + yf) / 2, (hw * 1.06, toe - 30, zt + 1, .50, 15)), (yf + .2, (hw, toe - 30, zt, .52, 13))]; B = s.hull(st); trim(B, O, r=0); I = lambda d: isect(s.hull(st, 'x', d=d), prism(inset(O, 1.5), -60, 60, 'x', 'x')); gouge(B, P, I(2.4), 'dark'); add(bevel(B, .9, 1, 30)); s.magma(P, I(3.2)); add(prism(rp([N(.975, .02, 5), N(1.03, .02, 7), N(1.03, .96, 7), N(.975, .97, 4)], 0, 4), -hw + .6, hw - .6, 'rub', 'x', ch=3.2)); s.hinge(g)
+        st = [(yb - .5, (hw * 1.0, toe - 30, zt - 2, .52, 13)), ((yb + yf) / 2, (hw * 1.06, toe - 30, zt + 1, .50, 15)), (yf + .2, (hw, toe - 30, zt, .52, 13))]; B = s.hull(st); trim(B, O, r=0); I = lambda d: isect(s.hull(st, 'x', d=d), prism(inset(O, 1.5), -60, 60, 'x', 'x')); gouge(B, P, I(2.4), 'dark'); add(bevel(B, .9, 1, 30)); s.magma(P, I(1.6)); add(prism(rp([N(.975, .02, 5), N(1.03, .02, 7), N(1.03, .96, 7), N(.975, .97, 4)], 0, 4), -hw + .6, hw - .6, 'rub', 'x', ch=3.2)); s.hinge(g)
     def mag_pat(s, g, m, a, b): # 흘러내리는 용암 줄기
         L = b - a; F = lambda u, w, l, d: ccw([m.p(a + 2 + d, u - w + d), *[m.p(a + 2 + l * t, u - w * (1 - .35 * math.sin(t * 2.6)) + d) for t in (.3, .6, .85)], m.p(a + 2 + l - d, u), *[m.p(a + 2 + l * t, u + w * (1 - .35 * math.sin(t * 2.6)) - d) for t in (.85, .6, .3)], m.p(a + 2 + d, u + w - d)]); D = [(6.4, 2.6, L * .58), (-.4, 3.0, L * .94), (-7.2, 2.4, L * .44)]; return [F(*q, 0) for q in D], [F(*q, .7) for q in D]
     # ── 기관총 탄약통: 용광로 ──

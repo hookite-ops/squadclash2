@@ -45,7 +45,7 @@ class Atomic(Theme):
         for i, m in enumerate(bands): y = y0 + L * (i + 1) / (n + 1); add(lathe([(y - 3, r - .3), (y - 2.4, r + .9), (y + 2.4, r + .9), (y + 3, r - .3)], m, c, ax, 48, caps=False))
     def stock(s, g):
         yb, yf, toe, zt, hw, neck = g.stk; N = nrm(g); H = zt - toe; L = yf - yb; r = min(hw * .98, H * .20); ym = N(.14, 0)[0]; ye = N(.90, 0)[0]; zc = zt - r - .6
-        add(prism(rp([N(0, .58), N(.10, .58, 5), N(.17, .68, 5), N(.17, .96, 5), N(.12, 1.0, 5), N(0, .99)], 0, 4), -hw + .3, hw - .3, 'K', 'x', ch=3)); s.tank((0, zc), ye - 2, ym + 4, r, 'A', bands=('K2', 'Y', 'Y', 'K2')); add(lathe([(N(.50, 0)[0] - 15, r - .2), (N(.50, 0)[0] - 14, r + .7), (N(.50, 0)[0] + 14, r + .7), (N(.50, 0)[0] + 15, r - .2)], 'A', (0, zc), 'y', 48, caps=False))
+        add(prism(rp([N(0, .58), N(.10, .58, 5), N(.17, .68, 5), N(.17, .96, 5), N(.12, 1.0, 5), N(0, .99)], 0, 4), -hw + .3, hw - .3, 'K', 'x', ch=3)); s.tank((0, zc), ye - 2, ym + 4, r, 'A', bands=('K2', 'Y', 'Y', 'K2'))
         r2 = r * .52; z2 = toe + r2 + H * .06; s.tank((0, z2), ye - 2, N(.52, 0)[0], r2, 'Y', bands=('K2',))
         for x in (-1, 1): add(sweep([Vector(p) for p in [(x * hw * .46, *N(.11, .66)), (x * hw * .46, *N(.26, .56)), (x * hw * .46, *N(.40, .36)), (x * hw * .30, *N(.50, .12)), (x * hw * .18, *N(.60, .10))]], circ(0, 0, 2.7, 12), 'K2', 'pipe')); q = N(.26, .56); add(ball((x * hw * .46, *q), 4.0, 'K', 14)); q = N(.40, .36); add(ball((x * hw * .46, *q), 4.0, 'K', 14))
         o = N(.62, .46); add(rod((0, N(.70, 0)[0], zc - r + 1), (0, N(.70, 0)[0], z2 + r2 - 1), 3.2, 'K2', 16, .3)); [add(lathe([(a, 5.2), (a + 1, 6.2), (a + 3, 6.2), (a + 4, 5.2)], 'Y', (0, N(.70, 0)[0]), 'z', 6)) for a in ((zc - r + z2 + r2) / 2 - 2,)]

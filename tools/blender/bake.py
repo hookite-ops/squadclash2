@@ -124,6 +124,8 @@ def build(name, floater=False):
         ce = t.vor(dv.outputs[0], .060, 'DISTANCE_TO_EDGE'); w = t.step(ce, .016, .05); g = t.noise(P, .22, 6, .66); col = t.scalec(t.mix(t.step(g, .38, .64), A, B), t.add(.72, t.mul(g, .56))); col = t.mix(w, lin(sp['c3']), col); rough = t.add(rough, t.mul(t.sub(g, .5), .3)); bump = t.add(t.mul(w, .9), t.mul(g, .55)); bd = .42
     elif mic == 'frost': # 얼음: 큼직하게 깎인 결정 면 몇 개 (금 없이 면마다 밝기와 기울기만 조금 다름) + 모서리에만 서리
         cv = t.vor(t.vec(t.rotv(P, (34, 14, 0)), (1, .5, 1)), .030, 'F1', 'Color'); f_ = t.sep(cv)[0]; col = t.scalec(t.mix(t.step(f_, .1, .9, smooth=False), B, A), t.add(.94, t.mul(f_, .15))); fr = t.step(t.add(edge, t.mul(t.sub(n2, .5), .25)), .16, .66); col = t.mix(t.mul(fr, .6), col, lin('#f2fbff')); rough = t.add(rough, t.mul(fr, .22)); tilt = (cv, .22)
+    elif mic == 'gem': # 보석: 깎은 면마다 밝기와 기울기가 다르고 모서리가 하얗게 빛남
+        cv = t.vor(t.rotv(P, (28, 12, 0)), .046, 'F1', 'Color'); f_ = t.sep(cv)[0]; col = t.scalec(t.mix(t.step(f_, .05, .95, smooth=False), B, A), t.add(.90, t.mul(f_, .2))); fr = t.step(edge, .10, .5); col = t.mix(t.mul(fr, .75), col, lin('#ffffff')); tilt = (cv, .2)
     elif mic == 'glass': # 흑요석: 깨진 면의 동심 물결
         cv = t.vor(P, .028, 'F1'); w = t.ma('SINE', t.mul(cv, 95)); col = t.mix(t.step(t.noise(P, .02, 3, .5), .46, .66), A, B); col = t.scalec(col, t.add(1, t.mul(w, .10))); bump = w; bd = .035
     elif mic == 'peel': # 호박 껍질: 얕은 땀구멍

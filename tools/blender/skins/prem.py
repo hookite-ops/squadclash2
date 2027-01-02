@@ -23,7 +23,10 @@ def gouge(o, polys, inner, mat='K', sides=(-1, 1), lo=0):
     """몸 o 의 옆면을 무늬 모양으로 inner 까지 파냄 (곡면을 따라 깊이가 고름)"""
     C = []
     for p in polys:
-        for q in sides: c = prism(p, *sorted((q * lo, q * 60)), mat, 'x'); cut(c, dup(inner)); C.append(c)
+        for q in sides:
+            c = prism(p, *sorted((q * lo, q * 60)), mat, 'x'); cut(c, dup(inner)); C.append(c)
+            for sl in c.material_slots: # 안쪽 자리표(빛 재질)가 바닥 면에 남지 않게
+                if sl.material and sl.material.name.split('.')[0] == 'x': sl.material = M(mat)
     return cut(o, C)
 def shell2(st, d, **k): return [(y, sec(p[0] - d, p[1], p[2] - d * .9, p[3], p[4], *p[5:], r=1.6)) for y, p in st]
 def hsec(st, mat='A', cap=0, d=0):

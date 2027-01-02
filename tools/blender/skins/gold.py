@@ -12,7 +12,7 @@ def sun(cy, cz, r0, r1, a0, a1, n, g=2.6): # 부챗살 창
 class Gold(Theme):
     id = 'gold'; acc = '#ffc23a'; TRIG = 'I'; LO = 'K'; W = 'K'; low = 'K'; M1 = 'K'; M2 = 'I'; sights = 'K'; cheekm = 'K'; GR = 'K'; GP = 'grip'
     def pal(s):
-        paint('A', 'brass', '#e6ab3e', '#d89a2e', r=.2, micro='satin', wear=('#ffe9b0', .18, 1, .5), grime=('#6a3f0c', .6), rub=1.1); paint('I', 'brass', '#f3cf7c', '#e9bf63', r=.16, wear=('#fff4d2', .15, 1, .4), grime=('#7a4f14', .55), rub=1.06); paint('K', 'cerk', '#2b1a12', '#23150e', r=.16, wear=('#7a5636', .24, .3, .4), grime=('#0d0704', .5), rub=1.3); paint('W', 'cer', '#f7ecd2', '#efe0bf', r=.24, wear=('#fffaf0', .2, 0, .4), grime=('#9a7f4c', .5), rub=1.03)
+        paint('A', 'brass', '#f2c24c', '#e6b03a', r=.2, micro='satin', wear=('#ffe9b0', .18, 1, .5), grime=('#8f5f18', .5), rub=1.1); paint('I', 'brass', '#ffe09a', '#f7d17c', r=.16, wear=('#fff4d2', .15, 1, .4), grime=('#a37328', .45), rub=1.06); paint('K', 'cerk', '#2b1a12', '#23150e', r=.16, wear=('#7a5636', .24, .3, .4), grime=('#0d0704', .5), rub=1.3); paint('W', 'cer', '#f7ecd2', '#efe0bf', r=.24, wear=('#fffaf0', .2, 0, .4), grime=('#9a7f4c', .5), rub=1.03)
         SPEC['inkw'].update(col='#f3cf7c', c2='#f3cf7c', under='#2b1a12'); SPEC['ink'].update(col='#3a2208', c2='#3a2208', under='#d89a2e')
     def sect(s, p, d=0): return sec(p[0] - d, p[1], p[2] - d * .92, p[3], p[4], *p[5:], r=4.6 if not d else 3, n=5)
     def rec_st(s, g): y0, y1, zb, zt, hw = g.rc; z = 40; return [(y0, (hw * .86, z, zt - 3, .60, 14)), (y0 + 24, (hw, z, zt, .58, 15)), (y1 - 10, (hw, z, zt, .58, 15)), (y1 - 9, (hw + 1.8, z, zt + .6, .58, 15)), (y1 - 2, (hw + 1.8, z, zt + .6, .58, 15)), (y1, (hw + .6, z, zt - .6, .58, 14))]
