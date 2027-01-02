@@ -2,8 +2,9 @@
 import { bakeList, runJob } from './sfxbank.js';
 
 onmessage = (e) => {
-  const sr = e.data;
+  const { sr, only } = e.data; // only 'ir': 공간 울림만, 아니면 울림을 뺀 나머지
   for (const j of bakeList()) {
+    if ((j.where === 'ir') !== !!only) continue;
     const chs = runJob(j, sr);
     postMessage({ where: j.where, key: j.key, half: j.half, chs }, chs.map((c) => c.buffer));
   }

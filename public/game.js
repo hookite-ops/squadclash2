@@ -10,7 +10,7 @@ import { createHandling } from './handling.js';
 import { makeRig, rigHold, rigShot, rigSwing, rigFlinch, rigReload, rigMuzzle, animate as animRig, setAvatarFlash } from './avatar.js';
 import { loadRobot } from './robot.js';
 import { gear, dropGear, setGearQuality } from './gear.js';
-import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sfxTone, sfxImpact as playImpact, sfxWhiz, sfxReload, sfxUI, setAmbient, engineSound, sfxSkin, skinSound, sfxSample } from './audio.js';
+import { initAudio, audioOn, setVolume, sfxShot, sfxBoom, sfxStep, sfxSplash, sfxTone, sfxImpact as playImpact, sfxWhiz, sfxReload, sfxEquip, sfxSlash, sfxUI, setAmbient, engineSound, sfxSkin, skinSound, sfxSample } from './audio.js';
 import { initFx, flashTex, addTracer, hole, clearHoles, spark, emitSpark, emitChip, puff, lightFlash, explode, addSmoke, clearSmokes, smokes, glow, shock, updateFx as tickFx } from './fx.js';
 import { buildWorld, blobShadow, MOODS, setWorldQuality } from './world.js';
 import { makePost, TONE } from './post.js';
@@ -261,11 +261,11 @@ const VM = { // 무기 자세별 1인칭 위치, 정조준 깊이, 반동 [뒤�
 const hand = createHandling(); // 총의 무게감 (시점·걸음·달리기·착지·반동·숨)
 const fpv = createFpv(vmScene, (root) => warm.add(root, vmScene, vmCam, joined ? 4 : 6, joined), (k, v, r) => { // r: 세트 소리의 단계 (꺼내기 시작이면 쇠가 닿는 때)
   const sid = sndSkin(me.w);
-  if (k === 'draw') { if (me.drawSnd) { me.drawSnd = false; if (!sid || !sfxSkin(sid, 'draw', 0.85, { land: r })) sfxUI('equip'); else me.drawSkin = true; } return; }
+  if (k === 'draw') { if (me.drawSnd) { me.drawSnd = false; const own = sid && sfxSkin(sid, 'draw', 0.85, { land: r }); if (sfxEquip(me.w, own ? 0.5 : 0.85, r) || own) me.drawSkin = true; else sfxUI('equip'); } return; }
   if (joined) hand.beat(k, v || 1);
   if (r === 'draw' && me.drawSkin) return; // 꺼내는 소리에 이미 들어 있음
-  if (sid && r !== 'draw' && sfxSkin(sid, r, 0.9)) return;
-  if (k === 'click') sfxReload('out', 0.55); else if (k === 'clunk') sfxReload('in', 0.8); else if (k === 'slide') sfxReload('rack', 0.85); else if (k === 'shell') sfxReload('in', 0.45);
+  const own = sid && r !== 'draw' && sfxSkin(sid, r, WEAPONS[me.w].melee ? 0.9 : 0.5); // 세트의 재질 소리는 진짜 쇳소리 위에 얹음
+  if (WEAPONS[me.w].melee) { if (!own) { if (k === 'slide') sfxShot(me.w, 0.3); else sfxReload('tick', 0.6, 1); } } else sfxReload(r && r !== 'draw' ? r : { click: 'tick', clunk: 'in', slide: 'rack' }[k] || k, 0.9, me.w);
 });
 function sndSkin(w, sk = mySk[w]) { const k = SKINS[sk]; return k && k.bundle ? k.id : ''; } // 소리가 따로 있는 스킨 세트의 이름
 // 처음 쓸 무기부터 차례로 받아 둠 (칼·권총·기본 소총 → 나머지)
@@ -763,7 +763,7 @@ function onMsg(m) {
         const h = $('hitm');
         h.classList.toggle('head', m.head); h.classList.add('on');
         clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('on'), 90);
-        { const sid = sndSkin(me.w), ml = WEAPONS[me.w].melee, own = sid && sfxSkin(sid, ml ? 'cut' : m.head ? 'head' : 'hit', ml ? 0.9 : 0.6); sfxUI(m.head ? 'head' : 'hit', own ? 0.6 : 1); } // 세트마다 다른 명중음 (맞았다는 신호음은 작게 함께)
+        { const sid = sndSkin(me.w), ml = WEAPONS[me.w].melee, own = sid && sfxSkin(sid, ml ? 'cut' : m.head ? 'head' : 'hit', ml ? 0.9 : 0.6); if (ml) sfxSlash(own ? 0.6 : 0.9); sfxUI(m.head ? 'head' : 'hit', own ? 0.6 : 1); } // 세트마다 다른 명중음 (맞았다는 신호음은 작게 함께)
         if (myOp) sfxSample('hit', m.head ? 0.55 : 0.4, 0, m.head ? 1.12 : 1);
         const ho = others.get(m.to); if (ho) { hitBurst(ho.x, ho.y + (m.head ? 1.6 : 1.15), ho.z); rigFlinch(ho, Math.atan2(-(m.ax - ho.x), -(m.az - ho.z)) - ho.yaw, !!m.head, !!m.lg); }
         const sp = document.createElement('span'); // 준 피해 숫자

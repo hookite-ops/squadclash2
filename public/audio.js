@@ -1,6 +1,5 @@
-// SQUAD CLASH — 소리. 녹음 없이 전부 계산으로 만든다 (스킨 세트 소리는 tools/sfx 로 미리 구워 둔 파일).
-// 총소리·발소리·탄착·장전·폭발은 처음 소리를 켤 때 sfxbank.js 로 표본 하나하나를 계산해 미리 구워 두고(몇 가지씩 다르게), 틀 때마다 높이를 조금씩 바꿔 튼다.
-// 다 굽기 전에는 예전처럼 거르개를 겹쳐 그 자리에서 만든 소리를 낸다. 멀수록 먹먹하고 늦게 들린다.
+// SQUAD CLASH — 소리. 총소리·장전·발소리·탄착·폭발·칼은 실제 녹음(CC0)을 겹쳐 다듬어 구운 파일 (public/sounds/base, 만드는 곳 tools/sfx, 출처는 public/sounds/CREDITS.md).
+// 파일을 받기 전에는 거르개를 겹쳐 그 자리에서 만든 소리를 내고, 끝내 못 받으면 sfxbank.js 로 계산해 둔 소리를 쓴다. 같은 소리도 몇 가지를 번갈아, 높이를 조금씩 바꿔 튼다. 멀수록 먹먹하고 늦게 들린다.
 import { WEAPONS } from './shared.js';
 import * as SB from './sfxbank.js';
 
@@ -20,7 +19,8 @@ export function initAudio() {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       master = AC.createGain(); master.gain.value = volume;
       comp = AC.createDynamicsCompressor(); comp.threshold.value = -8; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.006; comp.release.value = 0.18; // 여러 소리가 겹쳐도 찢어지지 않게 눌러 줌
-      master.connect(comp).connect(AC.destination);
+      const cap = AC.createDynamicsCompressor(), cg = AC.createGain(); cap.threshold.value = -6; cap.knee.value = 3; cap.ratio.value = 20; cap.attack.value = 0.001; cap.release.value = 0.08; cg.gain.value = 0.72; // 마지막 안전장치: 총소리 여러 개가 겹친 꼭대기가 찢어지지 않게
+      master.connect(comp).connect(cap).connect(cg).connect(AC.destination);
       const sr = AC.sampleRate;
       noiseBuf = AC.createBuffer(1, sr * 1.5, sr);
       const d = noiseBuf.getChannelData(0);
@@ -33,8 +33,8 @@ export function initAudio() {
     }
     if (AC.state === 'suspended') AC.resume();
     loadSamples();
-    startBake();
-    for (const f of skWant.splice(0)) skinFile(f);
+    bake('ir'); loadBase();
+    for (const f of skWant.splice(0)) clipFile(f);
   } catch { AC = null; }
 }
 // 파일로 둔 효과음 (public/sounds/skin_*.wav — 요원 스킨·알림). 처음 소리를 켤 때 한 번 불러 둠
@@ -58,33 +58,33 @@ function out(pan, send = 0) {
   if (send > 0 && rev) { const s = AC.createGain(); s.gain.value = send; g.connect(s).connect(rev); }
   return g;
 }
-// ───────────── 미리 구운 소리 창고 ─────────────
+// ───────────── 계산으로 만든 소리 창고 (공간 울림 ir 은 늘, 나머지는 녹음 파일을 못 받았을 때만) ─────────────
 // shot 가까운 총소리(좌우) · far 먼 총소리 · sup 소음기 · step 발소리(바닥마다) · imp 탄착(재질마다) · reload 장전 단계 · tick 적중음 · whiz · swish · boom
-let BANK = null, bakeDone = false;
-export const soundsReady = () => bakeDone;
+let BANK = null;
 function toBuf(chs, rate) { const b = AC.createBuffer(chs.length, chs[0].length, rate); chs.forEach((c, i) => b.getChannelData(i).set(c)); return b; }
-function startBake() {
-  if (BANK || !AC) return;
-  const sr = AC.sampleRate, B = (BANK = { shot: {}, far: {}, sup: {}, step: {}, imp: {}, reload: {}, tick: {}, whiz: [], swish: [], boom: [] });
+function bake(only) { // only 'ir': 울림만
+  if (!AC || (!only && BANK)) return;
+  const sr = AC.sampleRate, B = only ? null : (BANK = { shot: {}, far: {}, sup: {}, step: {}, imp: {}, reload: {}, tick: {}, whiz: [], swish: [], boom: [] });
   const put = (m) => {
     const buf = toBuf(m.chs, m.half ? sr / 2 : sr);
     if (m.where === 'ir') { if (rev) rev.buffer = buf; return; }
     if (m.where === 'top') B[m.key].push(buf); else (B[m.where][m.key] || (B[m.where][m.key] = [])).push(buf);
   };
+  const want = (j) => (j.where === 'ir') === !!only;
   // 워커를 못 쓰면 화면 줄기에서 조금씩 나눠 굽기
   const local = () => {
-    for (const k of Object.keys(B)) B[k] = Array.isArray(B[k]) ? [] : {};
-    const jobs = SB.bakeList();
+    if (B) for (const k of Object.keys(B)) B[k] = Array.isArray(B[k]) ? [] : {};
+    const jobs = SB.bakeList().filter(want);
     let i = 0;
-    const step = () => { const t0 = performance.now(); while (i < jobs.length && performance.now() - t0 < 7) { try { put({ ...jobs[i], chs: SB.runJob(jobs[i], sr) }); } catch {} i++; } if (i < jobs.length) setTimeout(step, 4); else bakeDone = true; };
+    const step = () => { const t0 = performance.now(); while (i < jobs.length && performance.now() - t0 < 7) { try { put({ ...jobs[i], chs: SB.runJob(jobs[i], sr) }); } catch {} i++; } if (i < jobs.length) setTimeout(step, 4); };
     setTimeout(step, 0);
   };
   try {
     const w = new Worker(new URL('./sfxworker.js', import.meta.url), { type: 'module' });
-    let failed = false;
-    w.onmessage = (e) => { if (e.data.done) { bakeDone = true; w.terminate(); } else { try { put(e.data); } catch {} } };
-    w.onerror = () => { if (failed || bakeDone) return; failed = true; w.terminate(); local(); };
-    w.postMessage(sr);
+    let over = false;
+    w.onmessage = (e) => { if (e.data.done) { over = true; w.terminate(); } else { try { put(e.data); } catch {} } };
+    w.onerror = () => { if (over) return; over = true; w.terminate(); local(); };
+    w.postMessage({ sr, only });
   } catch { local(); }
 }
 const pick = (arr) => (arr && arr.length ? arr[(Math.random() * arr.length) | 0] : null);
@@ -115,31 +115,45 @@ function tone(t, dur, type, f0, f1, peak, dst, attack = 0.003) {
   o.connect(g).connect(dst); o.start(t); o.stop(t + attack + dur + 0.03);
 }
 
-// ───────────── 스킨 세트 소리 (public/sounds/skins) ─────────────
-// <세트>.mp3: 장전·꺼내기·살펴보기·명중·처치·칼 / <세트>_<총>.mp3: 발사 세 가지. 그 스킨을 들 때 받아서 풀고, 오래 안 쓴 것부터 버린다 (휴대폰 메모리)
+// ───────────── 구워 둔 소리 파일 (public/sounds) ─────────────
+// 기본 소리 base/<총>: 발사 세 가지 · base/world: 먼 총소리·발소리·탄착·폭발·스침 · base/self: 장전·꺼내기·소음기·칼·명중. 처음 소리를 켤 때 모두 받아 두고 버리지 않음
+// 스킨 skins/<세트>: 장전·꺼내기·살펴보기·명중·처치·칼 / skins/<세트>_<총>: 발사 세 가지. 그 스킨을 들 때 받아서 풀고, 오래 안 쓴 것부터 버린다 (휴대폰 메모리)
 // index.json: 이름 → [시작, 길이, 크기, (꺼내기만) 쇠가 닿는 순간]. 파일 맨 앞 0.05초의 '딱' 으로 기기마다 다른 mp3 앞 공백을 맞춤
-const SKB = new Map(), SKMAX = (matchMedia('(pointer: coarse)').matches ? 32 : 80) * 1e6, skWant = [];
-let SKI = null, skiP = null;
-const skinIndex = () => (skiP || (skiP = fetch('./sounds/skins/index.json').then((r) => r.json()).then((j) => (SKI = j)).catch(() => { skiP = null; })));
-function skinFile(f) { // 받아 둔 파일(없으면 받기 시작하고 null)
+const SKB = new Map(), SKMAX = (matchMedia('(pointer: coarse)').matches ? 32 : 80) * 1e6, skWant = [], IDX = {}, idxP = {}, failAt = {};
+const getIndex = (d) => idxP[d] || (idxP[d] = fetch(`./sounds/${d}/index.json`).then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => (IDX[d] = j)).catch((e) => { idxP[d] = null; throw e; }));
+function clipFile(f) { // 받아 둔 파일(없으면 받기 시작하고 null)
   let e = SKB.get(f);
   if (e) { SKB.delete(f); SKB.set(f, e); return e.buf ? e : null; } // 방금 쓴 것을 맨 뒤로
   if (!AC) { if (!skWant.includes(f)) skWant.push(f); return null; }
+  if (performance.now() - (failAt[f] || -1e9) < 5000) return null; // 방금 못 받은 것은 조금 뒤에 다시
   SKB.set(f, (e = { buf: null, t0: 0, size: 0 }));
-  e.p = Promise.all([skinIndex(), fetch(`./sounds/skins/${f}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => AC.decodeAudioData(b))]).then(([, buf]) => {
+  e.p = Promise.all([getIndex(f.split('/')[0]), fetch(`./sounds/${f}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => AC.decodeAudioData(b))]).then(([, buf]) => {
     const d = buf.getChannelData(0), n = Math.floor(buf.sampleRate * 0.12); let k = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > Math.abs(d[k])) k = i;
-    e.t0 = k / buf.sampleRate - 0.05; e.size = buf.length * buf.numberOfChannels * 4; e.buf = buf;
+    e.t0 = k / buf.sampleRate - 0.05; e.size = f.startsWith('base/') ? 0 : buf.length * buf.numberOfChannels * 4; e.buf = buf; // 기본 소리는 한도에 넣지 않음
     let sum = 0; for (const q of SKB.values()) sum += q.size;
-    for (const [name, q] of SKB) { if (sum <= SKMAX) break; if (q !== e && q.buf) { sum -= q.size; SKB.delete(name); } }
-  }).catch(() => { SKB.delete(f); });
+    for (const [name, q] of SKB) { if (sum <= SKMAX) break; if (q !== e && q.size) { sum -= q.size; SKB.delete(name); } }
+    return true;
+  }).catch(() => { SKB.delete(f); failAt[f] = performance.now(); return false; });
   return null;
 }
-// 이 스킨의 소리를 미리 받아 둠. 다 되면 끝나는 약속을 돌려줌 (gun 이 없거나 칼이면 세트 소리만)
-export function skinSound(id, gun) { return Promise.all([id, gun && gun !== 'razor' ? `${id}_${gun}` : 0].filter(Boolean).map((f) => { skinFile(f); return (SKB.get(f) || {}).p; })); }
-function skinClip(file, what) { // 소리 한 토막
-  const e = skinFile(file), [id, gun] = file.split('_'), c = e && SKI && SKI[id] && (SKI[id][gun || '*'] || 0)[what];
+// 기본 소리 받기: 손에서 나는 소리 → 자주 쓰는 총 → 나머지, 한 번에 둘씩. 못 받으면 계산으로 만든 소리로 대신하고, 다음에 그 소리를 낼 때 다시 받아 봄
+let baseAsked = false, baseDone = false;
+export const soundsReady = () => baseDone;
+function loadBase() {
+  if (baseAsked) return; baseAsked = true;
+  const L = [...new Set(['self', 'hx9', 'world', 'titan', 'whisper', 'nightfall', ...WEAPONS.filter((w) => !w.melee).map((w) => w.vm2)])];
+  const line = async () => { while (L.length) { const f = 'base/' + L.shift(); clipFile(f); if (!(await (SKB.get(f) || {}).p)) bake(); } };
+  Promise.all([line(), line()]).then(() => { baseDone = true; });
+}
+const lastN = {}, alt = (k, n) => (lastN[k] = ((lastN[k] ?? R() * n | 0) + 1 + (n > 2 ? R() * (n - 1) | 0 : 0)) % n); // 여러 벌 가운데 방금 튼 것 말고 하나
+function clip(file, what) { // 소리 한 토막
+  const e = clipFile(file); if (!e) return null;
+  const [d, name] = file.split('/'), [id, gun] = name.split('_'), q = IDX[d], c = d === 'base' ? (q[name] || 0)[what] : (q[id] || 0) && (q[id][gun || '*'] || 0)[what];
   return c ? { buf: e.buf, at: e.t0 + c[0], len: c[1], gain: c[2], hit: c[3] || 0 } : null;
 }
+const baseClip = (file, what) => clip('base/' + file, what), skinClip = (file, what) => clip('skins/' + file, what);
+// 이 스킨의 소리를 미리 받아 둠. 다 되면 끝나는 약속을 돌려줌 (gun 이 없거나 칼이면 세트 소리만)
+export function skinSound(id, gun) { return Promise.all([id, gun && gun !== 'razor' ? `${id}_${gun}` : 0].filter(Boolean).map((f) => { clipFile('skins/' + f); return (SKB.get('skins/' + f) || {}).p; })); }
 function playClip(c, vol, { pan = 0, delay = 0, rate = 1, lp = 0, send = 0, skip = 0 } = {}) {
   const s = AC.createBufferSource(), g = out(pan, send), t = AC.currentTime + delay;
   s.buffer = c.buf; s.playbackRate.value = rate; vol *= c.gain; if (pan) vol /= Math.sqrt(1 + Math.sin(Math.min(1, Math.abs(pan)) * Math.PI / 2));
@@ -152,7 +166,7 @@ function playClip(c, vol, { pan = 0, delay = 0, rate = 1, lp = 0, send = 0, skip
 const TWO = { tick: 1, out: 1, in: 1, rack: 1, pull: 1, shut: 1, shell: 1, sw: 1 };
 export function sfxSkin(id, what, vol = 1, { pan = 0, land = -1, delay = 0 } = {}) {
   if (!AC || !id) return false;
-  const c = skinClip(id, TWO[what] ? what + (R() < 0.5 ? 0 : 1) : what); if (!c) return false;
+  const c = skinClip(id, TWO[what] ? what + alt(id + what, 2) : what); if (!c) return false;
   if (vol < 0.02) return true;
   let skip = 0; if (land >= 0) { const d = land - c.hit; if (d >= 0) delay += d; else skip = -d; }
   playClip(c, vol, { pan, delay, skip, rate: TWO[what] ? 0.97 + R() * 0.06 : 1 });
@@ -179,23 +193,24 @@ const lastVoice = {};
 export function sfxShot(wi, vol, pan = 0, far = 0, delay = 0, quiet = false, skin = '') { // skin: 스킨 세트 이름 (세트마다 다른 총소리)
   const W = WEAPONS[wi];
   if (!AC || !W) return;
-  if (W.melee) { if (skin && sfxSkin(skin, 'sw', vol, { pan })) return; const b = BANK && pick(BANK.swish); if (b) play(b, vol * SWISHK, pan, 0, 0, 0, 0.9 + R() * 0.25); else noise(AC.currentTime, 0.09, 'bandpass', 2600, 900, 0.8, vol * 0.5, out(pan), 0.012); return; } // 칼 휘두르는 소리
+  if (W.melee) { const own = skin && sfxSkin(skin, 'sw', vol, { pan }), q = baseClip('self', 'swish' + alt('swish', 4)); if (q) { playClip(q, vol * (own ? 0.6 : 1), { pan, rate: 0.95 + R() * 0.1 }); return; } if (own) return; const b = BANK && pick(BANK.swish); if (b) play(b, vol * SWISHK, pan, 0, 0, 0, 0.9 + R() * 0.25); else noise(AC.currentTime, 0.09, 'bandpass', 2600, 900, 0.8, vol * 0.5, out(pan), 0.012); return; } // 칼 휘두르는 소리
   quiet = quiet || !!W.quiet;
   if (quiet) vol *= 0.42;
   if (vol < 0.02) return;
   const now = AC.currentTime;
   if (now - lastShotAt < 0.03) { if (++shotBurst > 3 && far > 0.2) return; } else shotBurst = 0; // 한꺼번에 너무 많이 겹치면 먼 소리는 건너뜀
   lastShotAt = now;
-  const c = shotCat(W), useFar = !quiet && far > 0.5, sc = skin && !useFar ? skinClip(`${skin}_${W.vm2}`, 's' + ((R() * 3) | 0)) : null, muf = quiet && !W.quiet; // muf: 소음기 파츠를 단 총
-  const buf = BANK && pick(quiet ? BANK.sup[SUPG[c] || 'ar'] : useFar ? BANK.far[c] : BANK.shot[c]);
-  if (buf) {
-    const k = quiet ? SUPK : (SHOTK[c] || 1.5) * (useFar ? FARK : 1), lp = far > 0.03 ? 700 + 17000 * Math.pow(1 - far, 2.4) : 0;
-    const send = quiet ? 0.03 : 0.03 + far * 0.1, g = sc && !muf ? playClip(sc, vol * k, { pan, delay, lp, send, rate: 0.98 + R() * 0.04 }) : play(buf, vol * k, pan, delay, lp, send, wRate(wi) * (0.97 + R() * 0.06));
+  const c = shotCat(W), useFar = !quiet && far > 0.5, muf = quiet && !W.quiet, n = alt('s' + wi, 3); // muf: 소음기 파츠를 단 총
+  const sc = skin && !useFar ? skinClip(`${skin}_${W.vm2}`, 's' + n) : null, rc = useFar ? baseClip('world', 'far_' + W.vm2) : muf ? baseClip('self', `sup_${SUPG[c] || 'ar'}${alt('sup', 2)}`) : sc ? null : baseClip(W.vm2, 's' + n);
+  const main = muf ? rc : sc || rc, buf = !main && BANK && pick(quiet ? BANK.sup[SUPG[c] || 'ar'] : useFar ? BANK.far[c] : BANK.shot[c]);
+  if (main || buf) {
+    const k = quiet ? SUPK : (SHOTK[c] || 1.5) * (useFar ? FARK : 1), lp = far > 0.03 && !(main && useFar) ? 700 + 17000 * Math.pow(1 - far, 2.4) : main && useFar ? 1400 + 9000 * (1 - far) : 0; // 먼 총소리 녹음은 이미 먹먹하므로 덜 깎음
+    const send = quiet ? 0.03 : 0.02 + far * 0.06, g = main ? playClip(main, vol * k, { pan, delay, lp, send, rate: 0.98 + R() * 0.04 }) : play(buf, vol * k, pan, delay, lp, send, wRate(wi) * (0.97 + R() * 0.06));
     if (sc && muf) playClip(sc, vol * 0.6, { pan, delay, lp: lp ? Math.min(lp, 2400) : 2400, rate: 0.98 + R() * 0.04 }); // 소음기: 세트 소리가 먹먹하게 밑에 깔림
     // 연사: 같은 총의 앞 발 잔향은 줄여서 뭉개지지 않게 (마지막 발의 잔향만 길게 남음)
     const who = wi + (far === 0 && pan === 0 ? 'me' : 'o'), lv = lastVoice[who]; // 내 총과 남의 총은 따로
     if (lv && now - lv.t < 0.6) { lv.g.gain.cancelScheduledValues(now); lv.g.gain.setTargetAtTime(lv.v * 0.3, now + delay + 0.012, 0.03); }
-    lastVoice[who] = { g, v: vol * k * (sc && !muf ? sc.gain : 1), t: now };
+    lastVoice[who] = { g, v: vol * k * (main ? main.gain : 1), t: now };
     return;
   }
   vol *= 2.3;
@@ -213,9 +228,9 @@ export function sfxShot(wi, vol, pan = 0, far = 0, delay = 0, quiet = false, ski
 }
 export function sfxBoom(vol = 0.9, dur = 1.8, pan = 0) {
   if (!AC || vol < 0.02) return;
-  const b = BANK && pick(BANK.boom);
-  if (b) { // 작은 폭발(dur 이 짧음)은 조금 높고 일찍 잦아듦
-    const g = play(b, vol * BOOMK, pan, 0, dur < 1 ? 5000 : 0, 0.3, 1 + Math.max(0, 1.8 - dur) * 0.12 + (R() - 0.5) * 0.06);
+  const q = baseClip('world', 'boom' + alt('boom', 2)), b = !q && BANK && pick(BANK.boom), rate = 1 + Math.max(0, 1.8 - dur) * 0.12 + (R() - 0.5) * 0.06, lp = dur < 1 ? 5000 : 0;
+  if (q || b) { // 작은 폭발(dur 이 짧음)은 조금 높고 일찍 잦아듦
+    const g = q ? playClip(q, vol, { pan, lp, send: 0.08, rate }) : play(b, vol * BOOMK, pan, 0, lp, 0.3, rate);
     if (dur < 1.6) g.gain.setTargetAtTime(0, AC.currentTime + dur * 0.7, dur * 0.35);
     return;
   }
@@ -229,6 +244,7 @@ export function sfxBoom(vol = 0.9, dur = 1.8, pan = 0) {
 // 발소리·부딪는 소리. surf: 0 돌·콘크리트 · 1 쇠 · 2 나무 · 5 흙·모래·풀 · 6 자갈
 export function sfxStep(vol, pan = 0, surf = 0) {
   if (!AC || vol < 0.012) return;
+  const q = baseClip('world', `step${STEPK[surf] ? surf : 0}_${alt('step' + surf, 5)}`); if (q) { playClip(q, vol, { pan, rate: 0.94 + R() * 0.12 }); return; }
   const b = BANK && pick(BANK.step[surf] || BANK.step[0]);
   if (b) { play(b, vol * (STEPK[surf] || STEPK[0]), pan, 0, 0, 0.015, 0.9 + R() * 0.18); return; }
   vol *= 4.5;
@@ -252,6 +268,7 @@ export function sfxTone(freq, dur, vol, type = 'sine', to = freq) {
 // 총알이 맞은 자리. k: 0 돌 · 1 쇠 · 2 나무 · 3 천 · 4 유리 · 5 땅
 export function sfxImpact(k, vol, pan) {
   if (!AC || vol < 0.02) return;
+  const q = baseClip('world', `imp${IMPK[k] ? k : 0}_${alt('imp' + k, 4)}`); if (q) { playClip(q, vol, { pan, send: 0.03, rate: 0.93 + R() * 0.14 }); return; }
   const b = BANK && pick(BANK.imp[k] || BANK.imp[0]);
   if (b) { play(b, vol * (IMPK[k] || IMPK[0]), pan, 0, 0, 0.05, 0.9 + R() * 0.2); return; }
   vol *= 1.8;
@@ -265,14 +282,18 @@ export function sfxImpact(k, vol, pan) {
 }
 export function sfxWhiz(vol, pan) { // 총알이 귀 옆을 스침
   if (!AC) return;
+  const q = baseClip('world', 'whiz' + alt('whiz', 4)); if (q) { playClip(q, vol, { pan, rate: 0.9 + R() * 0.2 }); return; }
   const b = BANK && pick(BANK.whiz);
   if (b) { play(b, vol * WHIZK, pan, 0, 0, 0, 0.88 + R() * 0.24); return; }
   const t = AC.currentTime, dst = out(pan);
   noise(t, 0.16, 'bandpass', 4200 + R() * 1500, 900, 2.2, vol * 3, dst, 0.008); noise(t, 0.02, 'highpass', 3500, 3500, 0.7, vol * 1.4, dst, 0.0006);
 }
-// 장전: out 탄창 빼기 · in 탄창 끼우기 · rack 노리쇠 당기기
-export function sfxReload(stage, vol = 1) {
+// 손에서 나는 기계 소리. stage: tick 딸깍 · out 탄창 빼기 · in 끼우기 · rack 당겼다 놓기 · pull 당김 · shut 닫힘 · shell 낱발. wi: 무기 (갈래마다 다른 소리)
+const FAM = { side: 'pistol', mag: 'rev', smg: 'smg', ar: 'rifle', dmr: 'rifle', mg: 'mg', sg: 'shotgun', sr: 'sniper', hsr: 'sniper' }, famOf = (wi) => FAM[shotCat(WEAPONS[wi] || WEAPONS[1])] || 'rifle';
+export function sfxReload(stage, vol = 1, wi = 13) {
   if (!AC) return;
+  const q = baseClip('self', famOf(wi) + '_' + stage + ('out in shell'.includes(stage) ? alt('m' + stage, 2) : 0)); if (q) { playClip(q, vol, { send: 0.02, rate: 0.97 + R() * 0.06 }); return; }
+  stage = { tick: 'out', pull: 'rack', shut: 'in', shell: 'in' }[stage] || stage; vol *= 0.85;
   const b = BANK && pick(BANK.reload[stage]);
   if (b) { play(b, vol * (RELOADK[stage] || 0.2), 0, 0, 0, 0.03, 0.95 + R() * 0.1); return; }
   vol *= 2.6;
@@ -281,11 +302,18 @@ export function sfxReload(stage, vol = 1) {
   else if (stage === 'in') { noise(t, 0.03, 'bandpass', 1300, 900, 2.2, 0.16 * vol, dst, 0.0008); noise(t, 0.05, 'lowpass', 340, 160, 0.8, 0.14 * vol, dst, 0.001); noise(t + 0.055, 0.012, 'highpass', 3000, 3000, 0.7, 0.09 * vol, dst, 0.0006); }
   else { noise(t, 0.016, 'highpass', 2800, 2800, 0.7, 0.13 * vol, dst, 0.0006); tone(t, 0.07, 'sine', 940, 900, 0.03 * vol, dst, 0.001); noise(t + 0.085, 0.022, 'bandpass', 1700, 1100, 2, 0.17 * vol, dst, 0.0006); noise(t + 0.085, 0.04, 'lowpass', 300, 150, 0.8, 0.1 * vol, dst, 0.001); }
 }
+// 꺼내는 소리. land: 쇠가 닿아야 하는 때(초). 아직 못 받았으면 false
+export function sfxEquip(wi, vol = 1, land = -1) {
+  const q = AC && baseClip('self', (WEAPONS[wi] && WEAPONS[wi].melee ? 'knife' : famOf(wi)) + '_equip'); if (!q) return false;
+  const d = land >= 0 ? land - q.hit : 0; playClip(q, vol, { delay: Math.max(0, d), skip: Math.max(0, -d), rate: 0.98 + R() * 0.04 }); return true;
+}
+export function sfxSlash(vol = 1, pan = 0) { const q = AC && baseClip('self', 'slash' + alt('slash', 2)); if (q) playClip(q, vol, { pan, rate: 0.95 + R() * 0.1 }); }
 // 알림·조작 소리
 const UIK = { click: 2.6, hit: 3.6, head: 2.8, equip: 2.6, hurt: 2.6, error: 2, beat: 1.6, pickup: 2, buy: 2, radio: 2.2 }; // 종류별 세기 보정
 export function sfxUI(k, vol = 1) {
   if (!AC) return;
   vol *= UIK[k] || 1.4;
+  const q = baseClip('self', k === 'equip' ? 'pistol_equip' : k); if (q) { playClip(q, k === 'equip' ? vol * 0.4 : vol, { send: 0.02 }); return; } // hit · head · kill · multi · equip
   const t = AC.currentTime, d = out(0, 0.08), n = (dt, f, len, v, type = 'sine', to = f) => tone(t + dt, len, type, f, to, v * vol, d, 0.004);
   if (k === 'click') { n(0, 760, 0.045, 0.06, 'sine', 620); }
   else if (k === 'buy') { n(0, 880, 0.07, 0.08, 'triangle'); n(0.07, 1320, 0.14, 0.08, 'triangle'); }
