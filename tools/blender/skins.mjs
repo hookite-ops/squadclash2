@@ -14,4 +14,5 @@ if (info.screen) { const S = info.screen, at = (i, j) => [0, 1, 2].map((k) => (S
   const m = doc.createMaterial('ammo_scr').setBaseColorFactor([0.01, 0.012, 0.014, 1]).setMetallicFactor(0).setRoughnessFactor(0.25).setEmissiveFactor((FX[fam] || FX.dragon).glow_acc[1]).setExtension('KHR_materials_emissive_strength', es.createEmissiveStrength().setEmissiveStrength(0.55));
   const p = doc.createPrimitive().setMaterial(m).setAttribute('POSITION', a('VEC3', new Float32Array([...at(-.5, -.5), ...at(.5, -.5), ...at(.5, .5), ...at(-.5, .5)]))).setAttribute('NORMAL', a('VEC3', new Float32Array([...N, ...N, ...N, ...N]))).setAttribute('TEXCOORD_0', a('VEC2', new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]))).setIndices(a('SCALAR', new Uint32Array([0, 1, 2, 0, 2, 3])));
   sc.addChild(doc.createNode('ammo').setMesh(doc.createMesh('ammo').addPrimitive(p)).setExtras({ bone: 'root', cat: 'body', node: 'ammo', w: S.w, h: S.h })); }
+if (info.mount) sc.setExtras({ mount: info.mount }); // 부착물 자리 (총마다 다른 폭·높이)
 const r = await finish(doc, out, { volume: 'mesh' }); console.log(id, `부품 ${n} · 삼각형 ${r.tris} · ${r.kb}KB`);

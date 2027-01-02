@@ -3,7 +3,8 @@
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { fileURLToPath, pathToFileURL } from 'url'; import os from 'os';
 const req = createRequire(path.join(process.env.GT || process.cwd(), 'x.js')), sharp = req('sharp'), A = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/assets');
 const ls = (d, ok = () => true) => fs.readdirSync(path.join(A, d)).filter((f) => f.endsWith('.glb') && ok(f)).map((f) => path.join(d, f));
-const L = process.argv.length > 2 ? process.argv.slice(2) : ['robot.glb', 'parts.glb', ...ls('props'), ...ls('ops'), ...ls('vm')];
+const baked = (f) => { const b = fs.readFileSync(path.join(A, 'skins', f)); return !!(JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).images || []).length; }; // 텍스처를 구운 스킨 총만
+const L = process.argv.length > 2 ? process.argv.slice(2) : ['robot.glb', 'parts.glb', ...ls('props'), ...ls('ops'), ...ls('vm'), ...ls('skins', baked)];
 let s0 = 0, s1 = 0;
 // 삼각형이 아주 많은 모델은 휴대폰용만 절반 아래로 줄임
 const lite = async (b) => { const n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)); let t = 0; for (const m of J.meshes || []) for (const p of m.primitives) if (p.indices !== undefined) t += J.accessors[p.indices].count / 3; if (t < 60000) return b;

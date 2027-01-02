@@ -2,7 +2,7 @@
 import * as THREE from './vendor/three.module.js';
 import { ARENA, PLAYER, WEAPONS, SKINS, skinOn, skinGuns, NADES, ECON, ARMOR, MOVE_ERR, LAND_ERR, LAND_T, SPRAY_RR, D2R, NADE_WEAPON, ZONE_WEAPON, VEH_WEAPON, W_KNIFE, W_PISTOL, MAPS, setMap, BOXES, SITES, siteAt, dirFrom, rayWorld, rayPlayer, hitNormal, HIT_M, segHitsSphere, groundAt, waterAt, boxesNear, PARTS, PART_SLOTS, PART_MAX, partSlots, partOk, cleanParts, effWeapon, SKIN_LV, SKIN_LV_NAME, skinLevel, OPS, OP_BASE } from './shared.js';
 import { dressOp, tickOps, opDraw } from './operators.js';
-import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, skinModelId, pinGun, showAmmo } from './guns.js';
+import { makeGun, initGunEnv, tickSkins, skinFx, setGunQuality, gunBox, pulseSkin, skinFire, preloadGuns, preloadSkinModels, BAKED, skinModelId, pinGun, showAmmo } from './guns.js';
 import { createFpv } from './fpv.js';
 import { tickParts } from './attach.js';
 import { paintTex, isPaint, initPaintEditor, paintUI } from './paint.js';
@@ -41,7 +41,8 @@ renderer.debug.checkShaderErrors = location.hostname === 'localhost' && !/[?&]no
 renderer.info.autoReset = false; // 한 프레임에 그린 양을 모두 더해서 셈 (frame 에서 직접 초기화)
 renderer.toneMapping = TONE; // 밝은 곳이 하얗게 날아가지 않고 부드럽게 눌림
 const phoneSet = isTouch && gfx !== 'high'; // 휴대폰: 그림만 절반 크기인 가벼운 모델 묶음(assets/m)을 받음 → 데이터·메모리 절약
-if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(/(^|\/)assets\/((?:props|ops|vm)\/[^/]+\.glb|(?:robot|parts)\.glb)$/, '$1assets/m/$2'));
+const phoneGlb = new RegExp(`(^|/)assets/((?:props|ops|vm)/[^/]+\\.glb|(?:robot|parts)\\.glb|skins/(?:${BAKED.join('|')})\\.glb)$`);
+if (phoneSet) THREE.DefaultLoadingManager.setURLModifier((u) => u.replace(phoneGlb, '$1assets/m/$2'));
 setGunQuality(gfx, phoneSet);
 setGearQuality(gfx);
 initGunEnv(renderer);

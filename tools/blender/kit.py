@@ -395,6 +395,12 @@ def ftext(side, txt, u, v, h, mat='ink', fnt='ChakraPetch', align='CENTER', ang=
     s = sd(side); c = bpy.data.curves.new('t', 'FONT'); c.body = txt; c.font = font(f'{FDIR}/{fnt}.ttf'); c.size = h / 0.7; c.align_x = align; c.align_y = 'CENTER'; c.space_character = sp; c.resolution_u = 3
     if raise_: c.extrude = raise_ / 2; c.bevel_depth = min(0.12, h * .03); c.bevel_resolution = 0
     o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); me = bpy.data.meshes.new_from_object(o); bpy.data.objects.remove(o); bpy.data.curves.remove(c)
+    if h > 3.5 and not raise_:   # 큰 글자는 잘게 나눠 굽은 면을 따라 휘게 함 (안 그러면 가운데가 면 속에 묻힘)
+        b = bmesh.new(); b.from_mesh(me)
+        for ax, st in ((1, 1.2), (0, 3.0)):
+            A = [v.co[ax] for v in b.verts]
+            for q in np.arange(min(A) + st, max(A), st): bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=[q if i == ax else 0 for i in range(3)], plane_no=[float(i == ax) for i in range(3)], dist=1e-4)
+        b.to_mesh(me); b.free()
     fl = -1 if s.name in ('L', 'F') else 1; ca, sa = math.cos(ang * D2R), math.sin(ang * D2R)
     for p in me.vertices:
         x, y, z = p.co; x *= wsc; a, b = x * ca - y * sa, x * sa + y * ca; q = s.P(u + a * fl, v + b, -0.3 + (z + raise_ / 2 if raise_ else 0)); p.co = q

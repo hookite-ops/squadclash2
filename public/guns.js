@@ -162,6 +162,8 @@ export function loadSkinModel(key) {
   }).catch((e) => { console.warn('스킨 모델을 못 불러옴', key, e); delete SKM_P[key]; throw e; });
   return SKM_P[key];
 }
+// 기본 총처럼 텍스처까지 구운 스킨 총 (tools/blender/skins/<이름>.py). 휴대폰은 그림이 절반인 assets/m/skins 를 받음
+export const BAKED = ['tiger_titan', 'aqua_storm'];
 // 스킨 전용 동작 (assets/anim/<스킨 모델>.glb: 뼈 이름표 + 동작, tools/anim 에서 구움). 없는 동작은 총의 원래 동작을 씀
 const ANIM_SETS = new Set('carbon tiger sakura ice neon lava gold galaxy aurora halloween platinum damascus obsidian diamond atomic orion darkmatter crimson dragon phoenix aqua'.split(' ')); // 세트마다 다른 꺼내기·살펴보기 (tools/anim/sets.mjs)
 export const hasSkinAnim = (key) => ANIM_SETS.has(String(key).split('_')[0]); const SKA = {}, SKA_P = {};
