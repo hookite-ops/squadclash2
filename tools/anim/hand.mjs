@@ -1,7 +1,7 @@
 // 손 자세 고치기: 사람 손의 관절 한계를 넘는 손가락을 총 표면에 맞춰 다시 쥐게 하고, 총 안의 모든 동작(대기 · 사격 · 꺼내기 …)에 같은 손을 입힘
 // GT=<gltf-transform 폴더> node tools/anim/hand.mjs [총 …]          고쳐서 vm · m/vm 에 씀 (이미 고친 파일은 건너뜀)
 // GT=… node tools/anim/hand.mjs --check [총 …]                     모든 동작(스킨 동작까지)에서 한계를 넘는 관절을 셈
-import fs from 'fs'; import path from 'path'; import * as THREE from '../../public/vendor/three.module.js'; import { loadRig, io, V, Q, D, LIM, clips as readClips } from './rig.mjs';
+import fs from 'fs'; import path from 'path'; import * as THREE from '../../public/engine/three.module.js'; import { loadRig, io, V, Q, D, LIM, clips as readClips } from './rig.mjs';
 const Y = V(0, 1, 0), HERE = path.dirname(new URL(import.meta.url).pathname), VM = HERE + '/../../public/assets/vm/', MV = HERE + '/../../public/assets/m/vm/', SK = HERE + '/../../public/assets/anim/';
 const SEG = { thumb: [0.0112, 0.0102, 0.0092], index: [0.0092, 0.0086, 0.008], middle: [0.0094, 0.0088, 0.0082], ring: [0.0092, 0.0086, 0.008], pinky: [0.0086, 0.008, 0.0076] }, TIP = { thumb: 0.026, index: 0.021, middle: 0.022, ring: 0.021, pinky: 0.0175 };
 const FAM = { titan: 'guard', hail: 'guard', falcon: 'guard', rail: 'guard', nightfall: 'guard', sentinel: 'guard', hammer: 'guard', storm: 'post', wasp: 'post', mist: 'post', tempest: 'post', blitz: 'post', hx9: 'pis', whisper: 'pis', swarm: 'pis', punk: 'pis', highnoon: 'pis', razor: 'knife' };

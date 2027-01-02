@@ -1,5 +1,5 @@
 // 화면 맞추기: 기준 영상에서 잰 총구 자리(화면 높이 기준)와 총열 기울기에 우리 총이 오도록 총의 자리·돌림을 거꾸로 구함
-import * as THREE from '../../public/vendor/three.module.js'; import { V, Q, rot, D } from './rig.mjs';
+import * as THREE from '../../public/engine/three.module.js'; import { V, Q, rot, D } from './rig.mjs';
 const H = { PIS: [[0.088, -0.092, -0.285], [1.5, 4, -2]], SMG: [[0.106, -0.12, -0.245], [1.5, 4, -3]], RIF: [[0.13, -0.14, -0.25], [1.5, 4, -3]], BIG: [[0.14, -0.15, -0.25], [1.5, 4, -3]] }; // public/fpv.js 의 허리 자세와 같은 값
 const HIP = { hx9: 'PIS', swarm: 'PIS', whisper: 'PIS', punk: 'PIS', highnoon: 'PIS', wasp: 'SMG', mist: 'SMG', hammer: 'BIG', tempest: 'BIG', rail: 'BIG', storm: 'BIG', blitz: 'BIG' }, F = 2 * Math.tan(27 * D);
 export function eye(R, piv = [0, -0.02, 0]) { // 총의 자리·돌림 → 화면

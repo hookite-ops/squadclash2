@@ -2,7 +2,7 @@
 // 자리: x 오른쪽 · y 앞(총구) · z 위 (m, 도). 총은 대기 자세에서 벗어난 만큼, 손은 총('gun') 또는 허공('air') 기준
 // GT = gltf-transform 이 깔린 폴더
 import { createRequire } from 'module'; import { pathToFileURL } from 'url'; import path from 'path'; import fs from 'fs';
-import * as THREE from '../../public/vendor/three.module.js';
+import * as THREE from '../../public/engine/three.module.js';
 const req = createRequire(path.join(process.env.GT || process.cwd(), 'x.js')), imp = (n) => import(pathToFileURL(req.resolve(n)));
 const { NodeIO, Document } = await imp('@gltf-transform/core'), { ALL_EXTENSIONS, EXTMeshoptCompression } = await imp('@gltf-transform/extensions'), { resample, prune, dedup } = await imp('@gltf-transform/functions'), { MeshoptDecoder, MeshoptEncoder } = await imp('meshoptimizer');
 await MeshoptDecoder.ready; await MeshoptEncoder.ready;

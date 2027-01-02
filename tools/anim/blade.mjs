@@ -1,6 +1,6 @@
 // 칼 동작 도구: 팔이 이끌고 칼이 따라감. 손목 자리와 사람 관절(아래팔 비틀기 · 손목 꺾기 · 팔꿈치 돌리기)을 시간표로 적으면 어깨-팔꿈치-손목-칼 순서로 풀어냄
 // 자리는 화면 기준 (x 오른쪽 · y 위 · -z 앞, 미터). 칼은 늘 손안에 있고, 손가락으로 돌리거나(spin) 던질 때(toss)만 손에서 벗어남
-import * as THREE from '../../public/vendor/three.module.js'; import { Clip, V, Q, D, track, follow } from './rig.mjs'; import { LOOSE, WIDE, OPEN } from './act.mjs';
+import * as THREE from '../../public/engine/three.module.js'; import { Clip, V, Q, D, track, follow } from './rig.mjs'; import { LOOSE, WIDE, OPEN } from './act.mjs';
 const Y = V(0, 1, 0), UP = V(0, 1, 0);
 export const HIP = { pos: [0.105, -0.092, -0.3], rot: [8, 6, -6] }; // public/fpv.js 의 KNF 와 같은 값
 const HQ = Q().setFromEuler(new THREE.Euler(...HIP.rot.map((x) => x * D), 'YXZ')), HP = V(...HIP.pos), HI = HQ.clone().invert(), toM = (x) => ({ p: x.p.clone().sub(HP).applyQuaternion(HI), q: HI.clone().multiply(x.q) });
