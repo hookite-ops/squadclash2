@@ -1,7 +1,7 @@
 // 휴대폰용 모델: 안에 든 그림만 절반 크기로 (뼈·동작은 그대로, 도형은 6만 삼각형이 넘을 때만 줄임) → public/assets/m/ 아래 같은 이름
 // GT=<gltf-transform·sharp 가 깔린 폴더> node tools/blender/mobile.mjs [파일 …]   (빈칸이면 전부. 무기·소품을 다시 만들면 같이 다시 돌림)
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { fileURLToPath, pathToFileURL } from 'url'; import os from 'os';
-const req = createRequire(path.join(process.env.GT || process.cwd(), 'x.js')), sharp = req('sharp'), A = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/assets');
+const req = createRequire(path.join(process.env.GT || process.cwd(), 'x.js')), sharp = req('sharp'), A = process.env.ASSETS || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/assets');
 const ls = (d, ok = () => true) => fs.readdirSync(path.join(A, d)).filter((f) => f.endsWith('.glb') && ok(f)).map((f) => path.join(d, f));
 const baked = (f) => { const b = fs.readFileSync(path.join(A, 'skins', f)); return !!(JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).images || []).length; }; // 텍스처를 구운 스킨 총만
 const L = process.argv.length > 2 ? process.argv.slice(2) : ['robot.glb', 'parts.glb', ...ls('props'), ...ls('ops'), ...ls('vm'), ...ls('skins', baked)];

@@ -23,13 +23,14 @@ https://squadclash2-394173969859.asia-northeast3.run.app
 - **파츠:** 무기 15가지 부착물을 Blender 로 만들어 1인칭·3인칭·무기고에 실제로 붙임 (소음기·보정기·제동기·장/경량 총열·레드 도트·홀로그램·3배율·개머리판 2·손잡이 2·대용량/빠른 탄창·레이저)
   - 내장 총구 장치·가늠자·조준경·개머리판·손잡이는 파츠를 달면 숨기거나 옮김 (장총열 → 총구 장치가 앞으로)
   - 조준경 파츠는 정조준 조준점·배율이 바뀜, 레이저는 빛줄기와 붉은 점, 스킨 Lv.3 파츠 스킨 · Lv.5 도는 고리
-- **스킨:** 세트마다 총과 칼의 모양 자체가 다름. 상징물을 붙이지 않고 **총의 선·면·단으로** 세트의 성격을 나타냄 (손 닿는 자리·조준선·총구 자리만 그대로)
-  - 카본 경주차의 낮은 쐐기선 · 맹호 어깨가 솟은 몸통과 세 줄 홈 · 벚꽃 겹친 꽃잎 단 · 빙결 쪼갠 얼음 면 · 네온 회로처럼 이어진 빛 홈 · 용암 어긋난 바위 덩이와 틈 · 황금 아르데코 계단 · 은하 겹겹의 궤도 · 오로라 물결 띠 · 핼러윈 박쥐 날개 곡선 · 플래티넘 둘로 갈라진 날개 단면 · 다마스커스 갑옷 비늘판과 칼날 앞손잡이 · 흑요석 낫처럼 굽은 선 · 다이아몬드 깎은 면 · 아토믹 원자로 창과 냉각 핀 · 오리온 접힌 활 · 다크 매터 속이 빈 몸통 · 크림슨 두꺼운 장갑판 · 흑룡 뒤로 누운 비늘 단 · 불사조 겹친 깃 날 · 아쿠아 유선형 몸과 아가미 홈
+- **스킨:** 세트마다 소재(호랑이·상어·벚꽃·용 …)로 *새 총을 설계*함. 몸통·앞덮개·총열·탄창·개머리판은 총으로 그대로 읽히고, 소재는 총의 부품이 됨. 기본 총과 같은 공정(모델 → 세부 → 굽기)
+  - 카본 경주차의 날개와 배기구 · 맹호 줄무늬 냉각 구멍과 이빨 총구 · 벚꽃 꽃잎 덮개와 부채 개머리판, 등불 탄통 · 빙결 얼음 결정 · 네온 빛나는 관과 회로 · 용암 갈라진 바위 · 황금 아르데코 계단 · 은하 행성 고리 · 오로라 물결 띠 · 핼러윈 호박과 박쥐 날개 · 플래티넘 로봇 우두머리의 장갑 · 다마스커스 사무라이 갑옷과 칼자루 · 흑요석 깨뜨린 돌날 · 다이아몬드 깎은 보석 · 아토믹 냉각탑과 연료봉 · 오리온 별자리 뼈대와 활 · 다크 매터 블랙홀과 부서진 껍질 · 크림슨 메카 장갑과 분사구 · 흑룡 비늘·머리 총구·꼬리 개머리판 · 불사조 깃털과 부리 · 아쿠아 아가미와 등지느러미
   - **깔끔하게:** 몸체는 큰 색면 두셋, 빛나는 곳은 한 군데, 때·글자·떠다니는 입자 없음 (`skinfx.js` 의 `CLEAN`)
   - 총구·총열·개머리판 부착물은 성능만 적용되고 모습은 유지됨
-  - **기본 총과 같은 공정으로 다시 만드는 중** (`맹호 타이탄`, `메갈로돈 스톰` 완료): 호랑이·상어 같은 소재로 *새 총을 설계*하되 몸통·앞덮개·총열·탄창·개머리판이 그대로 읽히게. 소재는 총의 부품이 됨 — 줄무늬·아가미는 냉각 구멍, 얼굴은 앞덮개 앞머리, 등지느러미는 앞 가늠쇠, 꼬리는 어깨받침
+  - 조준선 가운데는 늘 비워 둠: 가늠쇠 장식은 고리 아래에만
   - 세트 24종(유료 21 + 무료 위장 3)마다 **칼 + 서로 다른 총 조합**: 유료 세트는 칼 + 총 4종, 모든 세트의 조합이 다름 (`shared.js` 의 `SKINS[].guns`). 무기고에서 총을 고르면 그 총에 있는 스킨만 보이고, 스킨을 고르면 세트에 든 무기가 단추로 나옴
-  - 만드는 곳: `tools/blender/skins/` — `arm.py` 깔끔한 총의 바탕(겉판·홈·단·탄창·개머리판), `arms_a~d.py` 세트별 모양, `forms.py` 조립·내보내기, `themes.py` 총마다 자리, `grips.py` 손잡이, `forms.mjs` 압축, `look.py` 미리보기
+  - 만드는 곳(유료 세트): `tools/blender/skins/` — `chassis.py` 총 17종과 칼의 자리·부품(`Theme` 의 함수 하나가 부품 하나), `<세트>.py` 세트별 부품, `prem.py` 미리보기와 굽기. 구운 모델은 `public/guns.js` 의 `BAKED` 에 이름을 넣어야 쓰임
+  - 만드는 곳(무료 위장): `arm.py`·`arms_a~d.py`·`forms.py`·`themes.py`·`grips.py` 모양, `forms.mjs` 압축, `look.py` 미리보기
 - **기본 소리:** 총소리·장전·발소리·탄착·폭발·칼은 실제 녹음(CC0, 출처는 `public/sounds/CREDITS.md`)으로 만듦
   - 총 17자루마다 다른 실제 총의 녹음을 겹침: 가까운 마이크의 타격 + 띠마다 세기를 정해 두껍게 한 몸통 + 저음 + 중간 거리 마이크의 진짜 메아리. 발사 세 가지, 먼 소리, 소음기 소리가 따로 있음
   - 장전 소리는 갈래(권총·리볼버·기관단총·소총·산탄총·저격총·기관총)마다 다르고 손동작의 순간마다 남 (`fpv.js` 의 `roles`)
@@ -50,7 +51,7 @@ https://squadclash2-394173969859.asia-northeast3.run.app
   - `fpv.js` 1인칭 손·무기·정조준 · `handling.js` 총의 무게감 · `guns.js` 무기 모델·스킨 · `warm.js` 경기 중 멈춤 없게 셰이더·그림 미리 준비 · `attach.js` 파츠 붙이기 · `shared.js` 무기 성능(서버와 같이 씀) · `maps.js`/`world.js` 맵 · `post.js` 화면 효과(그늘·빛 번짐·색)
   - `robot.js` 로봇 몸(뼈 12개) · `avatar.js` 동작 · `paint.js` 그림 · `operators.js` 요원 스킨
   - `assets/vm/*.glb` 무기 모델(내장 부품은 역할별로 나뉨, `lo/` 는 가벼운 3인칭용), `assets/vm/arms.glb` 로봇 팔, `assets/parts.glb` 파츠, `assets/skins/<스킨>_<무기>.glb` 구조 스킨, `assets/kits.glb` 스킨 장식, `assets/props/*.glb` 맵 소품, `assets/robot*.glb` 로봇 몸 (meshopt 압축)
-- `tools/blender/skins/<스킨>_<무기>.py` — 구운 스킨 총 (공용 도구 `prem.py`). `python3 skins/tiger_titan.py <출력> full` → `node skins.mjs <출력> tiger_titan ../../public/assets/skins/tiger_titan.glb` → `node mobile.mjs skins/tiger_titan.glb` → `public/guns.js` 의 `BAKED` 에 이름 추가. 글꼴 폴더는 `SC2_FONTS` (한글은 Google Fonts 의 Black Han Sans·Do Hyeon 에서 쓸 글자만 받은 `BlackHanSansK.ttf`·`DoHyeonK.ttf`)
+- `tools/blender/skins/<세트>.py` — 구운 스킨 총 (자리·부품 `chassis.py`, 공용 도구 `prem.py`). `python3 skins/tiger.py titan <출력> full` → `node skins.mjs <출력> tiger_titan ../../public/assets/skins/tiger_titan.glb` → `node mobile.mjs skins/tiger_titan.glb` → `public/guns.js` 의 `BAKED` 에 이름 추가. 글꼴 폴더는 `SC2_FONTS` (한글은 Google Fonts 의 Black Han Sans·Do Hyeon 에서 쓸 글자만 받은 `BlackHanSansK.ttf`·`DoHyeonK.ttf`)
 - `tools/anim/` — 스킨 전용 1인칭 동작. `rig.mjs` 손·손가락·총·부품을 시간표로 짜는 도구 → `public/assets/anim/<스킨 모델>.glb`. `sets.mjs` 세트 21종의 꺼내기·살펴보기(세트마다 다른 몸짓). 쓰는 스킨은 `guns.js` 의 `hasSkinAnim` (없는 동작은 총의 원래 동작). 실행: `GT=<gltf-transform 폴더> node tools/anim/sets.mjs <세트>`. `reload.mjs` 탄창 총 14종의 장전·빈 장전: 무기마다 기준으로 삼은 게임의 장전을 60fps 프레임 번호로 재고(`ref.json` 총구 길 · `scores.mjs` 손 악보: 몇 프레임에 잡고·빼고·던지고·끼우고·치고·당기는지), 게임 안의 장전 시간에 맞춰 옮김. `aim.mjs` 는 화면에서 총구가 있을 자리·기울기로 총의 자세를 찾는 도구. 장전 중 헌 탄창과 새 탄창이 함께 보이는 자리가 `mag2` 뼈(모양은 `fpv.js` 의 `spareMag` 이 채움). `shells.mjs` 펑크·하이눈·해머 장전과 펑크·하이눈 살펴보기, `knife.mjs` 기본 칼 살펴보기와 세트별 칼 묘기, `hand.mjs` 사람 손가락이 굽는 한계와 검사(`--check`). 결과는 총 모델(`assets/vm`, `assets/m/vm`)의 동작만 바꿔 끼움 (모양은 그대로). 실행: `node tools/anim/reload.mjs [총 …]`. `shells.mjs` 탄을 손으로 넣는 총 3종(펑크·하이눈·해머)의 장전 + 펑크·하이눈 살펴보기. `hand.mjs` 손 모양 도구: 손가락 마디가 사람 손의 한계를 넘지 않게 대기 자세와 모든 동작의 손가락을 고쳐 씀, `--check` 는 마디 각도 검사(한계는 `rig.mjs` 의 `LIM`) 칼: `blade.mjs` 칼을 쥔 팔·손목·손가락(팔이 이끌고 칼이 따라감)과 묘기(던졌다 받기·검지 돌리기·손끝 굴리기·거꾸로 쥐기·손바닥 위 띄우기), `knife.mjs` 기본 칼 다섯 동작 + 세트 21종의 꺼내기·살펴보기. 실행: `GT=… node tools/anim/knife.mjs` → `GT=… node tools/anim/sets.mjs '*_razor'`.
 - `tools/blender/` — 모든 모델을 만드는 Blender(bpy 5.x) 스크립트. `kit.py` 모델링 도구 · `bake.py` 텍스처 굽기 · `guns/` `skins/` `props/` 모델 · `*.mjs` 게임용 압축(GT = gltf-transform 이 깔린 폴더). 각인 글꼴은 넣지 않았으니 `SC2_FONTS` 로 폴더를 지정
 - 내 컴퓨터에서: `npm install && npm start` → http://localhost:8080

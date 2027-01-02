@@ -111,7 +111,7 @@ def build(name, floater=False):
     if sp.get('ramp'):  # 길이(1)·높이(2)를 따라 여러 색으로 물듦: (축, [(자리, 색) …], 번짐)
         ax_, stops, sw = sp['ramp']; u = t.add(t.sep(P)[ax_], t.mul(t.sub(t.noise(P, .022, 3, .55), .5), sw)); col = lin(stops[0][1])
         for (u0, _), (u1, c_) in zip(stops, stops[1:]): col = t.mix(t.step(u, u0, u1), col, lin(c_))
-    bump = None; bd = .04
+    bump = None; bd = .04; tilt = None
     if mic == 'damask': # 다마스커스 강: 겹쳐 접은 쇠의 물결무늬
         h_ = t.add(t.mul(t.noise(t.vec(P, (1, .42, 1)), .052, 3, .5, 1.1), 15), t.mul(t.sep(P)[2], .11)); w = t.step(t.ma('SINE', t.mul(h_, 6.283)), -.25, .45); col = t.mix(w, B, A); rough = t.add(rough, t.mul(w, -.10)); bump = w; bd = .03
     elif mic == 'stars': # 밤하늘: 성운 + 별
@@ -122,8 +122,8 @@ def build(name, floater=False):
     elif mic == 'crust': # 식은 용암 껍질: 갈라진 금 사이로 붉은 속
         dv = t.n('ShaderNodeVectorMath', operation='ADD'); nv = t.n('ShaderNodeTexNoise'); t.set(nv.inputs['Vector'], P); nv.inputs['Scale'].default_value = .09; sv_ = t.n('ShaderNodeVectorMath', operation='SCALE'); t.set(sv_.inputs[0], nv.outputs['Color']); sv_.inputs['Scale'].default_value = 9; t.set(dv.inputs[0], P); t.set(dv.inputs[1], sv_.outputs[0])
         ce = t.vor(dv.outputs[0], .060, 'DISTANCE_TO_EDGE'); w = t.step(ce, .016, .05); g = t.noise(P, .22, 6, .66); col = t.scalec(t.mix(t.step(g, .38, .64), A, B), t.add(.72, t.mul(g, .56))); col = t.mix(w, lin(sp['c3']), col); rough = t.add(rough, t.mul(t.sub(g, .5), .3)); bump = t.add(t.mul(w, .9), t.mul(g, .55)); bd = .42
-    elif mic == 'frost': # 얼음: 각진 결정 면마다 밝기가 다르고 가장자리에 서리
-        ce = t.vor(P, .050, 'DISTANCE_TO_EDGE'); f_ = t.noise(t.vec(t.rotv(P, (32, 18, 0)), (1, .12, 1)), .32, 3, .6); col = t.mix(t.step(f_, .34, .68), B, A); col = t.mix(t.mul(t.step(ce, .035, .0), .5), col, lin('#f4fcff')); fr = t.step(t.add(edge, t.mul(t.sub(t.noise(P, .5, 5, .7), .5), .9)), .18, .62); col = t.mix(t.mul(fr, .75), col, lin('#f2fbff')); rough = t.add(rough, t.mul(fr, .34)); bump = t.mul(f_, .8); bd = .05
+    elif mic == 'frost': # 얼음: 큼직하게 깎인 결정 면 몇 개 (금 없이 면마다 밝기와 기울기만 조금 다름) + 모서리에만 서리
+        cv = t.vor(t.vec(t.rotv(P, (34, 14, 0)), (1, .5, 1)), .030, 'F1', 'Color'); f_ = t.sep(cv)[0]; col = t.scalec(t.mix(t.step(f_, .1, .9, smooth=False), B, A), t.add(.94, t.mul(f_, .15))); fr = t.step(t.add(edge, t.mul(t.sub(n2, .5), .25)), .16, .66); col = t.mix(t.mul(fr, .6), col, lin('#f2fbff')); rough = t.add(rough, t.mul(fr, .22)); tilt = (cv, .22)
     elif mic == 'glass': # 흑요석: 깨진 면의 동심 물결
         cv = t.vor(P, .028, 'F1'); w = t.ma('SINE', t.mul(cv, 95)); col = t.mix(t.step(t.noise(P, .02, 3, .5), .46, .66), A, B); col = t.scalec(col, t.add(1, t.mul(w, .10))); bump = w; bd = .035
     elif mic == 'peel': # 호박 껍질: 얕은 땀구멍
@@ -182,6 +182,8 @@ def build(name, floater=False):
     rough = t.ma('MINIMUM', t.ma('MAXIMUM', rough, .06), 1)
     orm = t.n('ShaderNodeCombineColor'); t.set(orm.inputs[0], t.step(cav, .0, .95, .12, 1, smooth=False)); t.set(orm.inputs[1], rough); t.set(orm.inputs[2], metal)
     bv = t.n('ShaderNodeBevel', samples=4); bv.inputs[0].default_value = (GRAIN['bevel'] if not floater else .16) / k; nrm = bv.outputs[0]
+    if tilt:    # 면마다 다른 기울기: 깎은 얼음처럼 빛을 따로 받음
+        a_, q_, n_ = (t.n('ShaderNodeVectorMath', operation=o) for o in ('SUBTRACT', 'MULTIPLY_ADD', 'NORMALIZE')); t.set(a_.inputs[0], tilt[0]); a_.inputs[1].default_value = (.5, .5, .5); t.set(q_.inputs[0], a_.outputs[0]); q_.inputs[1].default_value = (tilt[1],) * 3; t.set(q_.inputs[2], nrm); t.set(n_.inputs[0], q_.outputs[0]); nrm = n_.outputs[0]
     if bump is not None:
         b = t.n('ShaderNodeBump'); b.inputs['Strength'].default_value = 1.0; b.inputs['Distance'].default_value = bd / k * GRAIN.get('bump', 1); t.set(b.inputs['Height'], bump); t.set(b.inputs['Normal'], nrm); nrm = b.outputs[0]
     out = t.n('ShaderNodeOutputMaterial'); em = t.n('ShaderNodeEmission'); bs = t.n('ShaderNodeBsdfDiffuse'); t.set(bs.inputs['Normal'], nrm)
